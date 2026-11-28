@@ -216,6 +216,8 @@ export interface Track {
   repairs: Repair[];
   lastRamp: number;
   coinBoost: number;
+  /** Сколько точек в хвосте `pts` — экстраполяция вперёд, а не настоящий след. */
+  учебный?: number;
 }
 
 export interface Smoke {
@@ -382,7 +384,7 @@ function clamp(v: number, lo: number, hi: number) {
  * training — «Тренировочный»: разгон вдвое медленнее, дорога почти не сужается,
  *            фишки идут с множителем 0.1 и в рекорды такой заезд не попадает.
  */
-export type СложностьДрифта = "normal" | "training";
+export type СложностьДрифта = "normal" | "training" | "tutorial";
 
 export interface ПравилаСложности {
   название: string;
@@ -412,6 +414,27 @@ export const ДРИФТ_СЛОЖНОСТИ: Record<СложностьДрифт�
     множительНаград: 0.1,
     вРекордах: false,
   },
+  tutorial: {
+    название: "Обучение",
+    подпись: "Онбординг: дорога без полиции, обрывов и очков",
+    множительРазгона: 1,
+    доляУзкихЗон: 0,
+    множительНаград: 0,
+    вРекордах: false,
+  },
+};
+
+/**
+ * Параметры онбординга. Дорога обучения строится по следу машины: куда игрок
+ * повернул, туда она и уходит, поэтому уехать с неё нельзя — падений нет в принципе.
+ */
+export const ТУТОРИАЛ = {
+  ширина: 176,
+  скорость: 120,
+  приростСкорости: 0.022,
+  скоростьМакс: 190,
+  /** Сколько точек дороги держим нарисованными впереди машины. */
+  впереди: 220,
 };
 
 function widthAt(d: number, сложность: СложностьДрифта = "normal") {
@@ -663,6 +686,7 @@ function growTrack(t: Track, minLen: number) {
 }
 
 function createTrack(coinBoost = 1, сложность: СложностьДрифта = "normal"): Track {
+  if (сложность === "tutorial") return createТренировочнаяДорога();
   const t: Track = {
     pts: [],
     alt: [],
@@ -712,6 +736,112 @@ export function историяВыбранныхМоделей(): number[] {
 function нормализоватьМодель(модель?: number): number {
   const m = модель === undefined ? взятьМодель() : модель;
   return ((m % CAR_MODEL_COUNT) + CAR_MODEL_COUNT) % CAR_MODEL_COUNT;
+}
+
+/**
+ * Достраивает учебную дорогу до текущего положения машины и продлевает её вперёд.
+ * Направление берётся из курса машины, поэтому полотно всегда проходит через неё:
+ * обрывов, обочин «не туда» и падений в онбординге не бывает.
+ */
+function учебнаяДорога(g: Game, держим: boolean) {
+  const t = g.track;
+  // Хвост истории подрезаем: трасса бесконечная и не разрастается.
+  const лишнее = Math.max(0, g.idx - 80);
+  if (лишнее > 0) {
+    t.pts.splice(0, лишнее);
+    t.alt.splice(0, лишнее);
+    g.idx -= лишнее;
+  }
+  // Полотно впереди пересобираем каждый кадр как предсказание текущего руления:
+  // куда машина поворачивает, туда и уходит дорога. Съехать с неё нельзя.
+  const цель = держим ? ANG[1] : ANG[0];
+  const скорость = Math.max(60, Math.hypot(g.vx, g.vy));
+  const шагВремя = DRIFT.sample / скорость;
+  const было = t.pts.length;
+  let x = g.x;
+  let y = g.y;
+  let h = g.h;
+  let av = g.av;
+  for (let i = 1; i <= ТУТОРИАЛ.впереди; i++) {
+    const d = angleDiff(цель, h);
+    const want = clamp(d * DRIFT.turnFollow, -DRIFT.turnMax, DRIFT.turnMax);
+    av += (want - av) * Math.min(1, DRIFT.turnAccel * шагВремя);
+    h += av * шагВремя;
+    x += Math.cos(h) * DRIFT.sample;
+    y += Math.sin(h) * DRIFT.sample;
+    const dir = Math.abs(angleDiff(ANG[1], h)) <= Math.PI / 4 ? 1 : 0;
+    const k = g.idx + i;
+    if (k < было) {
+      const pt = t.pts[k];
+      pt.x = x;
+      pt.y = y;
+      pt.dir = dir;
+      pt.w = ТУТОРИАЛ.ширина;
+      pt.lift = 0;
+      pt.coin = false;
+      pt.taken = false;
+      t.alt[k] = pt;
+    } else {
+      const pt: Pt = { x, y, dir, w: ТУТОРИАЛ.ширина, lift: 0, coin: false, taken: false };
+      t.pts.push(pt);
+      t.alt.push(pt);
+    }
+  }
+  const конец = g.idx + 1 + ТУТОРИАЛ.впереди;
+  if (t.pts.length > конец) {
+    t.pts.length = конец;
+    t.alt.length = конец;
+  }
+  const tip = t.pts[t.pts.length - 1];
+  t.x = tip.x;
+  t.y = tip.y;
+  t.dir = tip.dir;
+  t.учебный = 0;
+}
+
+function учебнаяТочка(t: Track, dir: number) {
+  const tip = t.pts[t.pts.length - 1];
+  const pt: Pt = {
+    x: tip.x + VEC[dir].x * DRIFT.sample,
+    y: tip.y + VEC[dir].y * DRIFT.sample,
+    dir,
+    w: ТУТОРИАЛ.ширина,
+    lift: 0,
+    coin: false,
+    taken: false,
+  };
+  t.dir = dir;
+  t.x = pt.x;
+  t.y = pt.y;
+  t.pts.push(pt);
+  t.alt.push(pt);
+}
+
+function createТренировочнаяДорога(): Track {
+  const t: Track = {
+    pts: [],
+    alt: [],
+    width: ТУТОРИАЛ.ширина,
+    сложность: "tutorial",
+    forkEnd: -1,
+    props: [],
+    x: 0,
+    y: 0,
+    dir: 0,
+    coinGen: newCoinGen(),
+    sinceProp: 0,
+    sinceRepair: 0,
+    repairs: [],
+    lastRamp: -1e9,
+    coinBoost: 1,
+    учебный: 0,
+  };
+  const старт: Pt = { x: 0, y: 0, dir: 0, w: ТУТОРИАЛ.ширина, lift: 0, coin: false, taken: false };
+  t.pts.push(старт);
+  t.alt.push(старт);
+  for (let i = 0; i < ТУТОРИАЛ.впереди; i++) учебнаяТочка(t, 0);
+  t.учебный = ТУТОРИАЛ.впереди;
+  return t;
 }
 
 export function createGame(навыки: НавыкиДрифта = БЕЗ_НАВЫКОВ, модель?: number, сложность: СложностьДрифта = "normal"): Game {
@@ -1076,6 +1206,7 @@ function beginFall(g: Game, best: number) {
 
 /** Скорость по пройденной дистанции — штатная кривая разгона. */
 export function speedAt(g: Game) {
+  if (g.сложность === "tutorial") return Math.min(ТУТОРИАЛ.скоростьМакс, ТУТОРИАЛ.скорость + g.dist * ТУТОРИАЛ.приростСкорости);
   const разгон = ДРИФТ_СЛОЖНОСТИ[g.сложность].множительРазгона;
   return Math.min(DRIFT.speedMax, DRIFT.speedStart + g.dist * DRIFT.speedPerPx * разгон);
 }
@@ -1247,7 +1378,7 @@ function playerDrive(g: Game, holding: boolean, dt: number) {
   const pitchTarget = g.air ? Math.atan2(g.vz, speed) : Math.atan(sf.slope);
   g.pitch += (clamp(pitchTarget, -DRIFT.pitchMax, DRIFT.pitchMax) - g.pitch) * Math.min(1, DRIFT.pitchRate * dt);
 
-  const off = g.invulnT <= 0 && !g.air && offRoadWheels(g, g.track, best) >= DRIFT.wheelsOffToFall;
+  const off = g.сложность !== "tutorial" && g.invulnT <= 0 && !g.air && offRoadWheels(g, g.track, best) >= DRIFT.wheelsOffToFall;
   g.offT = off ? g.offT + dt : 0;
   if (g.offT > DRIFT.edgeGrace) {
     beginFall(g, best);
@@ -1479,7 +1610,7 @@ function collideCops(cops: Cop[]) {
 }
 
 function stepCops(g: Game, dt: number) {
-  if (g.phase === "play") {
+  if (g.phase === "play" && g.сложность !== "tutorial") {
     g.copTimer -= dt;
     if (g.copTimer <= 0) {
       spawnCop(g);
@@ -1598,7 +1729,8 @@ export function step(g: Game, holding: boolean, dt: number) {
     tail(g, dt);
     return;
   }
-  if (g.idx > g.track.pts.length - 400) growTrack(g.track, g.idx + 600);
+  if (g.сложность === "tutorial") учебнаяДорога(g, holding);
+  else if (g.idx > g.track.pts.length - 400) growTrack(g.track, g.idx + 600);
   g.t += dt;
   if (g.phase === "boom") {
     g.boomT += dt;

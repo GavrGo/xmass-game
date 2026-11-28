@@ -8,9 +8,47 @@ import { useMastery, сБонусом } from "../lib/useMastery";
 import { useNoSwipes } from "../lib/useNoSwipes";
 import { стат } from "../lib/stats";
 import { getSafeTop } from "../lib/telegram";
+import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { навыкиИгры, открытыеНавыки } from "../game/skills";
 import { buildCar, autoBody, autoCabin, type ModelApi, type Palette } from "../game/carModels";
 import { DRIFT, ДРИФТ_СЛОЖНОСТИ, createGame, взятьМодель, итогРекорда, policeAxis, routePts, scoreOf, step, посчитатьНаградуДрифта, type Cop, type Game, type НавыкиДрифта, type Mark, type Pose, type Prop, type PropKind, type Pt, type СложностьДрифта } from "../game/driftBoss";
+
+/** Онбординг: бесконечная учебная трасса, шаги и прогресс под пальцем. */
+const ТУТОРИАЛ_ЭКРАН = {
+  префикс: "drift_tutorial_v2",
+  держатьМс: 3000,
+  отпуститьМс: 2000,
+  успехМс: 5000,
+  радиус: 38,
+} as const;
+
+/** Ключ живёт на игрока, а не на устройство: новый профиль учится заново. */
+const ключТуториала = (uid: number | null) => `${ТУТОРИАЛ_ЭКРАН.префикс}:${uid ?? 0}`;
+
+/**
+ * Проходил ли игрок онбординг. Если хранилище недоступно (Telegram WebView
+ * в iframe его иногда блокирует), честно считаем «не проходил» — иначе
+ * обучение молча не запускается никогда.
+ */
+function туториалПройден(uid: number | null): boolean {
+  try { return localStorage.getItem(ключТуториала(uid)) === "1"; } catch { return false; }
+}
+
+/** Отметить онбординг пройденным. Хранилище может быть недоступно — не падаем. */
+function туториалОтметить(uid: number | null) {
+  try { localStorage.setItem(ключТуториала(uid), "1"); } catch {}
+}
+
+/**
+ * Один показ за сессию. Страхует от повторного автостарта при каждом
+ * монтировании, если localStorage заблокирован и флаг не сохраняется.
+ */
+let туториалПоказанВСессии = false;
+
+const ТУТОРИАЛ_ЗАДАЧИ = [
+  "Зажми экран и держи — машина повернёт направо",
+  "Отпусти палец — машина снова поедет налево",
+] as const;
 
 type Status = "menu" | "play" | "stamp" | "over";
 interface Итог {
@@ -1081,7 +1119,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
 }
 
 export default function DriftBoss() {
-  const { user, change } = useUser();
+  const { user, change, telegramId } = useUser();
   const { бонус, мастерство, начатьЗабег, начислить, шкала } = useMastery("drift");
   const navigate = useNavigate();
   useNoSwipes();
@@ -1105,6 +1143,14 @@ export default function DriftBoss() {
   const statusRef = useRef<Status>("menu");
   const holdingRef = useRef(false);
   const [status, setStatus] = useState<Status>("menu");
+  // Онбординг: -1 — выключен, 0..1 — активный шаг, 2 — праздник.
+  const [туториалШаг, setТуториалШаг] = useState(-1);
+  const [туториалРежим, setТуториалРежим] = useState(false);
+  const туториалШагRef = useRef(-1);
+  const туториалРежимRef = useRef(false);
+  const туториалНакоплено = useRef(0);
+  const туториалКольцо = useRef<SVGCircleElement>(null);
+  const туториалПроцент = useRef<HTMLSpanElement>(null);
   const [итог, setИтог] = useState<Итог | null>(null);
   const [сложность, setСложность] = useState<СложностьДрифта>("normal");
   const сложностьRef = useRef<СложностьДрифта>("normal");
@@ -1158,13 +1204,48 @@ export default function DriftBoss() {
   const завершитьRef = useRef(завершить);
   завершитьRef.current = завершить;
 
-  const старт = () => {
-    gameRef.current = createGame(навыкиRef.current, взятьМодель(), сложностьRef.current);
-    стат("plays_drift");
-    начатьЗабег();
+  const старт = (принудительно?: СложностьДрифта) => {
+    // Принудительный режим приходит только из онбординга: клик по кнопке
+    // прилетит объектом события, поэтому проверяем именно строку.
+    const режимСтарта: СложностьДрифта = typeof принудительно === "string"
+      ? принудительно
+      : туториалРежимRef.current ? "tutorial" : сложностьRef.current;
+    if (режимСтарта === "tutorial") {
+      туториалНакоплено.current = 0;
+      туториалШагRef.current = 0;
+      setТуториалШаг(0);
+    }
+    gameRef.current = createGame(навыкиRef.current, взятьМодель(), режимСтарта);
+    if (режимСтарта !== "tutorial") {
+      стат("plays_drift");
+      начатьЗабег();
+    }
     setИтог(null);
     statusRef.current = "play";
     setStatus("play");
+  };
+
+  const начатьТуториал = () => {
+    туториалПоказанВСессии = true;
+    туториалРежимRef.current = true;
+    setТуториалРежим(true);
+    старт("tutorial");
+  };
+
+  const выйтиИзТуториала = () => {
+    туториалОтметить(telegramId);
+    туториалШагRef.current = -1;
+    туториалРежимRef.current = false;
+    туториалНакоплено.current = 0;
+    setТуториалШаг(-1);
+    setТуториалРежим(false);
+    holdingRef.current = false;
+    setСложность("normal");
+    сложностьRef.current = "normal";
+    gameRef.current = createGame(навыкиRef.current, взятьМодель(), "normal");
+    statusRef.current = "menu";
+    setStatus("menu");
+    setИтог(null);
   };
 
   const нажатие = () => {
@@ -1183,6 +1264,32 @@ export default function DriftBoss() {
       document.removeEventListener("selectstart", blockSelect);
     };
   }, []);
+
+  // Первый заход — сразу в онбординг; дальше только по кнопке из меню.
+  useEffect(() => {
+    if (туториалПоказанВСессии || туториалПройден(telegramId)) return;
+    try {
+      начатьТуториал();
+    } catch (e) {
+      // Обучение не должно валить экран: при сбое спокойно остаёмся в меню,
+      // а войти в обучение можно кнопкой «Как играть».
+      console.warn("drift tutorial: start failed", e);
+      statusRef.current = "menu";
+      setStatus("menu");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (туториалШаг !== 2) return;
+    хаптикУведомление("success");
+    туториалОтметить(telegramId);
+    const таймер = setTimeout(() => {
+      туториалШагRef.current = -1;
+      setТуториалШаг(-1);
+    }, ТУТОРИАЛ_ЭКРАН.успехМс);
+    return () => clearTimeout(таймер);
+  }, [туториалШаг]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -1249,6 +1356,27 @@ export default function DriftBoss() {
       } else if (statusRef.current === "over") {
         step(g, false, gdt);
       }
+      // Онбординг: копим удержание/отпускание и ведём кольцо под пальцем.
+      const шагТут = туториалШагRef.current;
+      if (шагТут === 0 || шагТут === 1) {
+        const цель = шагТут === 0 ? holdingRef.current : !holdingRef.current;
+        const длит = шагТут === 0 ? ТУТОРИАЛ_ЭКРАН.держатьМс : ТУТОРИАЛ_ЭКРАН.отпуститьМс;
+        if (statusRef.current === "play" && цель) {
+          туториалНакоплено.current = Math.min(длит, туториалНакоплено.current + dt * 1000);
+        } else {
+          туториалНакоплено.current = Math.max(0, туториалНакоплено.current - dt * 1000 * 2.6);
+        }
+        const доля = Math.min(1, туториалНакоплено.current / длит);
+        const длина = 2 * Math.PI * ТУТОРИАЛ_ЭКРАН.радиус;
+        if (туториалКольцо.current) туториалКольцо.current.style.strokeDashoffset = String(длина * (1 - доля));
+        if (туториалПроцент.current) туториалПроцент.current.textContent = `${Math.round(доля * 100)}%`;
+        if (доля >= 1) {
+          туториалНакоплено.current = 0;
+          туториалШагRef.current = шагТут + 1;
+          setТуториалШаг(шагТут + 1);
+          хаптик("medium");
+        }
+      }
       const wantBW = g.phase === "play" || (g.phase === "boom" && g.boomT < 0.5) ? 0 : 1;
       bw = wantBW > bw ? Math.min(wantBW, bw + dt * 1.8) : Math.max(wantBW, bw - dt * 3);
       canvas.style.filter = bw > 0.01 ? `grayscale(${bw.toFixed(3)})` : "";
@@ -1277,7 +1405,88 @@ export default function DriftBoss() {
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
-      {(status === "play" || status === "stamp") && (
+      {туториалШаг >= 0 && (
+        <style>{`@keyframes tutCardIn{0%{opacity:0;transform:translateY(-14px) scale(.96)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes tutPop{0%{opacity:0;transform:scale(.72)}60%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}`}</style>
+      )}
+
+      {туториалШаг >= 0 && туториалШаг <= 1 && (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-4"
+          style={{ paddingTop: getSafeTop() + 14 }}
+        >
+          <div
+            key={туториалШаг}
+            className="w-full max-w-[330px] rounded-3xl border-2 border-white/20 bg-[#141b24]/85 px-4 py-3 text-center shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-md"
+            style={{ animation: "tutCardIn .38s cubic-bezier(.2,.9,.3,1.2) both" }}
+          >
+            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-[#58cc02]">
+              Шаг {туториалШаг + 1} из 2
+            </div>
+            <div className="mt-1 text-[15px] font-bold leading-snug text-white">
+              {ТУТОРИАЛ_ЗАДАЧИ[туториалШаг]}
+            </div>
+            <div className="mt-2 flex justify-center gap-1.5">
+              <span className="h-1.5 w-7 rounded-full bg-[#58cc02]" />
+              <span className={`h-1.5 w-7 rounded-full ${туториалШаг >= 1 ? "bg-[#58cc02]" : "bg-white/25"}`} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {туториалШаг >= 0 && туториалШаг <= 1 && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2"
+          style={{ paddingBottom: 28 }}
+        >
+          <div className="relative grid h-[92px] w-[92px] place-items-center">
+            <svg width="92" height="92" viewBox="0 0 92 92" className="-rotate-90">
+              <circle cx="46" cy="46" r={ТУТОРИАЛ_ЭКРАН.радиус} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="9" />
+              <circle
+                ref={туториалКольцо}
+                cx="46"
+                cy="46"
+                r={ТУТОРИАЛ_ЭКРАН.радиус}
+                fill="none"
+                stroke="#58cc02"
+                strokeWidth="9"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * ТУТОРИАЛ_ЭКРАН.радиус}
+                strokeDashoffset={2 * Math.PI * ТУТОРИАЛ_ЭКРАН.радиус}
+              />
+            </svg>
+            <span ref={туториалПроцент} className="absolute text-[15px] font-black text-white">0%</span>
+          </div>
+          <div className="rounded-full bg-black/45 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 backdrop-blur">
+            {туториалШаг === 0 ? "держи" : "отпусти"}
+          </div>
+        </div>
+      )}
+
+      {туториалШаг === 2 && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-6">
+          <div
+            className="rounded-3xl border-2 border-[#58cc02]/60 bg-[#141b24]/90 px-6 py-5 text-center shadow-[0_14px_40px_rgba(0,0,0,0.6)] backdrop-blur-md"
+            style={{ animation: "tutPop .5s cubic-bezier(.2,.9,.3,1.2) both" }}
+          >
+            <div className="text-3xl">🎉</div>
+            <div className="mt-2 text-lg font-black text-white">Супер!</div>
+            <div className="mt-1 text-[13px] font-semibold text-white/70">Можете потренироваться ещё</div>
+          </div>
+        </div>
+      )}
+
+      {туториалРежим && (
+        <button
+          onPointerDown={(e) => { e.stopPropagation(); }}
+          onClick={(e) => { e.stopPropagation(); выйтиИзТуториала(); }}
+          className="absolute bottom-6 left-4 z-30 rounded-full border border-white/20 bg-black/55 px-3.5 py-2 text-[12px] font-bold text-white/80 backdrop-blur-md transition active:scale-95"
+        >
+          ✕ Выйти
+        </button>
+      )}
+
+
+      {!туториалРежим && (status === "play" || status === "stamp") && (
         <div
           className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3"
           style={{ paddingTop: getSafeTop() + 12 }}
@@ -1286,6 +1495,17 @@ export default function DriftBoss() {
             0
           </span>
         </div>
+      )}
+
+      {status === "menu" && (
+        <button
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); начатьТуториал(); }}
+          className="absolute left-4 z-40 rounded-full border-2 border-[#58cc02]/70 bg-[#141b24]/85 px-4 py-2 text-[13px] font-black text-[#58cc02] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-md transition active:scale-95"
+          style={{ top: getSafeTop() + 12 }}
+        >
+          🎓 Как играть
+        </button>
       )}
 
       {status === "menu" && (
