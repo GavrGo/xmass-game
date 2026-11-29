@@ -1089,20 +1089,19 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
 
   for (const c of g.cops) if (!behindCop(c)) drawVehicle(c, COP_PAL, true);
   if (!carBehind) drawPlayer();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   for (const pop of g.pops) {
     const k = pop.age / DRIFT.popLife;
     const [px, py] = P(pop.x, pop.y, pop.z + k * 40);
-    const label = `+${DRIFT.copKillPoints}`;
-    ctx.font = `900 ${Math.round(16 * s)}px system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 4 * s;
-    ctx.strokeStyle = `rgba(20,10,0,${(0.85 * (1 - k) * alpha).toFixed(3)})`;
-    ctx.strokeText(label, px, py);
-    ctx.fillStyle = `rgba(255,214,70,${((1 - k) * alpha).toFixed(3)})`;
-    ctx.fillText(label, px, py);
+    const a = (1 - k) * alpha;
+    if (a <= 0.01) continue;
+    ctx.font = `900 ${Math.round((pop.small ? 13 : 16) * s)}px system-ui, sans-serif`;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = pop.color;
+    ctx.fillText(pop.label, px, py);
   }
+  ctx.globalAlpha = 1;
   if (g.phase === "play") {
     const [hx, hy] = P(g.x, g.y, g.z + 40);
     const bw = 44 * s;
@@ -1289,7 +1288,12 @@ export default function DriftBoss() {
 
   useEffect(() => {
     const blockTouch = (e: TouchEvent) => {
-      if (statusRef.current === "play") e.preventDefault();
+      if (statusRef.current !== "play") return;
+      // preventDefault отменяет синтетический click, поэтому тапы по кнопкам пропускаем как есть:
+      // иначе на телефоне анимация нажатия есть, а обработчик не вызывается.
+      const цель = e.target as Element | null;
+      if (цель && typeof цель.closest === "function" && цель.closest("button, a, [data-ui]")) return;
+      e.preventDefault();
     };
     const blockSelect = (e: Event) => e.preventDefault();
     window.addEventListener("touchstart", blockTouch, { passive: false });
@@ -1518,10 +1522,11 @@ export default function DriftBoss() {
 
       {туториалРежим && (
         <button
+          type="button"
           onPointerDown={(e) => { e.stopPropagation(); }}
           onClick={(e) => { e.stopPropagation(); выйтиИзТуториала(); }}
           className="absolute left-3 top-3 z-30 rounded-full border border-white/15 bg-[#1E1F24]/85 px-3.5 py-2 text-[12px] font-bold text-white/80 shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-md transition active:scale-95"
-          style={{ top: getSafeTop() + 12 }}
+          style={{ top: getSafeTop() + 12, touchAction: "manipulation" }}
         >
           ✕ Выйти
         </button>

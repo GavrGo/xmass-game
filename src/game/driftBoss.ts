@@ -312,6 +312,41 @@ export interface Pop {
   y: number;
   z: number;
   age: number;
+  /** Готовый текст всплывашки: «+30» за машину, «+7» за серию монет. */
+  label: string;
+  color: string;
+  /** Монетки мельче: их на трассе много, крупный текст залепил бы дорогу. */
+  small?: boolean;
+  /** Накопленные очки серии монет — по нему подряд идущие монетки склеиваются в один счётчик. */
+  value?: number;
+}
+
+/**
+ * Всплывающий «+N» над местом события. Монетки идут подряд десятками, поэтому они не плодят
+ * отдельные надписи, а копятся в одну: цифра растёт, пока игрок собирает серию.
+ */
+function добавитьПлюс(g: Game, x: number, y: number, z: number, очки: number, вид: "coin" | "kill") {
+  if (вид === "coin") {
+    const серия = g.pops.find((q) => q.value !== undefined && q.age < DRIFT.popLife * 0.7);
+    if (серия) {
+      серия.value = (серия.value ?? 0) + очки;
+      серия.label = `+${серия.value}`;
+      серия.x = x;
+      серия.y = y;
+      серия.age = 0;
+      return;
+    }
+  }
+  g.pops.push({
+    x,
+    y,
+    z,
+    age: 0,
+    label: `+${очки}`,
+    color: вид === "coin" ? "#FFD000" : "#FFD64A",
+    small: вид === "coin",
+    value: вид === "coin" ? очки : undefined,
+  });
 }
 
 export interface Game extends Pose {
@@ -1065,7 +1100,7 @@ function hitProps(g: Game, x: number, y: number, vx: number, vy: number, radius:
       if (byPlayer && !p.struck) {
         p.struck = true;
         g.kills++;
-        g.pops.push({ x: p.x, y: p.y, z: p.lift + 16, age: 0 });
+        добавитьПлюс(g, p.x, p.y, p.lift + 16, DRIFT.copKillPoints, "kill");
         if (g.invulnT <= 0) {
           g.health = Math.max(0, g.health - 1);
           if (g.health === 0) {
@@ -1390,6 +1425,7 @@ function playerDrive(g: Game, holding: boolean, dt: number) {
     if (p.coin && !p.taken && !g.air && Math.hypot(p.x - g.x, p.y - g.y) < DRIFT.coinPickup) {
       p.taken = true;
       g.coins++;
+      добавитьПлюс(g, p.x, p.y, 16, DRIFT.coinPoints, "coin");
     }
   }
 
@@ -1564,7 +1600,7 @@ function copDrive(g: Game, c: Cop, dt: number) {
     emitSplash(g, c.x, c.y);
     if (g.phase === "play") {
       g.kills++;
-      g.pops.push({ x: c.x, y: c.y, z: c.ground + 16, age: 0 });
+      добавитьПлюс(g, c.x, c.y, c.ground + 16, DRIFT.copKillPoints, "kill");
     }
   }
   if (c.phase === "enter" && c.age > DRIFT.copEnterTau * 3) c.phase = "chase";
