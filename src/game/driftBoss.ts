@@ -1,6 +1,10 @@
-import { ДРИФТ_БОСС } from "../config";
 import { бонусЗарплатыПроц } from "./effects";
 import { CAR_MODEL_COUNT } from "./carModels";
+
+// Настройки наград Drift Boss. Локально, чтобы файл не зависел от src/config.ts.
+export const ДРИФТ_БОСС = {
+  фишкиЗаОчко: 1,
+};
 
 export const CAR = { len: 40, width: 20 };
 export const WHEEL_POS: [number, number][] = [
