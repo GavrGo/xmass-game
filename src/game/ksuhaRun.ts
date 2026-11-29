@@ -12,6 +12,50 @@ const ДЛИТЕЛЬНОСТЬ_РЫВКА = 0.6;
 const МНОЖИТЕЛЬ_РЫВКА = 3;
 const ДАЛЬНОСТЬ_ПРЕДУПРЕЖДЕНИЯ = 420;
 
+// ---------- ПЕРЕКЛИЧКИ (текстовые баблы над героями) ----------
+// Идут строго парами: сначала реплика преследователя, через «ответЧерез» секунд — ответ героини.
+// Первая пара запускается на первой секунде забега, следующие — не чаще, чем раз в 15–22 секунды.
+// Сами фразы лежат в texts.ts (игры.ksuha.реплики) — здесь только тайминги.
+const ПЕРЕКЛИЧКИ = {
+  паузаОт: 15,        // секунд между парами (минимум)
+  паузаДо: 22,        // секунд между парами (максимум)
+  ответЧерез: 2,      // через сколько секунд героиня отвечает
+  жизнь: 3.4,         // сколько секунд висит один бабл
+};
+
+type КтоГоворит = "преследователь" | "героиня";
+interface Бабл { кто: КтоГоворит; текст: string; t: number; жизнь: number }
+interface ОтложеннаяРеплика { кто: КтоГоворит; текст: string; через: number }
+
+/** Скруглённый прямоугольник вручную: ctx.roundRect есть не во всех вебвью Telegram. */
+function путьБабла(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const рад = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + рад, y);
+  ctx.lineTo(x + w - рад, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + рад);
+  ctx.lineTo(x + w, y + h - рад);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - рад, y + h);
+  ctx.lineTo(x + рад, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - рад);
+  ctx.lineTo(x, y + рад);
+  ctx.quadraticCurveTo(x, y, x + рад, y);
+  ctx.closePath();
+}
+
+/** Разбивает реплику по словам, чтобы длинная фраза не растягивала бабл. */
+function разложитьРеплику(ctx: CanvasRenderingContext2D, текст: string, максШирина: number) {
+  const строки: string[] = [];
+  let строка = "";
+  for (const слово of текст.split(" ")) {
+    const проба = строка ? `${строка} ${слово}` : слово;
+    if (строка && ctx.measureText(проба).width > максШирина) { строки.push(строка); строка = слово; }
+    else строка = проба;
+  }
+  if (строка) строки.push(строка);
+  return строки.length ? строки : [текст];
+}
+
 export type Фаза = "menu" | "playing" | "over";
 
 interface Препятствие { x: number; size: number; картинка: number; вытяжка: [number, number]; passed: boolean }
@@ -71,12 +115,6 @@ function эмодзи(ctx: CanvasRenderingContext2D, символ: string, cx: n
   ctx.restore();
 }
 
-// Беседа преследователя и героини: реплика, через ОТВЕТ сек ответ, показ ПОКАЗ сек.
-const БЕСЕДА_ОТВЕТ = 2.0;
-const БЕСЕДА_ПОКАЗ = 2.2;
-const БЕСЕДА_ПАУЗА_МИН = 15;   // не чаще раза в 15 сек
-const БЕСЕДА_ПАУЗА_МАКС = 23;
-
 export class КсюхаРанДвижок {
   // --- размер экрана и мира ---
   масштаб = 1;
@@ -129,9 +167,11 @@ export class КсюхаРанДвижок {
   причина: "crash" | "time" | null = null;
   послеКонца = 0;
 
-  // --- беседа-баблы ---
-  беседа: { пара: [string, string]; t: number } | null = null;
-  таймерБеседы = 1;     // первая беседа на первой секунде рана
+  // --- переклички ---
+  баблы: Бабл[] = [];
+  private отложенные: ОтложеннаяРеплика[] = [];
+  private перекличкаТаймер = 1;   // первая пара — на первой секунде забега
+  private прошлаяПара = -1;
 
   constructor(лимитСек: number) { this.сброс(лимитСек, "endless"); }
 
@@ -153,11 +193,11 @@ export class КсюхаРанДвижок {
     this.препятствия = []; this.монеты = []; this.всплывашки = [];
     this.скорость = К.скорость.старт * К.сложности[сложность].множительСкорости;
     this.опорнаяСкорость = this.скорость;
-    this.беседа = null; this.таймерБеседы = 1;
     this.пройдено = 0; this.монетСобрано = 0; this.суммаМонет = 0;
     this.время = 0; this.лимит = лимитСек; this.осталось = лимитСек;
     this.дозаПоявления = 1.1; this.дозаМонеты = случайно(1.5, 3);
     this.закончена = false; this.причина = null; this.послеКонца = 0;
+    this.баблы = []; this.отложенные = []; this.перекличкаТаймер = 1; this.прошлаяПара = -1;
     this.смещение = 0; this.смещениеФона = 0; this.фазаБега = 0; this.кадрБега = 0; this.кадрАккум = 0;
     this.снег = Array.from({ length: 40 }, () => ({
       x: случайно(0, this.мирШирина), y: случайно(0, this.земля), r: случайно(1, 3), v: случайно(15, 45),
@@ -255,18 +295,6 @@ export class КсюхаРанДвижок {
       this.кадрБега = (this.кадрБега + 1) % 6;
     }
     this.обновитьСнег(dt, this.эффСкорость());
-
-    // Беседа: таймер и переключение реплик
-    if (this.беседа) {
-      this.беседа.t += dt;
-      if (this.беседа.t > БЕСЕДА_ОТВЕТ + БЕСЕДА_ПОКАЗ) this.беседа = null;
-    }
-    this.таймерБеседы -= dt;
-    if (this.таймерБеседы <= 0) {
-      const пары = Т.игры.ksuha.реплики;
-      this.беседа = { пара: пары[Math.floor(Math.random() * пары.length)], t: 0 };
-      this.таймерБеседы = случайно(БЕСЕДА_ПАУЗА_МИН, БЕСЕДА_ПАУЗА_МАКС);
-    }
 
     // Появление препятствий
     this.дозаПоявления -= dt;
@@ -370,6 +398,9 @@ export class КсюхаРанДвижок {
     // Всплывающие «+0.5»
     for (const в of this.всплывашки) { в.t += dt; в.y -= 40 * dt; }
     this.всплывашки = this.всплывашки.filter((в) => в.t < 0.8);
+
+    // Переклички: запуск пар и время жизни баблов
+    this.обновитьПереклички(dt);
   }
 
   /** После столкновения: мир замирает, преследователь догоняет героиню. */
@@ -382,56 +413,104 @@ export class КсюхаРанДвижок {
     this.всплывашки = this.всплывашки.filter((в) => в.t < 0.8);
   }
 
-  /** Баблы над персонажами: хвостик в левом нижнем углу, левый край у головы. */
-  private рисоватьБеседу(ctx: CanvasRenderingContext2D, hX: number, hY: number, пX: number, пY: number) {
-    const б = this.беседа;
-    if (!б || this.закончена) return;
-    const показ: { текст: string; x: number; y: number }[] = [];
-    // поочерёдно: сначала преследователь, через ОТВЕТ сек — героиня
-    if (б.t < БЕСЕДА_ОТВЕТ) показ.push({ текст: б.пара[0], x: пX, y: пY });
-    else if (б.t < БЕСЕДА_ОТВЕТ + БЕСЕДА_ПОКАЗ) показ.push({ текст: б.пара[1], x: hX, y: hY });
-    if (!показ.length) return;
-    ctx.save();
-    ctx.font = "600 11px system-ui, -apple-system, sans-serif";
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "left";
-    for (const п of показ) this.бабл(ctx, п.текст, п.x, п.y - ИГРОК.h - 4);
-    ctx.restore();
-  }
-
-  private бабл(ctx: CanvasRenderingContext2D, текст: string, cx: number, низ: number) {
-    const padX = 7, h = 20, r = 6;
-    const w = ctx.measureText(текст).width + padX * 2;
-    const x = Math.max(4, Math.min(cx - 14, this.мирШирина - w - 4));
-    const y = низ - h;
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, низ - r);
-    ctx.quadraticCurveTo(x + w, низ, x + w - r, низ);
-    ctx.lineTo(x + 16, низ);
-    ctx.lineTo(x + 3, низ + 7);   // хвостик — левый нижний угол
-    ctx.lineTo(x + 8, низ);
-    ctx.lineTo(x + r, низ);
-    ctx.quadraticCurveTo(x, низ, x, низ - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(255,255,255,0.96)";
-    ctx.shadowColor = "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = 4;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#1b1b1b";
-    ctx.fillText(текст, x + padX, y + h / 2);
-  }
-
   private выбратьВидМонеты() {
     const виды = К.монеты.виды;
     let бросок = Math.random() * виды.reduce((s, v) => s + v.шанс, 0);
     for (const в of виды) { бросок -= в.шанс; if (бросок < 0) return в; }
     return виды[0];
+  }
+
+  /** Запускает одну пару реплик: преследователь говорит сразу, героиня — через 2 секунды. */
+  private запуститьПерекличку() {
+    const пары = Т.игры.ksuha.реплики;
+    let н = Math.floor(Math.random() * пары.length);
+    if (пары.length > 1 && н === this.прошлаяПара) н = (н + 1) % пары.length; // не повторяем пару подряд
+    this.прошлаяПара = н;
+    const [реплика, ответ] = пары[н];
+    this.отложенные.push({ кто: "преследователь", текст: реплика, через: 0 });
+    this.отложенные.push({ кто: "героиня", текст: ответ, через: ПЕРЕКЛИЧКИ.ответЧерез });
+  }
+
+  /** Тикаем таймер перекличек, показываем отложенные реплики, убираем отжившие баблы. */
+  private обновитьПереклички(dt: number) {
+    this.перекличкаТаймер -= dt;
+    if (this.перекличкаТаймер <= 0) {
+      this.запуститьПерекличку();
+      this.перекличкаТаймер = случайно(ПЕРЕКЛИЧКИ.паузаОт, ПЕРЕКЛИЧКИ.паузаДо);
+    }
+    for (const р of this.отложенные) {
+      р.через -= dt;
+      if (р.через <= 0) {
+        // Говорим по очереди: как только начинает следующий, прошлый бабл быстро гаснет,
+        // иначе два облачка сталкиваются — преследователь бежит всего в 60 px позади.
+        for (const б of this.баблы) б.жизнь = Math.min(б.жизнь, б.t + 0.18);
+        this.баблы.push({ кто: р.кто, текст: р.текст, t: 0, жизнь: ПЕРЕКЛИЧКИ.жизнь });
+      }
+    }
+    this.отложенные = this.отложенные.filter((р) => р.через > 0);
+    for (const б of this.баблы) б.t += dt;
+    this.баблы = this.баблы.filter((б) => б.t < б.жизнь);
+  }
+
+  /**
+   * Текстовый бабл над головой говорящего.
+   * Левый край бабла — по левому краю фигуры, низ — чуть выше головы, хвостик в левом нижнем углу.
+   */
+  private рисоватьБаблы(
+    ctx: CanvasRenderingContext2D,
+    места: Record<КтоГоворит, { x: number; y: number }>,
+    ширинаМира: number,
+  ) {
+    if (!this.баблы.length) return;
+    const размер = 12;        // шрифт в логических пикселях мира
+    const отступ = 7;         // внутренние поля
+    const строкаВысота = 14;
+    const максШирина = 124;
+    const зазор = 9;          // от верха головы до низа бабла
+    const хвост = 7;
+    const отступФигуры = 4;   // бабл начинается чуть левее головы
+
+    ctx.save();
+    ctx.font = `700 ${размер}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+
+    for (const б of this.баблы) {
+      const место = места[б.кто];
+      const строки = разложитьРеплику(ctx, б.текст, максШирина - отступ * 2);
+      const ширинаТекста = Math.max(...строки.map((с) => ctx.measureText(с).width));
+      const ш = Math.ceil(ширинаТекста) + отступ * 2;
+      const в = строки.length * строкаВысота + отступ * 2 - 2;
+      const x = Math.max(6, Math.min(ширинаМира - ш - 6, место.x - ИГРОК.w / 2 - отступФигуры));
+      const y = место.y - ИГРОК.h - зазор - в;
+      const альфа = Math.min(1, б.t / 0.16, (б.жизнь - б.t) / 0.28);
+      if (альфа <= 0) continue;
+
+      ctx.globalAlpha = альфа;
+      ctx.fillStyle = "rgba(247,251,255,0.97)";
+      ctx.strokeStyle = "rgba(10,22,34,0.55)";
+      ctx.lineWidth = 1.2;
+
+      // хвостик снизу слева — рисуем первым, чтобы рамка бабла легла поверх стыка
+      ctx.beginPath();
+      ctx.moveTo(x + 9, y + в);
+      ctx.lineTo(x + 9, y + в + хвост);
+      ctx.lineTo(x + 9 + хвост + 4, y + в);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      путьБабла(ctx, x, y, ш, в, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#16222e";
+      for (let i = 0; i < строки.length; i++) {
+        ctx.fillText(строки[i], x + отступ, y + отступ + строкаВысота / 2 + i * строкаВысота);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
   }
 
   /** Рисуем кадр. */
@@ -542,8 +621,6 @@ export class КсюхаРанДвижок {
       ctx.restore();
     }
 
-    this.рисоватьБеседу(ctx, hX, hY, преслX, преслY);
-
     if (this.навыки.has("armor") && !this.щитСломан && фаза === "playing") {
       const пульс = 0.8 + 0.2 * Math.sin(this.время * 8);
       const cy = hY - ИГРОК.h / 2;
@@ -615,6 +692,11 @@ export class КсюхаРанДвижок {
     ctx.fillStyle = "#f4c430"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (const в of this.всплывашки) { ctx.globalAlpha = Math.max(0, 1 - в.t / 0.8); ctx.fillText(в.text, в.x, в.y); }
     ctx.globalAlpha = 1;
+
+    // Переклички поверх всего: баблы над головами
+    if (фаза === "playing") {
+      this.рисоватьБаблы(ctx, { героиня: { x: hX, y: hY }, преследователь: { x: преслX, y: преслY } }, W);
+    }
 
   }
 }
