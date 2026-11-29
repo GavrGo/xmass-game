@@ -213,62 +213,95 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
   const fadeT = g.pendingRevive ? DRIFT.rewindDelay : DRIFT.fallTime;
   const alpha = g.phase === "fall" ? Math.max(0, 1 - g.fallT / fadeT) : 1;
 
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#0a1f3a");
-  bg.addColorStop(1, "#050d1c");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  for (const r of g.ripples) {
-    const k = r.age / DRIFT.rippleLife;
-    const R = 8 + 60 * k;
-    ctx.beginPath();
-    for (let q = 0; q <= 32; q++) {
-      const th = (q / 32) * Math.PI * 2;
-      const [rx, ry] = P(r.x + Math.cos(th) * R, r.y + Math.sin(th) * R, 0);
-      if (q) ctx.lineTo(rx, ry);
-      else ctx.moveTo(rx, ry);
-    }
-    ctx.strokeStyle = `rgba(190,225,255,${(0.6 * (1 - k) * alpha).toFixed(3)})`;
-    ctx.lineWidth = 2 * s;
-    ctx.stroke();
-  }
-  const layers: [number, number, number, string][] = [
-    [60, 1.6, 0.22, "rgba(90,150,210,0.22)"],
-    [37, 2.3, 0.16, "rgba(140,190,235,0.14)"],
-  ];
-  for (const [cell, speed, thr, col] of layers) {
-    const gx0 = Math.round(g.x / cell);
-    const gy0 = Math.round(g.y / cell);
-    ctx.beginPath();
-    for (let i = -14; i <= 14; i++) {
-      for (let j = -14; j <= 14; j++) {
-        const wx = (gx0 + i) * cell;
-        const wy = (gy0 + j) * cell;
-        if (Math.sin(time * speed + wx * 0.05 + wy * 0.09) < thr) continue;
-        const [ax, ay] = P(wx, wy, 0);
-        const [bx, by] = P(wx + 16, wy, 0);
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(bx, by);
+  // Туториал — открытая площадка: асфальт бесконечно во все стороны, без бортов, стен и краёв.
+  const учебка = g.сложность === "tutorial";
+  if (учебка) {
+    const ground = ctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.85);
+    ground.addColorStop(0, "#363a44");
+    ground.addColorStop(0.55, "#2e323b");
+    ground.addColorStop(1, "#23262d");
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, W, H);
+    for (const light of [false, true]) {
+      ctx.beginPath();
+      const cell = 44;
+      const c0x = Math.round(g.x / cell);
+      const c0y = Math.round(g.y / cell);
+      for (let i = -14; i <= 14; i++) {
+        for (let j = -14; j <= 14; j++) {
+          const ci = c0x + i;
+          const cj = c0y + j;
+          if (hash(ci * 19 + cj * 41) > 0.5 !== light) continue;
+          const [sx, sy] = P(ci * cell + hash(ci * 37 + cj * 11) * cell, cj * cell + hash(ci * 7 + cj * 53) * cell, 0);
+          if (sx < -12 || sx > W + 12 || sy < -12 || sy > H + 12) continue;
+          const r = (0.5 + 1.3 * hash(ci * 3 + cj * 5)) * s;
+          ctx.moveTo(sx + r, sy);
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        }
       }
+      ctx.fillStyle = light ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.34)";
+      ctx.fill();
     }
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 1.2 * s;
-    ctx.stroke();
+  } else {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#0a1f3a");
+    bg.addColorStop(1, "#050d1c");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
   }
-  {
-    const gx0 = Math.round(g.x / 90);
-    const gy0 = Math.round(g.y / 90);
-    for (let i = -8; i <= 8; i++) {
-      for (let j = -8; j <= 8; j++) {
-        const wx = (gx0 + i) * 90 + hash(i * 31 + j * 17) * 60;
-        const wy = (gy0 + j) * 90 + hash(i * 13 + j * 53) * 60;
-        const tw = 0.5 + 0.5 * Math.sin(time * 2 + hash(i + j * 7) * 20);
-        if (tw < 0.55) continue;
-        const [gx, gy] = P(wx, wy, 0);
-        ctx.beginPath();
-        ctx.arc(gx, gy, 1.4 * s, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(210,235,255,${(0.55 * (tw - 0.55) / 0.45).toFixed(3)})`;
-        ctx.fill();
+  if (!учебка) {
+    for (const r of g.ripples) {
+      const k = r.age / DRIFT.rippleLife;
+      const R = 8 + 60 * k;
+      ctx.beginPath();
+      for (let q = 0; q <= 32; q++) {
+        const th = (q / 32) * Math.PI * 2;
+        const [rx, ry] = P(r.x + Math.cos(th) * R, r.y + Math.sin(th) * R, 0);
+        if (q) ctx.lineTo(rx, ry);
+        else ctx.moveTo(rx, ry);
+      }
+      ctx.strokeStyle = `rgba(190,225,255,${(0.6 * (1 - k) * alpha).toFixed(3)})`;
+      ctx.lineWidth = 2 * s;
+      ctx.stroke();
+    }
+    const layers: [number, number, number, string][] = [
+      [60, 1.6, 0.22, "rgba(90,150,210,0.22)"],
+      [37, 2.3, 0.16, "rgba(140,190,235,0.14)"],
+    ];
+    for (const [cell, speed, thr, col] of layers) {
+      const gx0 = Math.round(g.x / cell);
+      const gy0 = Math.round(g.y / cell);
+      ctx.beginPath();
+      for (let i = -14; i <= 14; i++) {
+        for (let j = -14; j <= 14; j++) {
+          const wx = (gx0 + i) * cell;
+          const wy = (gy0 + j) * cell;
+          if (Math.sin(time * speed + wx * 0.05 + wy * 0.09) < thr) continue;
+          const [ax, ay] = P(wx, wy, 0);
+          const [bx, by] = P(wx + 16, wy, 0);
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+        }
+      }
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.2 * s;
+      ctx.stroke();
+    }
+    {
+      const gx0 = Math.round(g.x / 90);
+      const gy0 = Math.round(g.y / 90);
+      for (let i = -8; i <= 8; i++) {
+        for (let j = -8; j <= 8; j++) {
+          const wx = (gx0 + i) * 90 + hash(i * 31 + j * 17) * 60;
+          const wy = (gy0 + j) * 90 + hash(i * 13 + j * 53) * 60;
+          const tw = 0.5 + 0.5 * Math.sin(time * 2 + hash(i + j * 7) * 20);
+          if (tw < 0.55) continue;
+          const [gx, gy] = P(wx, wy, 0);
+          ctx.beginPath();
+          ctx.arc(gx, gy, 1.4 * s, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(210,235,255,${(0.55 * (tw - 0.55) / 0.45).toFixed(3)})`;
+          ctx.fill();
+        }
       }
     }
   }
@@ -884,31 +917,33 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
   if (carBehind) drawPlayer();
   for (const c of g.cops) if (behindCop(c)) drawVehicle(c, COP_PAL, true);
 
-  roadPath(-WALL_H);
-  ctx.fillStyle = WALL;
-  ctx.fill();
-  roadPath(0);
-  ctx.lineJoin = "round";
-  ctx.strokeStyle = ROAD_EDGE;
-  ctx.lineWidth = 2.4 * s;
-  ctx.stroke();
-  ctx.fillStyle = ASPHALT;
-  ctx.fill();
-  for (const light of [false, true]) {
-    ctx.beginPath();
-    for (let i = from; i < to; i++) {
-      for (const arr of routesAt(i)) {
-        for (let j = 0; j < 6; j++) {
-          if (hash(i * 11 + j) > 0.5 !== light) continue;
-          const [sx, sy] = segPoint(arr, i, (j + 0.2 + 0.6 * hash(i * 5 + j)) / 6, -0.85 + 1.7 * hash(i * 7 + j + 0.5), 0);
-          const r = (0.6 + 1.1 * hash(i * 3 + j)) * s;
-          ctx.moveTo(sx + r, sy);
-          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+  if (!учебка) {
+    roadPath(-WALL_H);
+    ctx.fillStyle = WALL;
+    ctx.fill();
+    roadPath(0);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = ROAD_EDGE;
+    ctx.lineWidth = 2.4 * s;
+    ctx.stroke();
+    ctx.fillStyle = ASPHALT;
+    ctx.fill();
+    for (const light of [false, true]) {
+      ctx.beginPath();
+      for (let i = from; i < to; i++) {
+        for (const arr of routesAt(i)) {
+          for (let j = 0; j < 6; j++) {
+            if (hash(i * 11 + j) > 0.5 !== light) continue;
+            const [sx, sy] = segPoint(arr, i, (j + 0.2 + 0.6 * hash(i * 5 + j)) / 6, -0.85 + 1.7 * hash(i * 7 + j + 0.5), 0);
+            const r = (0.6 + 1.1 * hash(i * 3 + j)) * s;
+            ctx.moveTo(sx + r, sy);
+            ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          }
         }
       }
+      ctx.fillStyle = light ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.45)";
+      ctx.fill();
     }
-    ctx.fillStyle = light ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.45)";
-    ctx.fill();
   }
 
   const drawCopGlow = (c: Cop) => {
@@ -934,7 +969,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
   for (const c of g.cops) if (c.phase !== "fall") drawCopGlow(c);
   ctx.globalCompositeOperation = "source-over";
   const CREST_BANDS = 10;
-  for (let b = 1; b <= CREST_BANDS; b++) {
+  for (let b = 1; b <= (учебка ? 0 : CREST_BANDS); b++) {
     ctx.beginPath();
     for (let i = from; i < to; i++) {
       for (const arr of routesAt(i)) {
@@ -1412,22 +1447,22 @@ export default function DriftBoss() {
       {туториалШаг >= 0 && туториалШаг <= 1 && (
         <div
           className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-4"
-          style={{ paddingTop: getSafeTop() + 14 }}
+          style={{ paddingTop: getSafeTop() + 58 }}
         >
           <div
             key={туториалШаг}
-            className="w-full max-w-[330px] rounded-3xl border-2 border-white/20 bg-[#141b24]/85 px-4 py-3 text-center shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-md"
+            className="w-full max-w-[330px] rounded-3xl border-2 border-[#FFD000]/30 bg-[#1E1F24]/90 px-4 py-3 text-center shadow-[0_10px_30px_rgba(0,0,0,0.55)] backdrop-blur-md"
             style={{ animation: "tutCardIn .38s cubic-bezier(.2,.9,.3,1.2) both" }}
           >
-            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-[#58cc02]">
+            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-[#FFD000]">
               Шаг {туториалШаг + 1} из 2
             </div>
             <div className="mt-1 text-[15px] font-bold leading-snug text-white">
               {ТУТОРИАЛ_ЗАДАЧИ[туториалШаг]}
             </div>
             <div className="mt-2 flex justify-center gap-1.5">
-              <span className="h-1.5 w-7 rounded-full bg-[#58cc02]" />
-              <span className={`h-1.5 w-7 rounded-full ${туториалШаг >= 1 ? "bg-[#58cc02]" : "bg-white/25"}`} />
+              <span className="h-1.5 w-7 rounded-full bg-gradient-to-r from-[#FFD000] to-[#F97316]" />
+              <span className={`h-1.5 w-7 rounded-full ${туториалШаг >= 1 ? "bg-gradient-to-r from-[#FFD000] to-[#F97316]" : "bg-white/25"}`} />
             </div>
           </div>
         </div>
@@ -1440,6 +1475,12 @@ export default function DriftBoss() {
         >
           <div className="relative grid h-[92px] w-[92px] place-items-center">
             <svg width="92" height="92" viewBox="0 0 92 92" className="-rotate-90">
+              <defs>
+                <linearGradient id="tutRing" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#FFD000" />
+                  <stop offset="1" stopColor="#F97316" />
+                </linearGradient>
+              </defs>
               <circle cx="46" cy="46" r={ТУТОРИАЛ_ЭКРАН.радиус} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="9" />
               <circle
                 ref={туториалКольцо}
@@ -1447,7 +1488,7 @@ export default function DriftBoss() {
                 cy="46"
                 r={ТУТОРИАЛ_ЭКРАН.радиус}
                 fill="none"
-                stroke="#58cc02"
+                stroke="url(#tutRing)"
                 strokeWidth="9"
                 strokeLinecap="round"
                 strokeDasharray={2 * Math.PI * ТУТОРИАЛ_ЭКРАН.радиус}
@@ -1465,7 +1506,7 @@ export default function DriftBoss() {
       {туториалШаг === 2 && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-6">
           <div
-            className="rounded-3xl border-2 border-[#58cc02]/60 bg-[#141b24]/90 px-6 py-5 text-center shadow-[0_14px_40px_rgba(0,0,0,0.6)] backdrop-blur-md"
+            className="rounded-3xl border-2 border-[#F97316]/55 bg-[#1E1F24]/90 px-6 py-5 text-center shadow-[0_14px_40px_rgba(0,0,0,0.6)] backdrop-blur-md"
             style={{ animation: "tutPop .5s cubic-bezier(.2,.9,.3,1.2) both" }}
           >
             <div className="text-3xl">🎉</div>
@@ -1479,7 +1520,8 @@ export default function DriftBoss() {
         <button
           onPointerDown={(e) => { e.stopPropagation(); }}
           onClick={(e) => { e.stopPropagation(); выйтиИзТуториала(); }}
-          className="absolute bottom-6 left-4 z-30 rounded-full border border-white/20 bg-black/55 px-3.5 py-2 text-[12px] font-bold text-white/80 backdrop-blur-md transition active:scale-95"
+          className="absolute left-3 top-3 z-30 rounded-full border border-white/15 bg-[#1E1F24]/85 px-3.5 py-2 text-[12px] font-bold text-white/80 shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-md transition active:scale-95"
+          style={{ top: getSafeTop() + 12 }}
         >
           ✕ Выйти
         </button>
@@ -1501,7 +1543,7 @@ export default function DriftBoss() {
         <button
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => { e.stopPropagation(); начатьТуториал(); }}
-          className="absolute left-4 z-40 rounded-full border-2 border-[#58cc02]/70 bg-[#141b24]/85 px-4 py-2 text-[13px] font-black text-[#58cc02] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-md transition active:scale-95"
+          className="absolute left-4 z-40 rounded-full border-2 border-[#FFD000]/70 bg-[#1E1F24]/90 px-4 py-2 text-[13px] font-black text-[#FFD000] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-md transition active:scale-95"
           style={{ top: getSafeTop() + 12 }}
         >
           🎓 Как играть
