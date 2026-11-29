@@ -42,7 +42,7 @@ export default function KsuhaRun() {
   const фазаRef = useRef<Фаза>("menu");
   const dpr = useRef(1);
   const [фаза, setФазаСтейт] = useState<Фаза>("menu");
-  const [сложность, setСложность] = useState<КлючСложности>("medium");
+  const [сложность, setСложность] = useState<КлючСложности>("endless");
   const [итог, setИтог] = useState<Итог | null>(null);
   const [safeTop, setSafeTop] = useState(getSafeTop());
   const safeTopRef = useRef(safeTop);
@@ -94,11 +94,12 @@ export default function KsuhaRun() {
     const сырая = посчитатьНаграду(n, д.суммаМонет, сл, u.salary_level);
     const награда = сБонусом(сырая, бонус);
     const прежний = u.best_ksuha_run ?? 0;
-    const новыйРекорд = n > прежний;
+    const тренировка = сл === "training";  // тренировка не идёт в рекорды
+    const новыйРекорд = !тренировка && n > прежний;
 
     setИтог({
       препятствий: n, монет: д.монетСобрано, награда, база: (сырая.заПрепятствия + сырая.заМонеты) * сырая.множитель,
-      личныйРекорд: Math.max(n, прежний), новыйРекорд,
+      личныйРекорд: тренировка ? прежний : Math.max(n, прежний), новыйРекорд,
       глобальный: undefined, причина: д.причина, сохранение: "идёт",
     });
 
@@ -225,7 +226,7 @@ export default function KsuhaRun() {
 
   if (!user) return null;
   const лимит = лимитВремени(сложность);
-  const бонусПроц = посчитатьНаграду(0, 0, "medium", user.salary_level).бонусПроц;
+  const бонусПроц = посчитатьНаграду(0, 0, "endless", user.salary_level).бонусПроц;
   const отступ = safeTop + 16;
   const ТК = Т.игры.ksuha;
 

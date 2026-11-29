@@ -71,6 +71,12 @@ function эмодзи(ctx: CanvasRenderingContext2D, символ: string, cx: n
   ctx.restore();
 }
 
+// Беседа преследователя и героини: реплика, через ОТВЕТ сек ответ, показ ПОКАЗ сек.
+const БЕСЕДА_ОТВЕТ = 2.0;
+const БЕСЕДА_ПОКАЗ = 2.2;
+const БЕСЕДА_ПАУЗА_МИН = 15;   // не чаще раза в 15 сек
+const БЕСЕДА_ПАУЗА_МАКС = 23;
+
 export class КсюхаРанДвижок {
   // --- размер экрана и мира ---
   масштаб = 1;
@@ -87,7 +93,7 @@ export class КсюхаРанДвижок {
   осколки: { x: number; y: number; vx: number; vy: number; r: number; t: number }[] = [];
   искры: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
 
-  ключСложности: КлючСложности = "medium";
+  ключСложности: КлючСложности = "endless";
   // Хук для звуков: экран подключает сюда звуковой менеджер (звук прыжка, монеты, поражения)
   событие: ((имя: ЭффектЗвука) => void) | null = null;
 
@@ -123,7 +129,11 @@ export class КсюхаРанДвижок {
   причина: "crash" | "time" | null = null;
   послеКонца = 0;
 
-  constructor(лимитСек: number) { this.сброс(лимитСек, "medium"); }
+  // --- беседа-баблы ---
+  беседа: { пара: [string, string]; t: number } | null = null;
+  таймерБеседы = 1;     // первая беседа на первой секунде рана
+
+  constructor(лимитСек: number) { this.сброс(лимитСек, "endless"); }
 
   get земля() { return this.мирВысота * К.мир.доляВысотыЗемли; }
 
@@ -143,6 +153,7 @@ export class КсюхаРанДвижок {
     this.препятствия = []; this.монеты = []; this.всплывашки = [];
     this.скорость = К.скорость.старт * К.сложности[сложность].множительСкорости;
     this.опорнаяСкорость = this.скорость;
+    this.беседа = null; this.таймерБеседы = 1;
     this.пройдено = 0; this.монетСобрано = 0; this.суммаМонет = 0;
     this.время = 0; this.лимит = лимитСек; this.осталось = лимитСек;
     this.дозаПоявления = 1.1; this.дозаМонеты = случайно(1.5, 3);
@@ -244,6 +255,18 @@ export class КсюхаРанДвижок {
       this.кадрБега = (this.кадрБега + 1) % 6;
     }
     this.обновитьСнег(dt, this.эффСкорость());
+
+    // Беседа: таймер и переключение реплик
+    if (this.беседа) {
+      this.беседа.t += dt;
+      if (this.беседа.t > БЕСЕДА_ОТВЕТ + БЕСЕДА_ПОКАЗ) this.беседа = null;
+    }
+    this.таймерБеседы -= dt;
+    if (this.таймерБеседы <= 0) {
+      const пары = Т.игры.ksuha.реплики;
+      this.беседа = { пара: пары[Math.floor(Math.random() * пары.length)], t: 0 };
+      this.таймерБеседы = случайно(БЕСЕДА_ПАУЗА_МИН, БЕСЕДА_ПАУЗА_МАКС);
+    }
 
     // Появление препятствий
     this.дозаПоявления -= dt;
@@ -357,6 +380,51 @@ export class КсюхаРанДвижок {
     if (this.подъём === 0) this.vy = 0;
     for (const в of this.всплывашки) { в.t += dt; в.y -= 40 * dt; }
     this.всплывашки = this.всплывашки.filter((в) => в.t < 0.8);
+  }
+
+  /** Баблы над персонажами: хвостик в левом нижнем углу, левый край у головы. */
+  private рисоватьБеседу(ctx: CanvasRenderingContext2D, hX: number, hY: number, пX: number, пY: number) {
+    const б = this.беседа;
+    if (!б || this.закончена) return;
+    const показ: { текст: string; x: number; y: number }[] = [];
+    // поочерёдно: сначала преследователь, через ОТВЕТ сек — героиня
+    if (б.t < БЕСЕДА_ОТВЕТ) показ.push({ текст: б.пара[0], x: пX, y: пY });
+    else if (б.t < БЕСЕДА_ОТВЕТ + БЕСЕДА_ПОКАЗ) показ.push({ текст: б.пара[1], x: hX, y: hY });
+    if (!показ.length) return;
+    ctx.save();
+    ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    for (const п of показ) this.бабл(ctx, п.текст, п.x, п.y - ИГРОК.h - 4);
+    ctx.restore();
+  }
+
+  private бабл(ctx: CanvasRenderingContext2D, текст: string, cx: number, низ: number) {
+    const padX = 7, h = 20, r = 6;
+    const w = ctx.measureText(текст).width + padX * 2;
+    const x = Math.max(4, Math.min(cx - 14, this.мирШирина - w - 4));
+    const y = низ - h;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, низ - r);
+    ctx.quadraticCurveTo(x + w, низ, x + w - r, низ);
+    ctx.lineTo(x + 16, низ);
+    ctx.lineTo(x + 3, низ + 7);   // хвостик — левый нижний угол
+    ctx.lineTo(x + 8, низ);
+    ctx.lineTo(x + r, низ);
+    ctx.quadraticCurveTo(x, низ, x, низ - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255,255,255,0.96)";
+    ctx.shadowColor = "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = 4;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#1b1b1b";
+    ctx.fillText(текст, x + padX, y + h / 2);
   }
 
   private выбратьВидМонеты() {
@@ -473,6 +541,8 @@ export class КсюхаРанДвижок {
       рисоватьФигуру(ctx, КАДРЫ_КСЮХИ, this.кадрБега, hX, hY, ИГРОК.h, упала * (Math.PI / 2));
       ctx.restore();
     }
+
+    this.рисоватьБеседу(ctx, hX, hY, преслX, преслY);
 
     if (this.навыки.has("armor") && !this.щитСломан && фаза === "playing") {
       const пульс = 0.8 + 0.2 * Math.sin(this.время * 8);
