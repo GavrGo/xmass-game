@@ -775,4 +775,4 @@ export const ПЛЮС_НАВЫКИ = {
   магнитСкорость: 500,
 };
 
-export const ИГРЫ_МАСТЕРСТВА = ["babka", "match3", "ksuha", "jira", "puzzle"];
+export const ИГРЫ_МАСТЕРСТВА = ["babka", "match3", "ksuha", "jira", "puzzle", "drift"];
