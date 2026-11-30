@@ -672,7 +672,12 @@ export const АССЕТЫ = {
   //   assets/icons/upgrade-<ключ>.png — прокачки (freeSpin, salary, exchange, timeBonus)
   //   assets/icons/wheel-skull.png    — череп на колесе фортуны
   //   assets/ui/game-<id>.png         — обложки игр (ksuha, puzzle, match3, jira, babka)
+  //   assets/icons/skill-<id>.png     — значки навыков (durability, collectorPlus…)
 };
+
+// Путь к своей картинке навыка: public/assets/icons/skill-<id>.png
+// Файла нет — игра показывает эмодзи из src/game/skills.ts.
+export const путьИконкиНавыка = (id: string) => `${АССЕТЫ.папки.иконки}skill-${id}.png`;
 
 // =====================================================================
 //  ВНЕШНИЙ ВИД СЛОТ-АВТОМАТА НА ГЛАВНОМ ЭКРАНЕ

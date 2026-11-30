@@ -5,6 +5,7 @@ import { МАСТЕРСТВО } from "../config";
 import { бонусНаУровне, подсказкаТребования } from "../game/mastery";
 import type { Мастерство } from "../lib/useMastery";
 import type { Навык } from "../game/skills";
+import { ИконкаНавыка } from "./Icon";
 
 interface Props {
   название: string;
@@ -50,7 +51,11 @@ export default function MasteryPopup({ название, инфо, держат�
                     <span className="inline-flex items-center gap-1 font-bold text-amber-200">+{Math.round(бонусНаУровне(ур) * 100)}%</span>
                   </div>
                   {новыеНавыки.map((н) => (
-                    <div key={н.id} className="mt-1 text-[11px] font-semibold text-emerald-300">+ {н.иконка} {н.название}</div>
+                    <div key={н.id} className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
+                      <span>+</span>
+                      <ИконкаНавыка id={н.id} эмодзи={н.иконка} базовый={н.плюсДля} размер={14} />
+                      <span>{н.название}</span>
+                    </div>
                   ))}
                   {закрыто && (
                     <div className="mt-1 text-[11px] font-semibold text-orange-300">Нужно: 2 другие игры на уровне {ур - МАСТЕРСТВО.отрывУровней}+</div>

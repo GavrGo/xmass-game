@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { АССЕТЫ } from "../config";
+import { АССЕТЫ, путьИконкиНавыка } from "../config";
 import { Т } from "../texts";
 import { естьФайл, списокЗагружен, useАссеты } from "../lib/assets";
 
@@ -30,6 +30,42 @@ export function Иконка({
       fallback={<span className={`inline-block text-center ${className}`} style={{ fontSize: размер * 0.85, lineHeight: 1, width: размер, height: размер }}>{эмодзи}</span>}
       className={`inline-block object-contain ${className}`}
       style={{ width: размер, height: размер }}
+    />
+  );
+}
+
+/**
+ * Значок навыка. Порядок поиска картинки:
+ *   1) public/assets/icons/skill-<id>.png      — своя картинка навыка
+ *   2) public/assets/icons/skill-<базовый>.png — картинка базового навыка (для «+»-версий)
+ *   3) эмодзи из src/game/skills.ts
+ * Файлы подхватываются автоматически после деплоя, код менять не нужно.
+ */
+export function ИконкаНавыка({
+  id, эмодзи, базовый, размер = 28, className = "",
+}: { id: string; эмодзи: string; базовый?: string; размер?: number; className?: string }) {
+  const эмодзиЗначок = (
+    <span
+      className={`inline-block text-center ${className}`}
+      style={{ fontSize: размер * 0.85, lineHeight: 1, width: размер, height: размер }}
+    >
+      {эмодзи}
+    </span>
+  );
+  const стиль = { width: размер, height: размер };
+  const класс = `inline-block object-contain ${className}`;
+  return (
+    <Картинка
+      путь={путьИконкиНавыка(id)}
+      fallback={
+        базовый ? (
+          <Картинка путь={путьИконкиНавыка(базовый)} fallback={эмодзиЗначок} className={класс} style={стиль} />
+        ) : (
+          эмодзиЗначок
+        )
+      }
+      className={класс}
+      style={стиль}
     />
   );
 }

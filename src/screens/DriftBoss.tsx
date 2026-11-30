@@ -1548,7 +1548,7 @@ export default function DriftBoss() {
         <button
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => { e.stopPropagation(); начатьТуториал(); }}
-          className="absolute left-4 z-40 rounded-full border-2 border-[#FFD000]/70 bg-[#1E1F24]/90 px-4 py-2 text-[13px] font-black text-[#FFD000] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-md transition active:scale-95"
+          className="absolute right-4 z-40 rounded-full border-2 border-[#FFD000]/70 bg-[#1E1F24]/90 px-4 py-2 text-[13px] font-black text-[#FFD000] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-md transition active:scale-95"
           style={{ top: getSafeTop() + 12 }}
         >
           🎓 Как играть

@@ -8,7 +8,7 @@ import { подсказкаТребования } from "../game/mastery";
 import LockIcon from "./LockIcon";
 import MasteryPopup from "./MasteryPopup";
 import type { Навык } from "../game/skills";
-import { Иконка } from "./Icon";
+import { Иконка, ИконкаНавыка } from "./Icon";
 import { Т } from "../texts";
 
 export interface Сложность { id: string; название: string; подпись?: string; множитель?: number }
@@ -54,7 +54,7 @@ function НавыкиПанель({ навыки, мастерство }: { на
                 onClick={() => setОткрытый(открытый === н.id ? null : н.id)}
                 className={`relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white/5 text-2xl ring-1 ring-white/10 ${открыт ? (плюсОткрыт ? "skill-plus" : "") : "opacity-40 grayscale"}`}
               >
-                {н.иконка}
+                <ИконкаНавыка id={н.id} эмодзи={н.иконка} базовый={н.плюсДля} размер={30} />
                 {!открыт && (
                   <span className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/80 ring-1 ring-orange-300/60">
                     <LockIcon className="h-3.5 w-3.5 text-orange-300" />
