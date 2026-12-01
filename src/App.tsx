@@ -85,7 +85,7 @@ export default function App() {
     звук.инициализировать();
     const клик = (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.closest("button, a")) звук.sfx("клик");
+      if (el?.closest("button, a") && !el.closest("[data-bez-klika]")) звук.sfx("клик");
     };
     document.addEventListener("click", клик);
     return () => document.removeEventListener("click", клик);

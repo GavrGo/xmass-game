@@ -2,6 +2,7 @@ import { АВТО_КНОПКА } from "../theme";
 import { АССЕТЫ } from "../config";
 import { Картинка } from "./Icon";
 import { useАссеты } from "../lib/assets";
+import { звук } from "../lib/sound";
 
 export default function КнопкаАвто({ e, вкл, onНажатие }: { e: number; вкл: boolean; onНажатие: () => void }) {
   useАссеты();
@@ -9,7 +10,8 @@ export default function КнопкаАвто({ e, вкл, onНажатие }: { 
   const файл = вкл ? АССЕТЫ.ui.автоспинВкл : АССЕТЫ.ui.автоспинВыкл;
   return (
     <button
-      onClick={onНажатие}
+      onClick={() => { звук.sfx("автоспин"); onНажатие(); }}
+      data-bez-klika="1"
       aria-pressed={вкл}
       aria-label="Auto"
       className="relative block"

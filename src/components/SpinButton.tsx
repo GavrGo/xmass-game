@@ -27,6 +27,7 @@ export default function КнопкаСпин({
     clearTimeout(таймерДолгий.current);
     началоНажатия.current = performance.now();
     setНажата(true);
+    звук.sfx("нажатиеСпина");
     // Долгое нажатие 3 сек → автоспин
     if (onДолгоеНажатие) {
       таймерДолгий.current = setTimeout(() => {
@@ -36,6 +37,7 @@ export default function КнопкаСпин({
   };
   const отпустить = () => {
     clearTimeout(таймерДолгий.current);
+    звук.sfx("отпусканиеСпина");
     const осталось = Math.max(0, СЛОТ.кнопка.минУдержаниеМс - (performance.now() - началоНажатия.current));
     clearTimeout(таймер.current);
     таймер.current = setTimeout(() => setНажата(false), осталось);
@@ -48,11 +50,12 @@ export default function КнопкаСпин({
   return (
     <button
       type="button"
+      data-bez-klika="1"
       onPointerDown={вжать}
       onPointerUp={отпустить}
       onPointerLeave={отпустить}
       onPointerCancel={отпустить}
-      onClick={() => { звук.sfx("клик"); onНажатие(); }}
+      onClick={onНажатие}
       className="select-none outline-none"
       style={{ position: "relative", display: "block", width: К.w * e, height: К.h * e, touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
     >
