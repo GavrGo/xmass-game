@@ -78,28 +78,60 @@ export interface СтрокаЛидерборда {
   nickname: string;
   emoji: string;
   hearts: number;
+  verified?: boolean; // участник со значком — только он может занимать 1–3 места
 }
 
 /** Топ игроков по хэпэшкам (при равенстве выше тот, кто зарегистрировался раньше). */
 export async function getLeaderboard(limit: number): Promise<СтрокаЛидерборда[]> {
-  const { data, error } = await supabase
+  const колонки = "telegram_id, nickname, emoji, hearts, verified";
+  // Участники со значком берутся все — они и занимают призовые места 1–3
+  const участники = await supabase
     .from("users")
-    .select("telegram_id, nickname, emoji, hearts")
+    .select(колонки)
+    .eq("verified", true)
+    .order("hearts", { ascending: false })
+    .order("created_at", { ascending: true });
+  if (участники.error) throw участники.error;
+  const есть = участники.data ?? [];
+  const остаток = Math.max(0, limit - есть.length);
+  if (остаток === 0) return есть as СтрокаЛидерборда[];
+  // Остальные — сколько осталось строк; выше 4-го места они не поднимутся
+  const остальные = await supabase
+    .from("users")
+    .select(колонки)
+    .eq("verified", false)
     .order("hearts", { ascending: false })
     .order("created_at", { ascending: true })
-    .limit(limit);
-  if (error) throw error;
-  return data ?? [];
+    .limit(остаток);
+  if (остальные.error) throw остальные.error;
+  return [...есть, ...(остальные.data ?? [])] as СтрокаЛидерборда[];
 }
 
 /** Место игрока: 1 + количество игроков, у которых хэпэшек строго больше. */
-export async function getPlaceByHearts(hearts: number): Promise<number> {
-  const { count, error } = await supabase
-    .from("users")
-    .select("telegram_id", { count: "exact", head: true })
-    .gt("hearts", hearts);
-  if (error) throw error;
-  return (count ?? 0) + 1;
+export async function getPlaceByHearts(hearts: number, verified?: boolean): Promise<number> {
+  const посчитать = async (фильтр: "verified" | "not_verified" | "any") => {
+    let q = supabase.from("users").select("telegram_id", { count: "exact", head: true });
+    if (фильтр === "verified") q = q.eq("verified", true);
+    if (фильтр === "not_verified") q = q.eq("verified", false);
+    const { count, error } = await q.gt("hearts", hearts);
+    if (error) throw error;
+    return count ?? 0;
+  };
+
+  // Участник со значком: место среди участников
+  if (verified === true) return (await посчитать("verified")) + 1;
+
+  // Без значка: выше 4-го места не поднимается — перед ним все участники
+  if (verified === false) {
+    const { count, error } = await supabase
+      .from("users").select("telegram_id", { count: "exact", head: true }).eq("verified", true);
+    if (error) throw error;
+    const старт = Math.max(4, (count ?? 0) + 1);
+    return старт + (await посчитать("not_verified"));
+  }
+
+  // Значок неизвестен — старый расчёт
+  return (await посчитать("any")) + 1;
 }
 
 // ---------- Пятнашки ----------

@@ -23,6 +23,7 @@ export interface User {
   best_babka_crash: number;
   best_drift_boss: number;
   banned?: boolean;
+  verified?: boolean; // участник: значок рядом с эмодзи, право на 1–3 места в лидерборде
   created_at: string;
   updated_at: string;
 }

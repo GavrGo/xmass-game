@@ -13,6 +13,8 @@ import { Т } from "../texts";
 import DuelModal from "../components/DuelModal";
 import type { РежимДуэли } from "../components/DuelModal";
 import { моиДуэли, обработатьПросроченные } from "../api/duels";
+import { отсортироватьЛидерборд, местаЛидерборда } from "../lib/leaderboard";
+import ЗначокУчастника from "../components/VerifiedBadge";
 import type { Дуэль } from "../api/duels";
 
 const метка = (м: number) => (м === 1 ? "🥇" : м === 2 ? "🥈" : м === 3 ? "🥉" : String(м));
@@ -71,7 +73,8 @@ export default function Leaderboard() {
 
   const загрузить = async () => {
     try {
-      setСтроки(await getLeaderboard(ЛИДЕРБОРД.сколькоПоказывать));
+      // Порядок: сначала участники со значком, потом все остальные (см. src/lib/leaderboard.ts)
+      setСтроки(отсортироватьЛидерборд(await getLeaderboard(ЛИДЕРБОРД.сколькоПоказывать)));
       setОшибка("");
     } catch (e: any) {
       setОшибка(Т.лидерборд.ошибкаЗагрузки(e.message ?? ""));
@@ -98,12 +101,12 @@ export default function Leaderboard() {
 
   useEffect(() => {
     if (!user) return;
-    getPlaceByHearts(user.hearts).then(setМоёМесто).catch(() => setМоёМесто(null));
-  }, [user?.hearts, строки]);
+    getPlaceByHearts(user.hearts, user.verified).then(setМоёМесто).catch(() => setМоёМесто(null));
+  }, [user?.hearts, user?.verified, строки]);
 
   if (!user) return null;
 
-  const места = строки.map((с) => строки.findIndex((x) => x.hearts === с.hearts) + 1);
+  const места = местаЛидерборда(строки);
 
   return (
     <div className="px-4">
@@ -124,6 +127,7 @@ export default function Leaderboard() {
                 <>
                   <div className="relative mt-1 flex items-center justify-center gap-2 text-2xl font-black text-amber-300">
                     <span className="text-3xl">{победитель.emoji}</span>
+                    <ЗначокУчастника размер={20} />
                     <span className="min-w-0 truncate">{победитель.nickname}</span>
                   </div>
                   <div className="relative mt-0.5 text-lg font-extrabold text-white">{Т.лидерборд.поздравляем}</div>
@@ -152,7 +156,10 @@ export default function Leaderboard() {
         <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-surface2 text-5xl">
           <Картинка путь={АССЕТЫ.папки.персонажи + АССЕТЫ.персонажи.лидерборд} fallback={<span>{user.emoji}</span>} className="h-full w-full object-cover" />
         </div>
-        <div className="mt-2 text-lg font-bold">{Т.лидерборд.выИмя(user.nickname)}</div>
+        <div className="mt-2 flex items-center justify-center gap-1.5 text-lg font-bold">
+          {user.verified && <ЗначокУчастника размер={18} />}
+          <span>{Т.лидерборд.выИмя(user.nickname)}</span>
+        </div>
         <div className="mt-1 flex items-center gap-3 text-sm text-muted">
           <span>{Т.лидерборд.вашеМесто}:</span>
           <b className="text-brand-yellow">{моёМесто ? `#${моёМесто}` : "…"}</b>
@@ -162,6 +169,7 @@ export default function Leaderboard() {
 
       {ошибка && <p className="mb-2 text-sm text-red-400">{ошибка}</p>}
       {загрузка && <p className="text-center text-muted">{Т.лидерборд.загрузка}</p>}
+      <p className="mb-2 text-center text-[11px] leading-snug text-muted">{Т.лидерборд.участникПодсказка}</p>
 
       <div className="mb-1 flex items-center px-3 text-[11px] font-semibold uppercase text-muted">
         <span className="w-10 text-center">{Т.лидерборд.колонкаМесто}</span>
@@ -174,7 +182,10 @@ export default function Leaderboard() {
           return (
             <div key={с.telegram_id} className={`flex items-center gap-2 rounded-2xl px-3 py-2.5 ${я ? "bg-brand-blue/20 ring-1 ring-brand-blue" : "bg-surface"}`}>
               <div className="w-10 text-center text-base font-bold">{метка(места[i])}</div>
-              <div className="text-2xl">{с.emoji}</div>
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="text-2xl">{с.emoji}</span>
+                {с.verified && <ЗначокУчастника размер={14} />}
+              </div>
               <div className="min-w-0 flex-1 truncate font-bold">{с.nickname}</div>
               <div className="flex items-center gap-1 font-bold"><Иконка имя="хэпэшки" размер={16} />{коротко(с.hearts)}</div>
               {!я && (() => {

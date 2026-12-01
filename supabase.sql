@@ -6,6 +6,7 @@ create table public.users (
   chips            integer not null default 0,
   tickets          integer not null default 0,
   hearts           integer not null default 0,
+  verified         boolean not null default false, -- участник: значок рядом с эмодзи, право на 1–3 места в лидерборде
   free_spin_level  integer not null default 0,
   salary_level     integer not null default 0,
   exchange_level   integer not null default 0,

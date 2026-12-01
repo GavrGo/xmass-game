@@ -11,6 +11,7 @@ import { уровеньМастерства } from "../game/mastery";
 import { ОПЫТ_СЛОТА } from "../config";
 import СтатистикаАдмина from "./AdminStats";
 import РассылкаАдмина from "./AdminBroadcast";
+import ЗначокУчастника from "../components/VerifiedBadge";
 
 // Поля, которые админ может править (названия подписей — в src/texts.ts, раздел админка.поля)
 const ПОЛЯ: (keyof User)[] = [
@@ -131,6 +132,17 @@ export default function AdminPage() {
     }
   };
 
+  // Галочка «Участник»: даёт значок рядом с эмодзи и право на 1–3 места в лидерборде
+  const pereklyuchitUchastnika = async (u: User, uchastnik: boolean) => {
+    try {
+      const sohranen = await updateUser(u.telegram_id, { verified: uchastnik });
+      setИгроки((l) => l.map((x) => (x.telegram_id === u.telegram_id ? sohranen : x)));
+      setСообщение(uchastnik ? Т.админка.участникСтал(u.nickname) : Т.админка.участникСнят(u.nickname));
+    } catch (e: any) {
+      setОшибка(e.message ?? Т.админка.ошибкаСохранения(""));
+    }
+  };
+
   return (
     <div className="p-4 pb-16">
       <div className="mb-3 flex items-center justify-between">
@@ -213,10 +225,22 @@ export default function AdminPage() {
       <div className="flex flex-col gap-3">
         {найденные.map((u) => (
           <div key={u.telegram_id} className="card p-3">
-            <div className="mb-2 font-bold">
-              {u.emoji} {u.nickname}{" "}
+            <div className="mb-2 flex flex-wrap items-center gap-1.5 font-bold">
+              <span>{u.emoji}</span>
+              {u.verified && <ЗначокУчастника размер={15} />}
+              <span>{u.nickname}</span>
               <span className="text-xs font-normal text-white/50">id {u.telegram_id}</span>
             </div>
+            <label className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={!!u.verified}
+                onChange={(e) => pereklyuchitUchastnika(u, e.target.checked)}
+                className="h-4 w-4 accent-sky-400"
+              />
+              <span className="font-bold">{Т.админка.участник}</span>
+              <span className="text-xs text-white/50">{Т.админка.участникПодсказка}</span>
+            </label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {ПОЛЯ.filter((п) => u[п] !== undefined).map((п) => (
                 <label key={п} className="text-xs text-white/60">
