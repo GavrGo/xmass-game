@@ -25,7 +25,7 @@ export default function Upgrades() {
       const новыйУровень: Partial<typeof user> = {};
       (новыйУровень as any)[колонка] = уровень + 1;
       await change({ chips: -цена }, новыйУровень);
-      звук.sfx("покупка"); // ← звук покупки
+      звук.sfx("прокачка"); // ← звук покупки прокачки
     } catch (e: any) {
       setОшибка(e.message);
       звук.sfx("ошибка");

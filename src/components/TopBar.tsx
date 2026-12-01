@@ -7,10 +7,10 @@ import { звук } from "../lib/sound";
 
 export default function ВерхняяПанель({ скрытьЛидерборд = false }: { скрытьЛидерборд?: boolean }) {
   const { user, isAdmin } = useUser();
-  const [музыка, setМузыка] = useState(звук.музыкаВкл);
+  const [звукВкл, setЗвукВкл] = useState(звук.музыкаВкл || звук.эффектыВкл);
   const [вибрация, setВибрация] = useState(звук.вибрацияВкл);
   useEffect(() => звук.подписаться(() => {
-    setМузыка(звук.музыкаВкл);
+    setЗвукВкл(звук.музыкаВкл || звук.эффектыВкл);
     setВибрация(звук.вибрацияВкл);
   }), []);
   if (!user) return null;
@@ -25,8 +25,8 @@ export default function ВерхняяПанель({ скрытьЛидербо�
         <button onClick={() => звук.переключитьВибрацию()} aria-label="Вибрация" className="pill flex h-9 w-9 items-center justify-center">
           <img src="/assets/icons/vibration-on.svg" alt="" className={`h-5 w-5 ${вибрация ? "" : "opacity-35"}`} />
         </button>
-        <button onClick={() => звук.переключитьМузыку()} aria-label={Т.панель.звук} className="pill flex h-9 w-9 items-center justify-center">
-          <Иконка имя="звукВкл" размер={18} className={музыка ? "" : "opacity-35"} />
+        <button onClick={() => звук.переключитьЗвук()} aria-label={Т.панель.звук} className="pill flex h-9 w-9 items-center justify-center">
+          <Иконка имя="звукВкл" размер={18} className={звукВкл ? "" : "opacity-35"} />
         </button>
         {isAdmin && (
           <Link to="/admin" aria-label={Т.панель.админка} className="pill flex h-9 w-9 items-center justify-center">

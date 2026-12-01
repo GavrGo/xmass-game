@@ -42,6 +42,8 @@ class ЗвуковойМенеджер {
   private загрузки = new Map<ЭффектЗвука, Promise<AudioBuffer | null>>();
   private последнийРаз = new Map<ЭффектЗвука, number>();
   private прогрето = false;
+  private играющие = new Set<AudioBufferSourceNode>(); // что звучит прямо сейчас (Web Audio)
+  private запасные = new Set<HTMLAudioElement>();      // что звучит прямо сейчас (запасной <audio>)
 
   /** Подписка на изменения (для кнопки «звук вкл/выкл»). Возвращает функцию отписки. */
   подписаться(f: () => void): () => void {
@@ -120,7 +122,7 @@ class ЗвуковойМенеджер {
   }
 
   /** Короткий звук по событию. */
-  sfx(имя: ЭффектЗвука) {
+  sfx(имя: ЭффектЗвука, тон = 1) {
     if (!this.эффектыВкл) return;
     if (естьФайл(this.путь(имя)) === false) return; // файла нет — молчим
 
@@ -143,9 +145,12 @@ class ЗвуковойМенеджер {
         const источник = ctx.createBufferSource();
         const регулятор = ctx.createGain();
         источник.buffer = готовый;
+        источник.playbackRate.value = тон;
         регулятор.gain.value = громкость;
         источник.connect(регулятор);
         регулятор.connect(ctx.destination);
+        this.играющие.add(источник);
+        источник.onended = () => { this.играющие.delete(источник); };
         источник.start();
         return;
       } catch {}
@@ -156,6 +161,12 @@ class ЗвуковойМенеджер {
     try {
       const a = new Audio("/" + this.путь(имя));
       a.volume = громкость;
+      a.playbackRate = тон;
+      (a as any).preservesPitch = false;
+      (a as any).mozPreservesPitch = false;
+      (a as any).webkitPreservesPitch = false;
+      this.запасные.add(a);
+      a.onended = () => { this.запасные.delete(a); };
       void a.play().catch(() => {});
     } catch {}
   }
@@ -194,12 +205,39 @@ class ЗвуковойМенеджер {
     this.сообщить();
   }
 
+  /** Оборвать всё, что уже звучит. Нужно при выключении звука: ничего не должно доигрывать. */
+  остановитьВсе() {
+    this.играющие.forEach((и) => { try { и.stop(); } catch {} });
+    this.играющие.clear();
+    this.запасные.forEach((a) => { try { a.pause(); a.currentTime = 0; } catch {} });
+    this.запасные.clear();
+  }
+
+  /** Одна кнопка в шапке: выключает/включает ВСЁ — и музыку, и звуки. */
+  переключитьЗвук() {
+    const включить = !(this.музыкаВкл || this.эффектыВкл);
+    this.музыкаВкл = включить;
+    this.эффектыВкл = включить;
+    записать(КЛЮЧ_МУЗЫКА, this.музыкаВкл);
+    записать(КЛЮЧ_ЭФФЕКТЫ, this.эффектыВкл);
+    if (включить) {
+      this.разбудить();
+      this.прогреть();
+    } else {
+      this.остановитьВсе(); // выключили — сразу тишина, без хвостов
+    }
+    this.применить();
+    this.сообщить();
+  }
+
   переключитьЭффекты() {
     this.эффектыВкл = !this.эффектыВкл;
     записать(КЛЮЧ_ЭФФЕКТЫ, this.эффектыВкл);
     if (this.эффектыВкл) {
       this.разбудить();
       this.прогреть();
+    } else {
+      this.остановитьВсе();
     }
     this.сообщить();
   }

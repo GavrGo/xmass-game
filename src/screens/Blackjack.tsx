@@ -123,7 +123,7 @@ export default function Blackjack() {
     const карта = колода.current.pop()!;
     if (кому === "и") { рИ.current = [...рИ.current, карта]; setИгрок(рИ.current); }
     else { рТ.current = [...рТ.current, карта]; setТорговец(рТ.current); }
-    звук.sfx("ход");
+    звук.sfx("карта"); // ← выдали карту
     хаптик("light");
   };
 
@@ -160,7 +160,7 @@ export default function Blackjack() {
 
     setИтог({ вид, подпись });
     setФаза("done");
-    звук.sfx(вид === "win" ? "победа" : вид === "lose" ? "поражение" : "клик");
+    звук.sfx(вид === "win" ? "блэкджекПобеда" : вид === "lose" ? "блэкджекПроигрыш" : "клик"); // ← итог раунда
     хаптикУведомление(вид === "win" ? "success" : вид === "lose" ? "error" : "warning");
 
     const ф = фраза(вид);

@@ -67,7 +67,7 @@ export default function MerchantStage({
   }, [процент, шахматка]);
 
   return (
-    <div className="relative w-full" style={{ height: высота }}>
+    <div className="relative w-full" style={{ height: высота, overflowX: "clip" }}>
       {картинка !== "обменБлэкджек" && (
         <div key={процент} className="pointer-events-none absolute left-1/2 select-none font-black"
           style={{ top: -16, transform: "translateX(-50%)", lineHeight: 0.9, whiteSpace: "nowrap" }}>

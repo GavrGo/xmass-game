@@ -28,7 +28,7 @@ export default function ЧёрныйРынок() {
     try {
       await change({ hearts: -цена }, { artifacts: [...(user.artifacts ?? []), ключ] });
       setНовый(ключ);
-      звук.sfx("бонус");
+      звук.sfx("прокачка"); // ← куплен товар с чёрного рынка
       хаптик("medium");
     } catch (e: any) {
       setОшибка(ТЧ.ошибка(e?.message ?? ""));
