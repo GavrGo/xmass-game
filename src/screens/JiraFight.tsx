@@ -16,7 +16,7 @@ import { глобальныйРекорд } from "../game/records";
 import { бонусВремениСек, бонусЗарплатыПроц } from "../game/effects";
 import type { User } from "../types";
 import {
-  Доски, Режим, завершена, можноПерелить, перелить, верхняяПорция, естьХод, безвыхода, уровеньРешён,
+  Доски, завершена, можноПерелить, перелить, верхняяПорция, естьХод, безвыхода, уровеньРешён,
   сгенерироватьУровень, времяУровня, наградаДжира, доскНаУровне,
 } from "../game/jira";
 
@@ -67,7 +67,6 @@ export default function JiraFight() {
   useNoSwipes(); // игра управляется только тапами
 
   const [фаза, setФаза] = useState<Фаза>("menu");
-  const [режим, setРежим] = useState<Режим>("timed");
   const [уровень, setУровень] = useState(1);
   const [доски, setДоски] = useState<Доски>([]);
   const [выбрана, setВыбрана] = useState<number | null>(null);
@@ -91,8 +90,8 @@ export default function JiraFight() {
   const предупреждение = useRef<string | undefined>();
   const играЗакончена = useRef(true);
   const таймерТоста = useRef<ReturnType<typeof setTimeout>>();
-  const свежее = useRef({ user, change, режим });
-  свежее.current = { user, change, режим };
+  const свежее = useRef({ user, change });
+  свежее.current = { user, change };
 
   const показатьТост = (т: string) => {
     setТост(т);
@@ -144,12 +143,10 @@ export default function JiraFight() {
     уровеньRef.current = L; setУровень(L);
     награждённые.current = new Set();
     setВыбрана(null);
-    if (свежее.current.режим === "timed") {
-      const u = свежее.current.user;
-      const лимит = времяУровня(L, u ? бонусВремениСек(u) : 0);
-      конецRef.current = Date.now() + лимит * 1000;
-      setОсталось(лимит);
-    }
+    const u = свежее.current.user;
+    const лимит = времяУровня(L, u ? бонусВремениСек(u) : 0);
+    конецRef.current = Date.now() + лимит * 1000;
+    setОсталось(лимит);
     начатьЗабег();
     setФаза("playing");
   };
@@ -199,8 +196,8 @@ export default function JiraFight() {
   /** Уровень закрыт: бонус за уровень, рекорд, окно «Дальше». */
   const уровеньПройден = () => {
     const L = уровеньRef.current;
-    const { user: u, режим: р } = свежее.current;
-    const наградаЗаУровень = наградаДжира(К.награды.заУровень, р, u?.salary_level ?? 0, L);
+    const u = свежее.current.user;
+    const наградаЗаУровень = наградаДжира(К.награды.заУровень, u?.salary_level ?? 0, L);
     const новыйРекорд = L > рекордRef.current;
     if (новыйРекорд) рекордRef.current = L;
     сессия.current.уровней = L;
@@ -213,7 +210,7 @@ export default function JiraFight() {
 
   /** Переливаем задачи с доски a на доску b. */
   const сделатьХод = (a: number, b: number) => {
-    const { user: u, режим: р } = свежее.current;
+    const u = свежее.current.user;
     звук.sfx("ход"); // ← звук переливания
     const рез = перелить(доскиRef.current, a, b);
     доскиRef.current = рез.доски;
@@ -223,7 +220,7 @@ export default function JiraFight() {
     // Доска собрана — награда (один раз за доску)
     if (завершена(рез.доски[b]) && !награждённые.current.has(b)) {
       награждённые.current.add(b);
-      const н = наградаДжира(К.награды.заДоску, р, u?.salary_level ?? 0, уровеньRef.current);
+      const н = наградаДжира(К.награды.заДоску, u?.salary_level ?? 0, уровеньRef.current);
       показатьТост(Т.игры.jira.тостДоска(н));
       звук.sfx("бонус"); // ← звук закрытой доски
       начислить(н);
@@ -250,16 +247,16 @@ export default function JiraFight() {
     setВыбрана(можноВзять ? i : null);
   };
 
-  // Таймер уровня (только «На время»)
+  // Таймер уровня
   useEffect(() => {
-    if (фаза !== "playing" || режим !== "timed") return;
+    if (фаза !== "playing") return;
     const t = setInterval(() => {
       const ост = Math.max(0, Math.ceil((конецRef.current - Date.now()) / 1000));
       setОсталось(ост);
       if (ост <= 0) завершить("время");
     }, 250);
     return () => clearInterval(t);
-  }, [фаза, режим]);
+  }, [фаза]);
 
   const выйти = () => {
     if (фаза === "playing") {
@@ -271,10 +268,7 @@ export default function JiraFight() {
   };
 
   if (!user) return null;
-  const м = режим === "zen" ? К.дзенМножитель : 1;
-  const бонусВрем = бонусВремениСек(user);
   const ТЖ = Т.игры.jira;
-  const режимТекст = режим === "zen" ? Т.общее.дзен : Т.общее.наВремя;
 
   return (
     <div className="fixed inset-0 z-30 flex flex-col items-center overflow-y-auto px-3 pb-6 pt-3 select-none" style={{ background: "linear-gradient(#0747A6, #091E42)", touchAction: "manipulation" }}>
@@ -282,14 +276,14 @@ export default function JiraFight() {
       <div className="flex w-full max-w-md items-center justify-between">
         <button onClick={выйти} className="btn btn-secondary !px-3 !py-2 text-sm">{фаза === "playing" ? Т.общее.выйти : Т.общее.назад}</button>
         <h2 className="text-lg font-bold">{ТЖ.заголовокМеню}</h2>
-        <div className={`pill min-w-[72px] px-3 py-2 text-center text-sm font-bold ${режим === "timed" && осталось <= 10 && фаза === "playing" ? "text-red-300" : ""}`}>
-          {фаза === "menu" ? "—" : режим === "timed" ? `⏱ ${мм(осталось)}` : ТЖ.уровеньКратко(уровень)}
+        <div className={`pill min-w-[72px] px-3 py-2 text-center text-sm font-bold ${осталось <= 10 && фаза === "playing" ? "text-red-300" : ""}`}>
+          {фаза === "menu" ? "—" : `⏱ ${мм(осталось)}`}
         </div>
       </div>
 
       {фаза !== "menu" && (
         <div className="mt-2 flex w-full max-w-md justify-between text-sm text-white/80">
-          <span>{ТЖ.шапка(уровень, режимТекст)}</span>
+          <span>{ТЖ.шапка(уровень)}</span>
           <span>{ТЖ.заИгру} <b>{фишекСессии}</b> <Эм>{Т.иконки.фишки}</Эм></span>
         </div>
       )}
@@ -351,14 +345,7 @@ export default function JiraFight() {
         <GameMenu
           колонка="best_jira_level"
           название={Т.игры.jira.название}
-          заголовокВыбора="Режим"
           мастерство={мастерство}
-          сложности={[
-            { id: "timed", название: Т.общее.наВремя, подпись: ТЖ.режимВремя(мм(времяУровня(1, бонусВрем)), К.наВремя.наКаждуюДоскуСек, бонусВрем) },
-            { id: "zen", название: Т.общее.дзен, подпись: ТЖ.режимДзен(К.дзенМножитель), множитель: К.дзенМножитель },
-          ]}
-          выбрана={режим}
-          onВыбор={(id) => setРежим(id as typeof режим)}
           onСтарт={старт}
           onНазад={() => navigate("/games")}
         />
