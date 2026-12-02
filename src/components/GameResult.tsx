@@ -106,7 +106,7 @@ export default function GameResult({
       <div className="text-xs font-bold uppercase tracking-widest text-white/50">{заголовок}</div>
 
       <div className="mt-3 rounded-2xl bg-white/5 px-4 py-2 text-left ring-1 ring-white/10">
-        <Строка подпись="За забег" значение={база.toLocaleString("ru-RU")} />
+        <Строка подпись="За забег" значение={Math.round(база).toLocaleString("ru-RU")} />
         {бонусы.map((б) => <Строка key={б.подпись} подпись={б.подпись} значение={б.значение} />)}
       </div>
 
@@ -116,7 +116,7 @@ export default function GameResult({
         <span className="text-[11px] uppercase tracking-wider text-white/50">Итого фишек</span>
         <div className="mt-1 flex items-center justify-center gap-2">
           <Иконка имя="фишки" размер={38} />
-          <span className="text-5xl font-extrabold leading-none tabular-nums text-brand-yellow">{итог.toLocaleString("ru-RU")}</span>
+          <span className="text-5xl font-extrabold leading-none tabular-nums text-brand-yellow">{Math.round(итог).toLocaleString("ru-RU")}</span>
         </div>
       </div>
 

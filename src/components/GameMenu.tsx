@@ -40,7 +40,9 @@ function НавыкиПанель({ навыки, мастерство }: { на
       показ: (плюсОткрыт && плюс) || базовый,
     };
   });
-  const выбранный = элементы.find((э) => э.базовый.id === открытый && э.открыт)?.показ;
+  const выбранныйЭлемент = элементы.find((э) => э.базовый.id === открытый);
+  const выбранный = выбранныйЭлемент?.показ;
+  const выбранныйОткрыт = !!выбранныйЭлемент?.открыт;   // заблокированный навык тоже открываем — показываем описание
 
   return (
     <div className="relative mt-4 w-full max-w-sm">
@@ -50,9 +52,8 @@ function НавыкиПанель({ навыки, мастерство }: { на
             <div key={н.id} className="flex w-20 flex-col items-center">
               <button
                 type="button"
-                disabled={!открыт}
                 onClick={() => setОткрытый(открытый === н.id ? null : н.id)}
-                className={`relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white/5 text-2xl ring-1 ring-white/10 ${открыт ? (плюсОткрыт ? "skill-plus" : "") : "opacity-40 grayscale"}`}
+                className={`relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-2xl bg-white/5 text-2xl ring-1 ring-white/10 ${открыт ? (плюсОткрыт ? "skill-plus" : "") : "opacity-40 grayscale"}`}
               >
                 <ИконкаНавыка id={н.id} эмодзи={н.иконка} базовый={н.плюсДля} размер={30} />
                 {!открыт && (
@@ -68,8 +69,16 @@ function НавыкиПанель({ навыки, мастерство }: { на
       </div>
       {выбранный && (
         <div className="absolute left-0 right-0 top-full z-20 mt-2 rounded-xl bg-surface2 p-3 text-left text-xs shadow-lg ring-1 ring-white/15">
-          <div className="font-bold text-white">{выбранный.название}</div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="font-bold text-white">{выбранный.название}</div>
+            {!выбранныйОткрыт && <LockIcon className="mt-px h-3.5 w-3.5 shrink-0 text-orange-300" />}
+          </div>
           <div className="mt-1 text-white/70">{выбранный.описание}</div>
+          {!выбранныйОткрыт && (
+            <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-orange-300">
+              🔒 Откроется на уровне {выбранный.уровень}
+            </div>
+          )}
         </div>
       )}
     </div>

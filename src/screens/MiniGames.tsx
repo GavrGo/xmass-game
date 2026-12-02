@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { КСЮХА_РАН, ПЯТНАШКИ, ТРИ_В_РЯД, ДЖИРА_ФАЙТ, БАБКА_КРАШ, АССЕТЫ, МАСТЕРСТВО } from "../config";
@@ -7,8 +6,6 @@ import { Т } from "../texts";
 import Эм from "../components/Emoji";
 import { инфоМастерства } from "../game/mastery";
 import LockIcon from "../components/LockIcon";
-import MasteryPopup from "../components/MasteryPopup";
-import { навыкиИгры } from "../game/skills";
 import { useRecordHolders } from "../lib/useMastery";
 
 // Список мини-игр: сетка карточек в 2 колонки (по макету).
@@ -17,7 +14,6 @@ import { useRecordHolders } from "../lib/useMastery";
 export default function MiniGames() {
   const { user } = useUser();
   const держатели = useRecordHolders();
-  const [открыта, setОткрыта] = useState<string | null>(null);
   if (!user) return null;
 
   const игры = [
@@ -29,8 +25,6 @@ export default function MiniGames() {
     { id: "puzzle", путь: "/games/puzzle", эмодзи: "🧩", название: Т.игры.пятнашки.название, описание: Т.игры.пятнашки.описание(ПЯТНАШКИ.дзен.награда, ПЯТНАШКИ.наВремя.наградаЗаСборку), рекорд: Т.игры.пятнашки.рекорд(user.puzzles_solved ?? 0) },
   ];
 
-  const открытаИгра = игры.find((и) => и.id === открыта);
-  const инфоОткрытой = открытаИгра ? инфоМастерства(открытаИгра.id, user.mastery) : null;
   return (
     <div className="px-4">
       <h2 className="text-2xl font-bold">{Т.списокИгр.заголовок}</h2>
@@ -50,7 +44,7 @@ export default function MiniGames() {
             <div className="mt-2 text-sm font-bold">{и.название}</div>
             <div className="line-clamp-2 text-[11px] leading-snug text-muted"><Эм>{и.описание}</Эм></div>
             <div className="mt-1 text-[11px] font-semibold text-brand-yellow">{и.рекорд}</div>
-            <div role="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setОткрыта(и.id); }} className="mt-1.5 flex cursor-pointer items-center gap-1.5">
+            <div className="mt-1.5 flex items-center gap-1.5">
               <div className={`relative h-3 flex-1 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${инф.заблокирован ? "opacity-40 grayscale" : ""}`}>
                 <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-cyan-300" style={{ width: `${инф.прогресс * 100}%` }} />
               </div>
@@ -60,15 +54,6 @@ export default function MiniGames() {
           </Link>
         ); })}
       </div>
-      {открытаИгра && инфоОткрытой && (
-        <MasteryPopup
-          навыки={открытаИгра.id === "ksuha" ? навыкиИгры("ksuha") : открытаИгра.id === "match3" ? навыкиИгры("match3") : []}
-          название={открытаИгра.название}
-          инфо={{ ...инфоОткрытой, процент: Math.round((инфоОткрытой.бонус - 1) * 100) }}
-          держатель={держатели.has(открытаИгра.id)}
-          onClose={() => setОткрыта(null)}
-        />
-      )}
     </div>
   );
 }
