@@ -3,7 +3,8 @@ import { CAR_MODEL_COUNT } from "./carModels";
 
 // Настройки наград Drift Boss. Локально, чтобы файл не зависел от src/config.ts.
 export const ДРИФТ_БОСС = {
-  фишкиЗаОчко: 1,
+  // 1.8 подобран по замерам: Drift Boss должен давать ~3600 фишек за 5 минут игры (как Jira Fight).
+  фишкиЗаОчко: 1.8,
 };
 
 export const CAR = { len: 40, width: 20 };

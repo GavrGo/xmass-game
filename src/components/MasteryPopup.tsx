@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Modal from "./Modal";
 import LockIcon from "./LockIcon";
@@ -16,6 +17,11 @@ interface Props {
 }
 
 export default function MasteryPopup({ название, инфо, держатель, навыки, onClose }: Props) {
+  // Уровней много (150) — при открытии прокручиваем список к текущему уровню.
+  const текущаяСтрока = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    текущаяСтрока.current?.scrollIntoView({ block: "center" });
+  }, []);
   return createPortal(
     <Modal тон="calm" onClose={onClose}>
           <div className={инфо.заблокирован ? "brightness-75" : ""}>
@@ -45,7 +51,7 @@ export default function MasteryPopup({ название, инфо, держат�
               const закрыто = ур > инфо.уровень && ур > МАСТЕРСТВО.отрывУровней;
               const новыеНавыки = навыки?.filter((н) => н.уровень === ур) ?? [];
               return (
-                <li key={ур} className={`rounded-xl px-3 py-2 ${текущий ? "bg-amber-300/20 ring-1 ring-amber-300/70" : пройден ? "opacity-35" : "bg-white/5"}`}>
+                <li ref={текущий ? текущаяСтрока : undefined} key={ур} className={`rounded-xl px-3 py-2 ${текущий ? "bg-amber-300/20 ring-1 ring-amber-300/70" : пройден ? "opacity-35" : "bg-white/5"}`}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold">Ур. {ур}</span>
                     <span className="inline-flex items-center gap-1 font-bold text-amber-200">+{Math.round(бонусНаУровне(ур) * 100)}%</span>
