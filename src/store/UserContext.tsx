@@ -22,7 +22,7 @@ interface Ctx {
   /** Изменить баланс (и, при желании, другие поля, например уровень прокачки).
    *  Экран обновляется мгновенно, потом данные сохраняются в Supabase.
    *  Если не хватает средств — бросает ошибку и ничего не меняет. */
-  change: (delta: Изменение, extra?: Partial<User>) => Promise<void>;
+  change: (delta: Изменение, extra?: Partial<User> | ((u: User) => Partial<User>)) => Promise<void>;
 }
 
 const UserCtx = createContext<Ctx>(null as unknown as Ctx);
@@ -79,13 +79,17 @@ export function UserProvider({ children }: { children: ReactNode }) {
     записать(await updateUser(telegramId, p));
   };
 
-  const change = async (delta: Изменение, extra: Partial<User> = {}) => {
+  const change = async (delta: Изменение, extra: Partial<User> | ((u: User) => Partial<User>) = {}) => {
     const текущий = userRef.current;
     if (!текущий) throw new Error(Т.ошибки.игрокНеЗагружен);
 
+    // extra можно передать функцией — тогда поле считается от САМОГО СВЕЖЕГО игрока.
+    // Это защищает счётчики (опыт слота, гарантия сердечек) от потери при автоспине.
+    const точечно = typeof extra === "function" ? extra(текущий) : extra;
+
     const новый: User = {
       ...текущий,
-      ...extra,
+      ...точечно,
       chips: текущий.chips + (delta.chips ?? 0),
       tickets: текущий.tickets + (delta.tickets ?? 0),
       hearts: текущий.hearts + (delta.hearts ?? 0),
