@@ -102,9 +102,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
     try {
       // 2) сохраняем в Supabase
       await updateUser(текущий.telegram_id, {
-        chips: новый.chips, tickets: новый.tickets, hearts: новый.hearts, ...extra,
+        chips: новый.chips, tickets: новый.tickets, hearts: новый.hearts, ...точечно,
       });
-      if (Object.keys(extra).some((k) => k.startsWith("best_"))) {
+      if (Object.keys(точечно).some((k) => k.startsWith("best_"))) {
         отправитьУведомленияОРекордах(текущий.telegram_id).catch((e) => console.warn("record notify:", e));
       }
     } catch (e) {

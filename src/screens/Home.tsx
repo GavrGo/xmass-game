@@ -27,6 +27,8 @@ type Эффект = { вид: "конфетти"; эмодзи: string; id: stri
 const ключБлока = (id: number | null) => `100hp_slot_lock_${id}`;
 // Накопленные фриспины тоже держим в памяти телефона — иначе они пропадают, если уйти с экрана
 const ключФриспинов = (id: number | null) => `100hp_free_spins_${id}`;
+// Копия опыта слота в памяти телефона — прокачка не теряется, даже если база недоступна
+const ключОпытаСлота = (id: number | null) => `100hp_slot_xp_${id}`;
 const минСек = (с: number) => `${Math.floor(с / 60)}:${String(с % 60).padStart(2, "0")}`;
 let уровеньМусора = 0;
 let сWildВСлоте = false;
@@ -73,6 +75,19 @@ export default function Home() {
     фриспиныКлюч.current = telegramId;
     try { setБесплатныеКрутки(Number(localStorage.getItem(ключФриспинов(telegramId))) || 0); } catch { setБесплатныеКрутки(0); }
   }, [telegramId, бесплатныеКрутки]);
+  // Опыт слота: копия в памяти телефона (работает всегда, даже если в базе ещё нет колонки)
+  const [опытЛокально, setОпытЛокально] = useState<number>(() => {
+    try { return Number(localStorage.getItem(ключОпытаСлота(telegramId))) || 0; } catch { return 0; }
+  });
+  const опытКлюч = useRef<number | null>(telegramId);
+  useEffect(() => {
+    if (опытКлюч.current === telegramId) {
+      try { localStorage.setItem(ключОпытаСлота(telegramId), String(опытЛокально)); } catch {}
+      return;
+    }
+    опытКлюч.current = telegramId;
+    try { setОпытЛокально(Number(localStorage.getItem(ключОпытаСлота(telegramId))) || 0); } catch { setОпытЛокально(0); }
+  }, [telegramId, опытЛокально]);
   const [сообщение, setСообщение] = useState("");
   const [заморозка, setЗаморозка] = useState<{ chips: number; tickets: number; hearts: number } | null>(null);
   const [эффект, setЭффект] = useState<Эффект>(null);
@@ -85,7 +100,6 @@ export default function Home() {
   const [автоспин, setАвтоспин] = useState(false);
   const автоспинRef = useRef(false);
   const крутитьRef = useRef<(платно?: boolean) => Promise<void>>();
-  const можноКрутитьRef = useRef(false);
   const занято = useRef(false);
   const [плавающие, setПлавающие] = useState<{ id: number; имя: "фишки" | "билеты" | "хэпэшки"; n: number; смещение: number; текст?: string }[]>([]);
   const счётПлавающих = useRef(0);
@@ -116,7 +130,8 @@ export default function Home() {
 
   if (!user) return null;
   уровеньМусора = user.trash_level ?? 0;
-  уровеньОпытаВСлоте = уровеньОпытаСлота(user.slot_spins ?? 0).уровень;
+  const опытСлота = Math.max(user.slot_spins ?? 0, опытЛокально);
+  уровеньОпытаВСлоте = уровеньОпытаСлота(опытСлота).уровень;
   сWildВСлоте = естьАртефакт(user, "wild");
 
   const A = АВТОМАТ;
@@ -130,9 +145,11 @@ export default function Home() {
   const заблокирован = осталосьБлок > 0;
 
   const баланс = заморозка ?? user;
-  const бесплатная = бесплатныеКрутки > 0;
-  // Бесплатная крутка идёт как x1 (если в config не включено иначе)
-  const эфМножитель = бесплатная && !СЛОТ.бесплатнаяКруткаСМножителем ? 1 : множитель;
+  // Фриспины тоже стоят с учётом множителя: x3 «съедает» 3 фриспина, x10 — 10
+  const фриСпиновХватает = бесплатныеКрутки >= множитель;
+  const бесплатная = фриСпиновХватает;
+  // Множитель применяется всегда — и к платной крутке, и к фриспинам
+  const эфМножитель = множитель;
   const ставка = СЛОТ.билетовЗаКрутку * множитель; // сколько билетов спишется за обычную крутку
   const хватаетБилетов = user.tickets >= ставка;
   const можноКрутить = !идёт && !заблокирован && (бесплатная || хватаетБилетов);
@@ -177,26 +194,48 @@ export default function Home() {
       });
     });
 
+  /** Опыт слота: +1 за каждый потраченный билет. Сначала пишем на телефон, потом в базу (мягко). */
+  const добавитьОпыт = async (сколько: number, былоHeart: boolean) => {
+    if (сколько > 0) setОпытЛокально((о) => о + сколько);
+    try {
+      await change({}, (u) => ({
+        slot_spins: (u.slot_spins ?? 0) + сколько,
+        slot_pity: былоHeart ? 0 : (u.slot_pity ?? 0) + 1,
+      }));
+    } catch (e) {
+      // если в базе ещё нет колонок slot_spins/slot_pity — прокачка остаётся в памяти телефона
+      console.warn("slot xp save:", e);
+    }
+  };
+
   const крутить = async (платно = false) => {
-    const бесплатная = !платно && бесплатныеКрутки > 0;
-    if (занято.current || (платно ? !платноRef.current : !можноКрутить)) return;
+    // Все числа берём из ref: иначе во время автоспина замыкание держит старый множитель
+    const мн = множительRef.current;
+    const фриДоступно = бесплатныеRef.current >= мн;
+    const бесплатная = !платно && фриДоступно;
+    const ценаСпина = бесплатная ? 0 : СЛОТ.билетовЗаКрутку * мн;
+    const билетов = билетыRef.current;
+    if (занято.current) return;
+    if (!бесплатная && билетов < ценаСпина) return; // не хватает билетов
     занято.current = true;
     setИдёт(true);
     setСообщение("");
     звук.sfx("спин"); // ← звук начала крутки
     стат("slot_spins");
 
-    const цена = бесплатная ? 0 : ставка;
-    const опыт = уровеньОпытаСлота(user.slot_spins ?? 0);
-    const крутитьРаз = () => крутитьСлот(user.free_spin_level, бесплатная, эфМножитель, user.trash_level ?? 0, сWildВСлоте, уровеньОпытаСлота(user.slot_spins ?? 0).уровень);
+    const цена = ценаСпина;
+    const опыт = уровеньОпытаСлота(опытСлота);
+    // при бесплатной крутке множитель можно отключить в config (СЛОТ.бесплатнаяКруткаСМножителем)
+    const множВыплаты = бесплатная && !СЛОТ.бесплатнаяКруткаСМножителем ? 1 : мн;
+    const крутитьРаз = () => крутитьСлот(user.free_spin_level, бесплатная, множВыплаты, user.trash_level ?? 0, сWildВСлоте, опыт.уровень);
     const гарантия = (user.slot_pity ?? 0) >= ОПЫТ_СЛОТА.гарантияСпинов;
     let итог = крутитьРаз();
     for (let i = 0; гарантия && !((итог.награда.hearts ?? 0) > 0) && i < 500; i++) итог = крутитьРаз();
     const м = опыт.множитель;
     итог.награда.hearts = Math.floor((итог.награда.hearts ?? 0) * м + Math.random());
 
-    setЗаморозка({ chips: user.chips, tickets: user.tickets - цена, hearts: user.hearts });
-    if (бесплатная) setБесплатныеКрутки((n) => n - 1);
+    setЗаморозка({ chips: user.chips, tickets: билетов - цена, hearts: user.hearts });
+    if (бесплатная) setБесплатныеКрутки((n) => n - мн); // x3 списывает 3 фриспина
 
     try {
       await Promise.all([
@@ -204,14 +243,12 @@ export default function Home() {
           chips: итог.награда.chips,
           tickets: итог.награда.tickets - цена,
           hearts: итог.награда.hearts,
-        }, (u) => ({
-          // Опыт слота копится за ПОТРАЧЕННЫЕ БИЛЕТЫ: x1 → +1, x3 → +3, x5 → +5, x10 → +10.
-          // Считаем от самого свежего игрока (u), иначе при автоспине очки теряются.
-          slot_spins: (u.slot_spins ?? 0) + цена,
-          slot_pity: (итог.награда.hearts ?? 0) > 0 ? 0 : (u.slot_pity ?? 0) + 1,
-        })),
+        }),
         анимировать(итог.символы.map((с) => с.id)),
       ]);
+
+      // Опыт слота: +1 за каждый ПОТРАЧЕННЫЙ билет (x1 → +1, x3 → +3, x10 → +10)
+      await добавитьОпыт(цена, (итог.награда.hearts ?? 0) > 0);
 
       // Три одинаковых → эффекты
       const бомба = итог.тройка && !!итог.символы[0].бомба;
@@ -239,7 +276,7 @@ export default function Home() {
       }
       показатьНаграду(итог.награда);
     } catch (er: any) {
-      if (бесплатная) setБесплатныеКрутки((n) => n + 1);
+      if (бесплатная) setБесплатныеКрутки((n) => n + мн); // возвращаем столько же фриспинов
       setСообщение(Т.слот.ошибкаСохранения(er.message));
       setКрутятся([false, false, false]);
       звук.sfx("ошибка");
@@ -251,13 +288,12 @@ export default function Home() {
   };
 
   крутитьRef.current = крутить;
-  можноКрутитьRef.current = можноКрутить;
 
   const [автоВкл, setАвтоВкл] = useState(false);
-  const платноRef = useRef(false);
-  платноRef.current = !идёт && !заблокирован && (user?.tickets ?? 0) >= ставка;
   const множительRef = useRef(множитель);
   множительRef.current = множитель;
+  const билетыRef = useRef(user.tickets);
+  билетыRef.current = user.tickets;
   const бесплатныеRef = useRef(бесплатныеКрутки);
   бесплатныеRef.current = бесплатныеКрутки;
   const темп = (мс: number) => (автоспинRef.current ? мс / 2 : мс);
@@ -268,13 +304,18 @@ export default function Home() {
   };
 
   const запуститьАвто = async () => {
-    if (автоспинRef.current || !(платноRef.current || бесплатныеRef.current > 0)) return;
+    const мн0 = множительRef.current;
+    const естьФри = бесплатныеRef.current >= мн0;
+    const естьБилеты = билетыRef.current >= СЛОТ.билетовЗаКрутку * мн0;
+    if (автоспинRef.current || !(естьФри || естьБилеты)) return;
     автоспинRef.current = true;
     setАвтоспин(true);
     while (автоспинRef.current) {
-      const бесплатно = бесплатныеRef.current > 0 && множительRef.current === 1;
-      if (!бесплатно && !платноRef.current) break;
-      await крутитьRef.current?.(!бесплатно);
+      // Фриспины крутим, только если их хватает на выбранный множитель, иначе платим билетами
+      const мн = множительRef.current;
+      const фри = бесплатныеRef.current >= мн;
+      if (!фри && билетыRef.current < СЛОТ.билетовЗаКрутку * мн) break;
+      await крутитьRef.current?.(!фри);
       await new Promise((r) => setTimeout(r, темп(400)));
     }
     остановитьАвто();
@@ -301,7 +342,7 @@ export default function Home() {
 
   // Символы, которые уже кем-то заменены (🧰 вместо 🪙 и т. д.), из таблицы прячем —
   // иначе в списке наград висели бы две картинки с одинаковым призом
-  const уровеньСлотаСейчас = уровеньОпытаСлота(user.slot_spins ?? 0).уровень;
+  const уровеньСлотаСейчас = уровеньОпытаСлота(опытСлота).уровень;
   const заменённыеСейчас = new Set(
     СИМВОЛЫ_СЛОТА.filter((с) => с.заменяет && (с.открытьНаУровне ?? 1) <= уровеньСлотаСейчас).map((с) => с.заменяет as string)
   );
@@ -417,7 +458,7 @@ export default function Home() {
         </div>
 
         <div style={{ position: "absolute", left: X(A.панели.лидеры.x), width: S(A.панели.колесо.x + A.панели.колесо.w - A.панели.лидеры.x), top: Y(A.панели.лидеры.y + A.панели.лидеры.h + 13), height: S(22), zIndex: 41 }}>
-          <SlotXpBar спинов={user.slot_spins ?? 0} активна={идёт} />
+          <SlotXpBar спинов={опытСлота} активна={идёт} />
         </div>
 
         {/* Всплывающие награды (+N и значок) над экраном */}
@@ -455,13 +496,16 @@ export default function Home() {
               <button
                 key={м}
                 onClick={() => setМножитель(м)}
-                disabled={идёт || автоВкл || (бесплатная && !СЛОТ.бесплатнаяКруткаСМножителем)}
-                className={`btn !rounded-xl !px-0 !py-2.5 ${!автоВкл && м === эфМножитель ? "btn-choice-on" : "btn-choice"}`}
+                disabled={заблокирован}
+                className={`btn !rounded-xl !px-0 !py-2.5 ${м === множитель ? "btn-choice-on" : "btn-choice"}`}
               >
                 x{м}
               </button>
             ))}
           </div>
+          {бесплатныеКрутки > 0 && !сообщение && (
+            <p className="mt-2 text-center text-xs text-emerald-300">{Т.слот.фриспины(бесплатныеКрутки, множитель)}</p>
+          )}
           {сообщение && <p className="mt-2 text-center text-xs text-red-300">{сообщение}</p>}
 
           {/* Таблица наград — строится из config.ts автоматически, значения умножаются на выбранный множитель */}
@@ -469,7 +513,7 @@ export default function Home() {
             <summary className="cursor-pointer text-xs font-semibold text-white/80">{Т.слот.таблица.заголовок}</summary>
             <div className="mt-3 flex flex-col gap-2.5">
               {СИМВОЛЫ_СЛОТА.filter(с => !с.мусор && !заменённыеСейчас.has(с.id)).map((с) => {
-                const закрыт = (с.открытьНаУровне ?? 1) > уровеньОпытаСлота(user.slot_spins ?? 0).уровень;
+                const закрыт = (с.открытьНаУровне ?? 1) > уровеньОпытаСлота(опытСлота).уровень;
                 return (
                 <div key={с.id}>
                 {закрыт && <div className="mb-1 text-[11px] font-semibold text-amber-300">Разблокируется на {с.открытьНаУровне} уровень слота</div>}
@@ -492,7 +536,7 @@ export default function Home() {
               )}
               <div className="my-1 border-t border-white/10" />
               {СИМВОЛЫ_СЛОТА.filter((с) => !с.мусор && (с.за2.фишки || с.за2.билеты || с.за2.хэпэшки)).map((с) => (
-                <div key={"2" + с.id} className={`flex items-center justify-between gap-2 opacity-70 ${(с.открытьНаУровне ?? 1) > уровеньОпытаСлота(user.slot_spins ?? 0).уровень ? "!opacity-40" : ""}`}>
+                <div key={"2" + с.id} className={`flex items-center justify-between gap-2 opacity-70 ${(с.открытьНаУровне ?? 1) > уровеньОпытаСлота(опытСлота).уровень ? "!opacity-40" : ""}`}>
                   <div className="flex gap-1">{[0, 1].map((k) => <Символ key={k} id={с.id} эм={с.эмодзи} />)}</div>
                   <ВыплатаСтрока н={с.за2} м={эфМножитель} e={e} />
                 </div>
