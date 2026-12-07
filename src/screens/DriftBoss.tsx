@@ -11,7 +11,7 @@ import { getSafeTop } from "../lib/telegram";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { навыкиИгры, открытыеНавыки } from "../game/skills";
 import { buildCar, autoBody, autoCabin, type ModelApi, type Palette } from "../game/carModels";
-import { DRIFT, ДРИФТ_СЛОЖНОСТИ, createGame, взятьМодель, итогРекорда, policeAxis, routePts, scoreOf, step, посчитатьНаградуДрифта, type Cop, type Game, type НавыкиДрифта, type Mark, type Pose, type Prop, type PropKind, type Pt, type СложностьДрифта } from "../game/driftBoss";
+import { DRIFT, ДРИФТ_СЛОЖНОСТИ, порогАпексаВзят, createGame, взятьМодель, итогРекорда, policeAxis, routePts, scoreOf, step, посчитатьНаградуДрифта, type Cop, type Game, type НавыкиДрифта, type Mark, type Pose, type Prop, type PropKind, type Pt, type СложностьДрифта } from "../game/driftBoss";
 
 /** Онбординг: бесконечная учебная трасса, шаги и прогресс под пальцем. */
 const ТУТОРИАЛ_ЭКРАН = {
@@ -1419,7 +1419,12 @@ export default function DriftBoss() {
       const wantBW = g.phase === "play" || (g.phase === "boom" && g.boomT < 0.5) ? 0 : 1;
       bw = wantBW > bw ? Math.min(wantBW, bw + dt * 1.8) : Math.max(wantBW, bw - dt * 3);
       canvas.style.filter = bw > 0.01 ? `grayscale(${bw.toFixed(3)})` : "";
-      if (scoreRef.current) scoreRef.current.textContent = String(scoreOf(g));
+      if (scoreRef.current) {
+        const очки = scoreOf(g);
+        scoreRef.current.textContent = String(очки);
+        // После порога счёт краснеет: игрок должен видеть, что разгон больше не ограничен.
+        scoreRef.current.style.color = порогАпексаВзят(g) ? "#ff5a3c" : "";
+      }
       draw(ctx, g, W, H, time);
       raf = requestAnimationFrame(frame);
     };
