@@ -8,6 +8,7 @@ import { useMastery, сБонусом } from "../lib/useMastery";
 import { useNoSwipes } from "../lib/useNoSwipes";
 import { стат } from "../lib/stats";
 import { getSafeTop } from "../lib/telegram";
+import { журнал } from "../lib/activity";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { навыкиИгры, открытыеНавыки } from "../game/skills";
 import { buildCar, autoBody, autoCabin, type ModelApi, type Palette } from "../game/carModels";
@@ -1209,6 +1210,10 @@ export default function DriftBoss() {
     // ничего про него не пишет.
     const рекорд = итогРекорда(очки, режим, прежний);
     const новыйРекорд = рекорд.новый;
+    // Живая лента админки: сам заезд и, если личный рекорд побит, отдельная строка про рекорд.
+    // В тренировке итогРекорда не считает рекорд, поэтому второй строки не будет.
+    журнал({ вид: "игра", игра: "drift", очки, фишки: награда.итого });
+    if (новыйРекорд) журнал({ вид: "рекорд", игра: "drift", очки, соперник: String(прежний) });
     setИтог({
       очки,
       награда,

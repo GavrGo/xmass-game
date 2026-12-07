@@ -6,6 +6,7 @@ import { supabase } from "../lib/supabase";
 import { отправитьУведомленияОРекордах } from "../api/records";
 import type { User } from "../types";
 import { Т } from "../texts";
+import { запомнитьИгрока } from "../lib/activity";
 
 // Изменение баланса: положительное число — прибавить, отрицательное — списать.
 export interface Изменение { chips?: number; tickets?: number; hearts?: number }
@@ -37,7 +38,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   // Всегда актуальная копия игрока (чтобы быстрые подряд изменения считались верно)
   const userRef = useRef<User | null>(null);
-  const записать = (u: User | null) => { userRef.current = u; setUser(u); };
+  const записать = (u: User | null) => {
+    userRef.current = u; setUser(u);
+    // имя и эмодзи нужны ленте событий — запоминаем при каждом обновлении игрока
+    if (u) запомнитьИгрока(u.nickname, u.emoji);
+  };
 
   // Загружаем игрока при старте
   useEffect(() => {

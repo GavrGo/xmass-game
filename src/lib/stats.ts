@@ -56,10 +56,65 @@ export interface СтрокаСтатистики {
   slot_bombs?: number;
   max_wheel_win_bet?: number;
   max_wheel_loss_bet?: number;
+  // Копилка балансов (считается триггером в базе, см. migrations/019_activity_log.sql)
+  chips_earned?: number;
+  chips_spent?: number;
+  tickets_earned?: number;
+  hearts_won?: number;
+  hearts_lost?: number;
+  max_chips_win?: number;
 }
 
 export async function загрузитьСтатистику(): Promise<СтрокаСтатистики[]> {
   const { data, error } = await supabase.from("user_stats").select("*");
   if (error) throw error;
   return data ?? [];
+}
+
+// =====================================================================
+//  Данные для админки (вкладка «Статистика» и живая лента)
+// =====================================================================
+
+export interface СтрокаДуэли {
+  id: string;
+  challenger_id: number;
+  target_id: number;
+  bet: number;
+  status: string;
+  winner_id: number | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+/** Все дуэли (для дайджеста). Свежие сверху. */
+export async function загрузитьВсеДуэли(предел = 4000): Promise<СтрокаДуэли[]> {
+  const { data, error } = await supabase
+    .from("duels")
+    .select("id, challenger_id, target_id, bet, status, winner_id, created_at, finished_at")
+    .order("created_at", { ascending: false })
+    .limit(предел);
+  if (error) throw error;
+  return (data ?? []) as СтрокаДуэли[];
+}
+
+export interface СтрокаРекорда {
+  id: number;
+  column_key: string;
+  old_holder: number;
+  old_nick: string;
+  new_holder: number;
+  new_nick: string;
+  value: number;
+  created_at: string;
+}
+
+/** История побитых рекордов (для дайджеста). */
+export async function загрузитьВсеРекорды(предел = 400): Promise<СтрокаРекорда[]> {
+  const { data, error } = await supabase
+    .from("record_notices")
+    .select("id, column_key, old_holder, old_nick, new_holder, new_nick, value, created_at")
+    .order("id", { ascending: false })
+    .limit(предел);
+  if (error) throw error;
+  return (data ?? []) as СтрокаРекорда[];
 }

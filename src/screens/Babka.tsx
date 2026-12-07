@@ -16,6 +16,7 @@ import { БабкаДвижок, ФазаБабки, РежимБабки, по�
 import { навыкиИгры, открытыеНавыки } from "../game/skills";
 import { getSafeTop } from "../lib/telegram";
 import { useNoSwipes } from "../lib/useNoSwipes";
+import { журнал } from "../lib/activity";
 
 interface Итог {
   дорог: number;
@@ -91,6 +92,7 @@ export default function Babka() {
     const прежний = u.best_babka_crash ?? 0;
     const новыйРекорд = n > прежний;
     const личный = Math.max(n, прежний);
+    журнал({ вид: "игра", игра: "babka", очки: n, фишки: награда.итого });
 
     setИтог({ дорог: n, награда, база: сырая.сумма * сырая.режимМнож * сырая.персМнож, режим: р, персонаж: п, личный, глобальный: undefined, причина: д.причина, сохранение: "идёт" });
 

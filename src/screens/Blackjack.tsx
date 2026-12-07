@@ -15,6 +15,7 @@ import type { Карта, Исход } from "../game/blackjack";
 import PlayingCard, { CardBack } from "../components/PlayingCard";
 import MerchantStage from "../components/MerchantStage";
 import SpeechBubble from "../components/SpeechBubble";
+import { журнал } from "../lib/activity";
 
 const ТБ = Т.блэкджек;
 const А = БЛЭКДЖЕК.анимации;
@@ -159,6 +160,7 @@ export default function Blackjack() {
     сдвинутьКомиссию(сдвиг);
 
     setИтог({ вид, подпись });
+    журнал({ вид: "блэкджек", игра: "blackjack", результат: вид === "push" ? "draw" : вид });
     setФаза("done");
     звук.sfx(вид === "win" ? "блэкджекПобеда" : вид === "lose" ? "блэкджекПроигрыш" : "клик"); // ← итог раунда
     хаптикУведомление(вид === "win" ? "success" : вид === "lose" ? "error" : "warning");

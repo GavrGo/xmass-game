@@ -12,6 +12,7 @@ import { Т } from "../texts";
 import Эм from "../components/Emoji";
 import MerchantStage from "../components/MerchantStage";
 import ЧёрныйРынок from "../components/BlackMarket";
+import { журнал } from "../lib/activity";
 
 export default function Exchange() {
   const { user, change, telegramId } = useUser();
@@ -51,6 +52,11 @@ export default function Exchange() {
           ? { chips: -спишется, tickets: получите }
           : { tickets: -спишется, chips: получите },
         { exchange_fee: новаяКомиссия }
+      );
+      журнал(
+        фишкиВБилеты
+          ? { вид: "обмен", фишки: -спишется, билеты: получите }
+          : { вид: "обмен", билеты: -спишется, фишки: получите },
       );
       setСообщение(ТО.готово(
         фишкиВБилеты ? Т.общее.фишки(спишется) : Т.общее.билеты(спишется),

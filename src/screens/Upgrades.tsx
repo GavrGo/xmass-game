@@ -6,6 +6,7 @@ import { Иконка, Картинка } from "../components/Icon";
 import { шансБесплатнойКрутки, бонусВремениСек } from "../game/effects";
 import { звук } from "../lib/sound";
 import { Т } from "../texts";
+import { журнал } from "../lib/activity";
 
 export default function Upgrades() {
   const { user, change } = useUser();
@@ -25,6 +26,7 @@ export default function Upgrades() {
       const новыйУровень: Partial<typeof user> = {};
       (новыйУровень as any)[колонка] = уровень + 1;
       await change({ chips: -цена }, новыйУровень);
+      журнал({ вид: "прокачка", фишки: -цена, текст: `прокачал «${Т.прокачка.карточки[ключ].название}»` });
       звук.sfx("прокачка"); // ← звук покупки прокачки
     } catch (e: any) {
       setОшибка(e.message);

@@ -1,107 +1,528 @@
+// Вкладка «Статистика» админки: дайджест ивента в виде инфографики.
+// Сюда же перенесена подробная таблица, которая раньше жила на вкладке «Игроки».
 import { useMemo } from "react";
 import type { User } from "../types";
-import type { СтрокаСтатистики } from "../lib/stats";
+import type { СтрокаСтатистики, СтрокаДуэли, СтрокаРекорда } from "../lib/stats";
+import type { ЗаписьЛенты } from "../lib/activity";
+import { Картинка } from "../components/Icon";
+import { Т } from "../texts";
+import { уровеньОпытаСлота } from "../game/slotXp";
+import { уровеньМастерства } from "../game/mastery";
+import { СтрокаСобытия, НАЗВАНИЯ_ИГР, времяСобытия } from "./EventLine";
 
-type Метрика = { k: keyof СтрокаСтатистики | "chips"; t: string; время?: boolean };
+const ТС = Т.админка.статистика;
 
-const МЕТРИКИ: Метрика[] = [
-  { k: "wheel_x100", t: "x100 на колесе" },
-  { k: "wheel_x10", t: "x10 на колесе" },
-  { k: "wheel_x5", t: "x5 на колесе" },
-  { k: "wheel_x3", t: "x3 на колесе" },
-  { k: "wheel_wins", t: "Выигрыши на колесе" },
-  { k: "wheel_losses", t: "Проигрыши на колесе" },
-  { k: "max_wheel_win_bet", t: "Макс. ставка с выигрышем (фишки)" },
-  { k: "max_wheel_loss_bet", t: "Макс. ставка с проигрышем (фишки)" },
-  { k: "wheel_spins", t: "Спины колеса" },
-  { k: "slot_spins", t: "Спины слота" },
-  { k: "slot_bombs", t: "Взрывы в слоте" },
-  { k: "seconds_in_game", t: "Время в игре", время: true },
-  { k: "chips", t: "Фишки сейчас" },
+// ---------- мелкие помощники ----------
+const ч = (n: number) => Math.round(n || 0).toLocaleString("ru-RU");
+const время = (сек: number) => {
+  const с = Math.max(0, Math.round(сек || 0));
+  if (с >= 3600) return `${Math.floor(с / 3600)} ч ${Math.floor((с % 3600) / 60)} м`;
+  return `${Math.floor(с / 60)} м`;
+};
+/** Число из строки игрока/статистики без «undefined». */
+const н = (v: unknown) => Number(v ?? 0) || 0;
+
+type Строка = { u: User; s?: СтрокаСтатистики };
+
+const МЕДАЛИ = ["#FFD000", "#C9D1DA", "#D08A45"]; // золото, серебро, бронза
+
+// Игры в блоке «Популярность»: колонка статистики + картинка/эмодзи
+const ИГРЫ: { ключ: string; колонка: keyof СтрокаСтатистики; эмодзи: string }[] = [
+  { ключ: "ksuha", колонка: "plays_ksuha", эмодзи: "🏃‍♀️" },
+  { ключ: "match3", колонка: "plays_match3", эмодзи: "🍬" },
+  { ключ: "babka", колонка: "plays_babka", эмодзи: "👵" },
+  { ключ: "drift", колонка: "plays_drift", эмодзи: "🚗" },
+  { ключ: "jira", колонка: "plays_jira", эмодзи: "🔷" },
+  { ключ: "puzzle", колонка: "plays_puzzle", эмодзи: "🧩" },
+  { ключ: "blackjack", колонка: "plays_blackjack", эмодзи: "🃏" },
 ];
 
-const СЧЁТЧИКИ = МЕТРИКИ.filter((м) => !м.время && !м.k.toString().startsWith("max_") && м.k !== "chips");
+// Рекорды по играм: колонка в users + ключ игры для названия
+const РЕКОРДЫ_ИГР: { ключ: string; колонка: keyof User; эмодзи: string }[] = [
+  { ключ: "ksuha", колонка: "best_ksuha_run", эмодзи: "🏃‍♀️" },
+  { ключ: "match3", колонка: "best_match3", эмодзи: "🍬" },
+  { ключ: "babka", колонка: "best_babka_crash", эмодзи: "👵" },
+  { ключ: "drift", колонка: "best_drift_boss", эмодзи: "🚗" },
+  { ключ: "jira", колонка: "best_jira_level", эмодзи: "🔷" },
+  { ключ: "puzzle", колонка: "puzzles_solved", эмодзи: "🧩" },
+];
 
-const число = (n: number) => n.toLocaleString("ru-RU");
-const часы = (сек: number) => `${Math.floor(сек / 3600)} ч ${Math.floor((сек % 3600) / 60)} м`;
+// Колонки для «таблицы со всеми цифрами» (как было на вкладке «Игроки»)
+const КОЛОНКИ_СТАТ = [
+  "seconds_in_game", "slot_spins", "wheel_spins", "plays_ksuha", "plays_match3",
+  "plays_puzzle", "plays_jira", "plays_babka", "plays_blackjack", "plays_drift", "duels_sent",
+] as const;
+const УРОВНИ = [
+  { к: "slot", т: Т.админка.статистика.уровни.слот },
+  { к: "babka", т: Т.админка.статистика.уровни.babka },
+  { к: "match3", т: Т.админка.статистика.уровни.match3 },
+  { к: "puzzle", т: Т.админка.статистика.уровни.puzzle },
+  { к: "jira", т: Т.админка.статистика.уровни.jira },
+  { к: "ksuha", т: Т.админка.статистика.уровни.ksuha },
+  { к: "drift", т: Т.админка.статистика.уровни.drift },
+];
 
-export default function СтатистикаАдмина({ игроки, статистика }: { игроки: User[]; статистика: СтрокаСтатистики[] }) {
-  const строки = useMemo(
+function уровеньИгрока(u: User, к: string): number {
+  if (к === "slot") return уровеньОпытаСлота(u.slot_spins ?? 0).уровень;
+  return уровеньМастерства(u.mastery?.[к]?.xp ?? 0).уровень;
+}
+
+interface Props {
+  игроки: User[];
+  статистика: СтрокаСтатистики[];
+  дуэли: СтрокаДуэли[];
+  рекорды: СтрокаРекорда[];
+  лента: ЗаписьЛенты[];
+}
+
+export default function СтатистикаАдмина({ игроки, статистика, дуэли, рекорды, лента }: Props) {
+  // ---------- склейка игроков со статистикой ----------
+  const строки: Строка[] = useMemo(
     () => игроки.map((u) => ({ u, s: статистика.find((x) => x.telegram_id === u.telegram_id) })),
-    [игроки, статистика]
+    [игроки, статистика],
   );
 
-  const значение = (r: { u: User; s?: СтрокаСтатистики }, м: Метрика): number =>
-    м.k === "chips" ? r.u.chips : Number(r.s?.[м.k as keyof СтрокаСтатистики] ?? 0);
-  const всего = (м: Метрика) => строки.reduce((a, r) => a + значение(r, м), 0);
-  const топ = (м: Метрика) =>
-    строки
-      .map((r) => ({ r, v: значение(r, м) }))
-      .filter((x) => x.v > 0)
-      .sort((a, b) => b.v - a.v)
-      .slice(0, 5);
-  const форм = (м: Метрика, v: number) => (м.время ? часы(v) : число(v));
-  const максСчётчик = Math.max(1, ...СЧЁТЧИКИ.map(всего));
+  const победыДуэлей = useMemo(() => {
+    const м = new Map<number, number>();
+    for (const д of дуэли) {
+      if (д.status === "finished" && д.winner_id) м.set(д.winner_id, (м.get(д.winner_id) ?? 0) + 1);
+    }
+    return м;
+  }, [дуэли]);
+
+  const рекордыИгрока = useMemo(() => {
+    const м = new Map<number, number>();
+    for (const р of рекорды) м.set(р.new_holder, (м.get(р.new_holder) ?? 0) + 1);
+    return м;
+  }, [рекорды]);
+
+  const игрВсего = useMemo(
+    () => строки.reduce((а, р) => а + ИГРЫ.reduce((б, и) => б + н(р.s?.[и.колонка]), 0), 0),
+    [строки],
+  );
+
+  const сводка = [
+    { значок: "👥", подпись: ТС.метрики.игроков, значение: ч(игроки.length), цвет: "#0A84FF" },
+    { значок: "✅", подпись: ТС.метрики.участников, значение: ч(игроки.filter((u) => u.verified).length), цвет: "#59C3FF" },
+    { значок: "🪙", подпись: ТС.метрики.фишекЗаработано, значение: ч(строки.reduce((а, р) => а + н(р.s?.chips_earned), 0)), цвет: "#FFD000" },
+    { значок: "🔥", подпись: ТС.метрики.фишекПотрачено, значение: ч(строки.reduce((а, р) => а + н(р.s?.chips_spent), 0)), цвет: "#FFA23E" },
+    { значок: "🎮", подпись: ТС.метрики.игрСыграно, значение: ч(игрВсего), цвет: "#3ED2A0" },
+    { значок: "⏱", подпись: ТС.метрики.времяВИгре, значение: время(строки.reduce((а, р) => а + н(р.s?.seconds_in_game), 0)), цвет: "#B45CFF" },
+    { значок: "⚔️", подпись: ТС.метрики.дуэлей, значение: ч(дуэли.filter((д) => д.status === "finished").length), цвет: "#FF5A5F" },
+    { значок: "🏆", подпись: ТС.метрики.рекордов, значение: ч(рекорды.length), цвет: "#FFD000" },
+    { значок: "🎫", подпись: ТС.метрики.билетов, значение: ч(строки.reduce((а, р) => а + н(р.s?.tickets_earned), 0)), цвет: "#59C3FF" },
+    { значок: "❤️", подпись: ТС.метрики.хэпэшек, значение: ч(строки.reduce((а, р) => а + н(р.s?.hearts_won), 0)), цвет: "#FF5A5F" },
+  ];
+
+  // ---------- номинации «Герои ивента» ----------
+  const номинации = [
+    { значок: "🪙", подпись: ТС.герои_метрики.chips_earned, значение: (р: Строка) => н(р.s?.chips_earned), формат: ч },
+    { значок: "💎", подпись: ТС.герои_метрики.max_chips_win, значение: (р: Строка) => н(р.s?.max_chips_win), формат: ч },
+    { значок: "🎮", подпись: ТС.герои_метрики.plays, значение: (р: Строка) => ИГРЫ.reduce((а, и) => а + н(р.s?.[и.колонка]), 0), формат: ч },
+    { значок: "⏱", подпись: ТС.герои_метрики.time, значение: (р: Строка) => н(р.s?.seconds_in_game), формат: время },
+    { значок: "⚔️", подпись: ТС.герои_метрики.duels, значение: (р: Строка) => победыДуэлей.get(р.u.telegram_id) ?? 0, формат: ч },
+    { значок: "🏆", подпись: ТС.герои_метрики.records, значение: (р: Строка) => рекордыИгрока.get(р.u.telegram_id) ?? 0, формат: ч },
+    { значок: "🎰", подпись: ТС.герои_метрики.wheel, значение: (р: Строка) => н(р.s?.wheel_x100), формат: ч },
+    { значок: "🧾", подпись: ТС.герои_метрики.chips_spent, значение: (р: Строка) => н(р.s?.chips_spent), формат: ч },
+  ];
+
+  const популярность = useMemo(() => {
+    const список = ИГРЫ.map((и) => {
+      const всего = строки.reduce((а, р) => а + н(р.s?.[и.колонка]), 0);
+      const людей = строки.filter((р) => н(р.s?.[и.колонка]) > 0).length;
+      return { ...и, всего, людей };
+    }).sort((а, б) => б.всего - а.всего);
+    const макс = Math.max(1, ...список.map((и) => и.всего));
+    return { список, макс };
+  }, [строки]);
+
+  const лучшие = useMemo(
+    () =>
+      РЕКОРДЫ_ИГР.map((и) => {
+        let лидер: { имя: string; эмодзи: string; значение: number } | null = null;
+        for (const u of игроки) {
+          const v = н(u[и.колонка]);
+          if (v > 0 && (!лидер || v > лидер.значение)) лидер = { имя: u.nickname, эмодзи: u.emoji, значение: v };
+        }
+        return { ...и, лидер };
+      }),
+    [игроки],
+  );
+
+  // ---------- дуэли ----------
+  const дуэлиИтог = useMemo(() => {
+    const завершённые = дуэли.filter((д) => д.status === "finished");
+    const банк = завершённые.reduce((а, д) => а + д.bet * 2, 0);
+    const крупная = дуэли.reduce((а, д) => Math.max(а, д.bet), 0);
+    const пончасам = Array.from({ length: 24 }, () => 0);
+    for (const д of завершённые) {
+      const дата = new Date(д.finished_at || д.created_at);
+      if (!Number.isNaN(дата.getTime())) пончасам[дата.getHours()] += 1;
+    }
+    return {
+      сколько: завершённые.length,
+      банк,
+      средняя: завершённые.length ? Math.round(банк / 2 / завершённые.length) : 0,
+      крупная,
+      пончасам,
+      максЧас: Math.max(1, ...пончасам),
+    };
+  }, [дуэли]);
+
+  const топДуэлянтов = useMemo(
+    () =>
+      [...победыДуэлей.entries()]
+        .map(([id, v]) => {
+          const u = игроки.find((x) => x.telegram_id === id);
+          return { имя: u?.nickname ?? `#${id}`, эмодзи: u?.emoji ?? "👤", значение: v };
+        })
+        .sort((а, б) => б.значение - а.значение)
+        .slice(0, 5),
+    [победыДуэлей, игроки],
+  );
+
+  // ---------- активность по дням (по ленте) ----------
+  const поДням = useMemo(() => {
+    const карта = new Map<string, number>();
+    for (const з of лента) {
+      const д = new Date(з.created_at);
+      if (Number.isNaN(д.getTime())) continue;
+      const ключ = `${д.getFullYear()}-${д.getMonth() + 1}-${д.getDate()}`;
+      карта.set(ключ, (карта.get(ключ) ?? 0) + 1);
+    }
+    const дни = [...карта.entries()]
+      .map(([ключ, v]) => {
+        const [г, м, д] = ключ.split("-").map(Number);
+        return { дата: new Date(г, м - 1, д), v };
+      })
+      .sort((а, б) => а.дата.getTime() - б.дата.getTime())
+      .slice(-7);
+    const макс = Math.max(1, ...дни.map((д) => д.v));
+    return { дни, макс };
+  }, [лента]);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="card p-4">
-        <div className="mb-3 font-bold">Сводка по всем игрокам ({строки.length})</div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {МЕТРИКИ.map((м) => (
-            <div key={м.k} className="rounded-xl bg-black/30 p-3">
-              <div className="text-xs text-white/50">{м.t}</div>
-              <div className="text-xl font-extrabold">{форм(м, всего(м))}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="card p-4">
-        <div className="mb-3 font-bold">Счётчики событий</div>
-        <div className="flex flex-col gap-2">
-          {СЧЁТЧИКИ.map((м) => (
-            <div key={м.k} className="flex items-center gap-2 text-sm">
-              <div className="w-44 shrink-0 text-white/70">{м.t}</div>
-              <div className="h-4 flex-1 rounded bg-white/10">
-                <div className="h-4 rounded bg-brand-yellow" style={{ width: `${(всего(м) / максСчётчик) * 100}%` }} />
+      {/* ================= СВОДКА ================= */}
+      <section>
+        <ЗаголовокБлока значок="🎄" текст={ТС.дайджест} подпись={ТС.дайджестПодпись} />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {сводка.map((м) => (
+            <div key={м.подпись} className="card p-3">
+              <div className="flex items-center gap-1.5 text-[11px] text-white/50">
+                <span>{м.значок}</span>
+                <span className="truncate">{м.подпись}</span>
               </div>
-              <div className="w-20 text-right font-bold">{число(всего(м))}</div>
+              <div className="mt-1 text-xl font-extrabold" style={{ color: м.цвет }}>{м.значение}</div>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {МЕТРИКИ.map((м) => {
-          const список = топ(м);
-          const макс = список[0]?.v ?? 1;
-          return (
-            <div key={м.k} className="card p-4">
-              <div className="mb-2 font-bold">Топ: {м.t}</div>
-              {список.length === 0 ? (
-                <div className="text-sm text-white/50">Пока нет данных</div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {список.map((x, i) => (
-                    <div key={x.r.u.telegram_id} className="text-sm">
-                      <div className="mb-1 flex justify-between">
-                        <span>
-                          {i + 1}. {x.r.u.emoji} {x.r.u.nickname}
-                        </span>
-                        <span className="font-bold">{форм(м, x.v)}</span>
-                      </div>
-                      <div className="h-2 rounded bg-white/10">
-                        <div className="h-2 rounded bg-brand-blue" style={{ width: `${(x.v / макс) * 100}%` }} />
-                      </div>
-                    </div>
-                  ))}
+      {/* ================= ГЕРОИ ================= */}
+      <section>
+        <ЗаголовокБлока значок="🏅" текст={ТС.герои} />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {номинации.map((ном) => (
+            <Номинация
+              key={ном.подпись}
+              значок={ном.значок}
+              подпись={ном.подпись}
+              строки={строки
+                .map((р) => ({ р, v: ном.значение(р) }))
+                .filter((x) => x.v > 0)
+                .sort((а, б) => б.v - а.v)
+                .slice(0, 3)}
+              формат={ном.формат}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* ================= ПОПУЛЯРНОСТЬ ИГР ================= */}
+      <section>
+        <ЗаголовокБлока значок="🎮" текст={ТС.популярность} подпись={ТС.популярностьПодпись} />
+        <div className="card flex flex-col gap-2.5 p-3">
+          {популярность.список.map((и) => (
+            <div key={и.ключ} className="flex items-center gap-2">
+              <Картинка
+                путь={`assets/ui/game-${и.ключ}.png`}
+                fallback={<span className="text-base">{и.эмодзи}</span>}
+                className="h-6 w-6 shrink-0 rounded-md object-contain"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="mb-0.5 flex items-baseline justify-between gap-2 text-xs">
+                  <span className="truncate font-semibold text-emerald-300">{НАЗВАНИЯ_ИГР[и.ключ] ?? и.ключ}</span>
+                  <span className="shrink-0 text-white/45">
+                    <b className="font-extrabold tabular-nums text-brand-yellow">{ч(и.всего)}</b> {ТС.игр} · {ч(и.людей)} {ТС.уникальных}
+                  </span>
                 </div>
+                <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-2 rounded-full" style={{ width: `${(и.всего / популярность.макс) * 100}%`, background: "linear-gradient(90deg,#0A84FF,#3ED2A0)" }} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= ЛУЧШИЕ РЕЗУЛЬТАТЫ ================= */}
+      <section>
+        <ЗаголовокБлока значок="🥇" текст={ТС.лучшиеРезультаты} />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {лучшие.map((и) => (
+            <div key={и.ключ} className="card p-2.5">
+              <div className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
+                <span>{и.эмодзи}</span>
+                <span className="truncate">{НАЗВАНИЯ_ИГР[и.ключ]}</span>
+              </div>
+              {и.лидер ? (
+                <>
+                  <div className="truncate text-[11px] text-white/60">{и.лидер.эмодзи} {и.лидер.имя}</div>
+                  <div className="text-lg font-extrabold tabular-nums text-brand-yellow">{ч(и.лидер.значение)}</div>
+                </>
+              ) : (
+                <div className="py-1 text-[11px] text-white/35">{ТС.нетДанных}</div>
               )}
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= ДУЭЛИ ================= */}
+      <section>
+        <ЗаголовокБлока значок="⚔️" текст={ТС.дуэли} />
+        <div className="card p-3">
+          <div className="grid grid-cols-2 gap-2">
+            <МиниПлитка подпись={ТС.дуэлиБанк} значение={ч(дуэлиИтог.банк)} значок="🏦" />
+            <МиниПлитка подпись={ТС.дуэлиСредняя} значение={ч(дуэлиИтог.средняя)} значок="🎯" />
+            <МиниПлитка подпись={ТС.дуэлиКрупная} значение={ч(дуэлиИтог.крупная)} значок="💥" />
+            <МиниПлитка подпись={ТС.метрики.дуэлей} значение={ч(дуэлиИтог.сколько)} значок="🤝" />
+          </div>
+
+          {/* Когда играют: столбики по часам */}
+          <div className="mt-3">
+            <div className="mb-1 text-[11px] text-white/45">{ТС.дуэлиЧасы}</div>
+            <div className="flex h-14 items-end gap-[3px]">
+              {дуэлиИтог.пончасам.map((v, час) => (
+                <div key={час} className="group relative flex-1" title={`${String(час).padStart(2, "0")}:00 — ${v}`}>
+                  <div
+                    className="w-full rounded-t-sm"
+                    style={{
+                      height: `${Math.max(2, (v / дуэлиИтог.максЧас) * 52)}px`,
+                      background: v ? "linear-gradient(180deg,#FF5A5F,#8C1D2A)" : "rgba(255,255,255,.08)",
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between text-[9px] text-white/30">
+              <span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span>
+            </div>
+          </div>
+
+          {/* Топ дуэлянтов */}
+          {топДуэлянтов.length > 0 && (
+            <div className="mt-3">
+              <div className="mb-1 text-[11px] text-white/45">{ТС.дуэлиПобеды}</div>
+              <div className="flex flex-col gap-1">
+                {топДуэлянтов.map((д, i) => (
+                  <div key={д.имя + i} className="flex items-center gap-2 text-xs">
+                    <span className="w-4 text-center font-bold" style={{ color: МЕДАЛИ[i] ?? "#ffffff55" }}>{i + 1}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold text-sky-300">{д.эмодзи} {д.имя}</span>
+                    <span className="font-extrabold tabular-nums text-brand-yellow">{ч(д.значение)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ================= РЕКОРДЫ ================= */}
+      <section>
+        <ЗаголовокБлока значок="🏆" текст={ТС.рекордыПоследние} />
+        <div className="card flex flex-col gap-1.5 p-3">
+          {рекорды.length === 0 && <div className="text-xs text-white/35">{ТС.нетДанных}</div>}
+          {рекорды.slice(0, 6).map((р) => (
+            <div key={р.id} className="flex items-start gap-2 text-[12px] leading-snug">
+              <span className="text-sm">🏆</span>
+              <div className="min-w-0 flex-1 text-white/80">
+                <span className="font-bold text-sky-300">{р.new_nick}</span> побил рекорд{" "}
+                <span className="font-bold text-sky-300">{р.old_nick}</span> в{" "}
+                <span className="font-semibold text-emerald-300">{НАЗВАНИЯ_ИГР[ключРекорда(р.column_key)] ?? р.column_key}</span>
+                {": "}
+                <span className="font-extrabold tabular-nums text-brand-yellow">{ч(р.value)}</span>
+              </div>
+              <span className="shrink-0 text-[10px] tabular-nums text-white/30">{времяСобытия(р.created_at)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ================= АКТИВНОСТЬ ПО ДНЯМ ================= */}
+      <section>
+        <ЗаголовокБлока значок="📈" текст={ТС.активность} подпись={ТС.активностьПодпись} />
+        <div className="card p-3">
+          {поДням.дни.length === 0 ? (
+            <div className="text-xs text-white/35">{ТС.нетДанных}</div>
+          ) : (
+            <div className="flex h-24 items-end gap-2">
+              {поДням.дни.map((д) => (
+                <div key={д.дата.toISOString()} className="flex flex-1 flex-col items-center gap-1">
+                  <span className="text-[10px] font-bold tabular-nums text-brand-yellow">{д.v}</span>
+                  <div
+                    className="w-full rounded-t-md"
+                    style={{
+                      height: `${Math.max(3, (д.v / поДням.макс) * 56)}px`,
+                      background: "linear-gradient(180deg,#3ED2A0,#0A84FF)",
+                    }}
+                  />
+                  <span className="text-[9px] text-white/35">
+                    {String(д.дата.getDate()).padStart(2, "0")}.{String(д.дата.getMonth() + 1).padStart(2, "0")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ================= ПОСЛЕДНИЕ СОБЫТИЯ ================= */}
+      <section>
+        <ЗаголовокБлока значок="📡" текст={ТС.лентаПоследние} подпись={ТС.лентаВсе} />
+        <div className="card flex flex-col gap-1.5 p-2.5">
+          {лента.length === 0 && <div className="text-xs text-white/35">{ТС.нетДанных}</div>}
+          {лента.slice(0, 6).map((з) => (
+            <СтрокаСобытия key={з.id} запись={з} компакт />
+          ))}
+        </div>
+      </section>
+
+      {/* ================= ПОДРОБНАЯ ТАБЛИЦА (перенесена с «Игроков») ================= */}
+      <details className="card p-3">
+        <summary className="cursor-pointer font-bold">
+          {ТС.таблица} <span className="text-xs font-normal text-white/40">· {ТС.таблицаПодпись}</span>
+        </summary>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full whitespace-nowrap text-left text-xs">
+            <thead className="text-white/50">
+              <tr>
+                <th className="pr-3 pb-2">{ТС.игрок}</th>
+                <th className="px-2 pb-2 text-right">🪙 +</th>
+                <th className="px-2 pb-2 text-right">🪙 −</th>
+                <th className="px-2 pb-2 text-right">💎</th>
+                {КОЛОНКИ_СТАТ.map((к) => <th key={к} className="px-2 pb-2 text-right">{ТС.колонки[к]}</th>)}
+                {УРОВНИ.map((у) => <th key={у.к} className="px-2 pb-2 text-right">{у.т}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {[...строки]
+                .sort((а, б) => н(б.s?.seconds_in_game) - н(а.s?.seconds_in_game))
+                .map(({ u, s }) => (
+                  <tr key={u.telegram_id} className="border-t border-white/10">
+                    <td className="py-1.5 pr-3 font-bold">{u.emoji} {u.nickname}</td>
+                    <td className="px-2 text-right tabular-nums text-brand-yellow">{ч(н(s?.chips_earned))}</td>
+                    <td className="px-2 text-right tabular-nums text-white/60">{ч(н(s?.chips_spent))}</td>
+                    <td className="px-2 text-right tabular-nums text-white/70">{ч(н(s?.max_chips_win))}</td>
+                    {КОЛОНКИ_СТАТ.map((к) => (
+                      <td key={к} className="px-2 text-right tabular-nums">
+                        {к === "seconds_in_game" ? время(н(s?.[к])) : ч(н(s?.[к]))}
+                      </td>
+                    ))}
+                    {УРОВНИ.map((у) => <td key={у.к} className="px-2 text-right tabular-nums">{уровеньИгрока(u, у.к)}</td>)}
+                  </tr>
+                ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-white/30 font-bold text-brand-yellow">
+                <td className="pt-2 pr-3">{ТС.всего}</td>
+                <td className="px-2 pt-2 text-right tabular-nums">{ч(строки.reduce((а, р) => а + н(р.s?.chips_earned), 0))}</td>
+                <td className="px-2 pt-2 text-right tabular-nums">{ч(строки.reduce((а, р) => а + н(р.s?.chips_spent), 0))}</td>
+                <td className="px-2 pt-2 text-right tabular-nums">{ч(строки.reduce((а, р) => а + н(р.s?.max_chips_win), 0))}</td>
+                {КОЛОНКИ_СТАТ.map((к) => {
+                  const сумма = строки.reduce((а, р) => а + н(р.s?.[к]), 0);
+                  return <td key={к} className="px-2 pt-2 text-right tabular-nums">{к === "seconds_in_game" ? время(сумма) : ч(сумма)}</td>;
+                })}
+                {УРОВНИ.map((у) => <td key={у.к} />)}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </details>
     </div>
   );
+}
+
+// ---------- мелкие блоки ----------
+function ЗаголовокБлока({ значок, текст, подпись }: { значок: string; текст: string; подпись?: string }) {
+  return (
+    <div className="mb-2 flex items-baseline gap-1.5">
+      <span>{значок}</span>
+      <h2 className="text-sm font-bold">{текст}</h2>
+      {подпись && <span className="truncate text-[10px] text-white/35">{подпись}</span>}
+    </div>
+  );
+}
+
+function МиниПлитка({ подпись, значение, значок }: { подпись: string; значение: string; значок: string }) {
+  return (
+    <div className="rounded-xl bg-black/30 p-2">
+      <div className="flex items-center gap-1 text-[10px] text-white/45">
+        <span>{значок}</span>
+        <span className="truncate">{подпись}</span>
+      </div>
+      <div className="text-base font-extrabold tabular-nums">{значение}</div>
+    </div>
+  );
+}
+
+function Номинация({
+  значок, подпись, строки, формат,
+}: {
+  значок: string;
+  подпись: string;
+  строки: { р: Строка; v: number }[];
+  формат: (n: number) => string;
+}) {
+  const макс = строки[0]?.v ?? 1;
+  return (
+    <div className="card p-2.5">
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold">
+        <span>{значок}</span>
+        <span className="truncate">{подпись}</span>
+      </div>
+      {строки.length === 0 ? (
+        <div className="text-[11px] text-white/30">{ТС.нетДанных}</div>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          {строки.map(({ р, v }, i) => (
+            <div key={р.u.telegram_id}>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="min-w-0 truncate text-xs">
+                  <span className="mr-1 font-bold" style={{ color: МЕДАЛИ[i] }}>{i + 1}</span>
+                  <span className="font-semibold text-sky-300">{р.u.emoji} {р.u.nickname}</span>
+                </span>
+                <span className="shrink-0 text-xs font-extrabold tabular-nums text-brand-yellow">{формат(v)}</span>
+              </div>
+              <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/10">
+                <div className="h-1 rounded-full" style={{ width: `${(v / макс) * 100}%`, background: МЕДАЛИ[i] ?? "#0A84FF" }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ключ игры по названию колонки рекорда. */
+function ключРекорда(колонка: string): string {
+  return колонка
+    .replace(/^best_/, "")
+    .replace(/_run$/, "")
+    .replace(/_level$/, "")
+    .replace(/_crash$/, "")
+    .replace(/_boss$/, "")
+    .replace(/^puzzles_solved$/, "puzzle");
 }

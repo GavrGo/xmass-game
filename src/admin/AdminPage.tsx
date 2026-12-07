@@ -4,13 +4,15 @@ import { useUser } from "../store/UserContext";
 import { listUsers, updateUser, deleteUser } from "../api/users";
 import type { User } from "../types";
 import { Т } from "../texts";
-import { загрузитьСтатистику } from "../lib/stats";
-import type { СтрокаСтатистики } from "../lib/stats";
+import { загрузитьСтатистику, загрузитьВсеДуэли, загрузитьВсеРекорды } from "../lib/stats";
+import type { СтрокаСтатистики, СтрокаДуэли, СтрокаРекорда } from "../lib/stats";
+import { загрузитьЛенту, слушатьЛенту } from "../lib/activity";
+import type { ЗаписьЛенты } from "../lib/activity";
 import { уровеньОпытаСлота } from "../game/slotXp";
-import { уровеньМастерства } from "../game/mastery";
 import { ОПЫТ_СЛОТА } from "../config";
 import СтатистикаАдмина from "./AdminStats";
 import РассылкаАдмина from "./AdminBroadcast";
+import ЛентаАдмина from "./AdminFeed";
 import ЗначокУчастника from "../components/VerifiedBadge";
 
 // Поля, которые админ может править (названия подписей — в src/texts.ts, раздел админка.поля)
@@ -19,18 +21,10 @@ const ПОЛЯ: (keyof User)[] = [
   "best_ksuha_run", "puzzles_solved", "best_match3", "best_jira_level", "best_babka_crash", "best_drift_boss",
 ];
 
-type КлючСтат = Exclude<keyof СтрокаСтатистики, "telegram_id">;
-const ТС = Т.админка.статистика;
-const КОЛОНКИ_СТАТ = (Object.keys(ТС.колонки) as (keyof typeof ТС.колонки)[]).map((k) => ({ k, t: ТС.колонки[k] }));
-const времяТекст = (с: number) => `${Math.floor(с / 3600)}${ТС.часы} ${Math.floor((с % 3600) / 60)}${ТС.минуты}`;
-const УРОВНИ = (Object.keys(ТС.уровни) as (keyof typeof ТС.уровни)[]).map((k) => ({ k, t: ТС.уровни[k] }));
+// Раздел «Статистика игроков» перенесён на вкладку «Статистика» (src/admin/AdminStats.tsx).
 function спиновНаУровень(лвл: number): number {
   const пороги = ОПЫТ_СЛОТА.спинов;
   return пороги[Math.min(пороги.length, Math.max(1, лвл)) - 1];
-}
-function уровеньИгрока(u: User, k: string): number {
-  if (k === "slot") return уровеньОпытаСлота(u.slot_spins ?? 0).уровень;
-  return уровеньМастерства(u.mastery?.[k]?.xp ?? 0).уровень;
 }
 
 export default function AdminPage() {
@@ -42,15 +36,29 @@ export default function AdminPage() {
   const [сообщение, setСообщение] = useState("");
   const [сохраняется, setСохраняется] = useState<number | null>(null);
   const [статистика, setСтатистика] = useState<СтрокаСтатистики[]>([]);
-  const [вкладка, setВкладка] = useState<"игроки" | "статистика" | "рассылка">("игроки");
+  const [дуэли, setДуэли] = useState<СтрокаДуэли[]>([]);
+  const [рекорды, setРекорды] = useState<СтрокаРекорда[]>([]);
+  const [лента, setЛента] = useState<ЗаписьЛенты[]>([]);
+  const [вкладка, setВкладка] = useState<"игроки" | "статистика" | "лента" | "рассылка">("игроки");
   const [банId, setБанId] = useState("");
 
   const загрузить = async () => {
     setЗагрузка(true);
     setОшибка("");
     try {
-      setИгроки(await listUsers());
-      setСтатистика(await загрузитьСтатистику().catch(() => []));
+      // Всё, что нужно вкладкам «Статистика» и «Лента», тянем одним заходом
+      const [список, стат, д, р, л] = await Promise.all([
+        listUsers(),
+        загрузитьСтатистику().catch(() => [] as СтрокаСтатистики[]),
+        загрузитьВсеДуэли().catch(() => [] as СтрокаДуэли[]),
+        загрузитьВсеРекорды().catch(() => [] as СтрокаРекорда[]),
+        загрузитьЛенту().catch(() => [] as ЗаписьЛенты[]),
+      ]);
+      setИгроки(список);
+      setСтатистика(стат);
+      setДуэли(д);
+      setРекорды(р);
+      setЛента(л);
     } catch (e: any) {
       setОшибка(Т.админка.ошибкиЗагрузки(e.message ?? ""));
     }
@@ -60,6 +68,14 @@ export default function AdminPage() {
   // Игроков грузим только когда точно известно, что пользователь — админ
   useEffect(() => {
     if (isAdmin) загрузить();
+  }, [isAdmin]);
+
+  // Живая лента. Подписка одна на всю админку и только у админа — на игру это не влияет.
+  useEffect(() => {
+    if (!isAdmin) return;
+    return слушатьЛенту((з) =>
+      setЛента((л) => [з, ...л.filter((x) => x.id !== з.id)].slice(0, 300)),
+    );
   }, [isAdmin]);
 
   // Поиск по нику (и по telegram_id)
@@ -150,12 +166,13 @@ export default function AdminPage() {
         <Link to="/" className="btn btn-secondary !px-3 !py-2 text-sm">{Т.админка.вИгру}</Link>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-2">
-        {(["игроки", "статистика", "рассылка"] as const).map((в) => (
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {(["игроки", "статистика", "лента", "рассылка"] as const).map((в) => (
           <button key={в} onClick={() => setВкладка(в)} className={`btn !px-3 !py-2 text-sm ${вкладка === в ? "btn-primary" : "btn-secondary"}`}>
-            {в === "игроки" ? "Игроки" : в === "статистика" ? "Статистика" : "Рассылка"}
+            {Т.админка.вкладки[в]}
           </button>
         ))}
+        <button onClick={загрузить} title="Обновить цифры" className="btn btn-secondary ml-auto !px-3 !py-2 text-sm">↻</button>
       </div>
 
       {вкладка === "игроки" && (
@@ -182,45 +199,6 @@ export default function AdminPage() {
       </p>
       {сообщение && <p className="mb-2 text-sm text-brand-yellow">{сообщение}</p>}
       {ошибка && <p className="mb-2 text-sm text-red-400">{ошибка}</p>}
-
-      <details className="card mb-3 p-3">
-        <summary className="cursor-pointer font-bold">{ТС.заголовок}</summary>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full whitespace-nowrap text-left text-xs">
-            <thead className="text-white/50">
-              <tr>
-                <th className="pr-3 pb-2">{ТС.игрок}</th>
-                {КОЛОНКИ_СТАТ.map((c) => <th key={c.k} className="px-2 pb-2 text-right">{c.t}</th>)}
-                {УРОВНИ.map((c) => <th key={c.k} className="px-2 pb-2 text-right">{c.t}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {[...игроки]
-                .map((u) => ({ u, s: статистика.find((x) => x.telegram_id === u.telegram_id) }))
-                .sort((a, b) => (b.s?.seconds_in_game ?? 0) - (a.s?.seconds_in_game ?? 0))
-                .map(({ u, s }) => (
-                  <tr key={u.telegram_id} className="border-t border-white/10">
-                    <td className="py-1.5 pr-3 font-bold">{u.emoji} {u.nickname}</td>
-                    {КОЛОНКИ_СТАТ.map((c) => (
-                      <td key={c.k} className="px-2 text-right">{c.k === "seconds_in_game" ? времяТекст(s?.[c.k] ?? 0) : s?.[c.k] ?? 0}</td>
-                    ))}
-                    {УРОВНИ.map((c) => <td key={c.k} className="px-2 text-right">{уровеньИгрока(u, c.k)}</td>)}
-                  </tr>
-                ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t border-white/30 font-bold text-brand-yellow">
-                <td className="pt-2 pr-3">{ТС.всего}</td>
-                {КОЛОНКИ_СТАТ.map((c) => {
-                  const сумма = статистика.reduce((a, x) => a + (x[c.k] ?? 0), 0);
-                  return <td key={c.k} className="px-2 pt-2 text-right">{c.k === "seconds_in_game" ? времяТекст(сумма) : сумма}</td>;
-                })}
-                {УРОВНИ.map((c) => <td key={c.k} />)}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </details>
 
       <div className="flex flex-col gap-3">
         {найденные.map((u) => (
@@ -272,7 +250,10 @@ export default function AdminPage() {
       </div>
       </>
       )}
-      {вкладка === "статистика" && <СтатистикаАдмина игроки={игроки} статистика={статистика} />}
+      {вкладка === "статистика" && (
+        <СтатистикаАдмина игроки={игроки} статистика={статистика} дуэли={дуэли} рекорды={рекорды} лента={лента} />
+      )}
+      {вкладка === "лента" && <ЛентаАдмина лента={лента} всего={лента.length} />}
       {вкладка === "рассылка" && <РассылкаАдмина игроки={игроки} />}
     </div>
   );

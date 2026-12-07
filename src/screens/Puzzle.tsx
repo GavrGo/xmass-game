@@ -14,6 +14,7 @@ import { бонусВремениСек } from "../game/effects";
 import { перемешать, сдвинуть, собрана, наградаЗаПазл, ПУСТАЯ, Режим } from "../game/puzzle";
 import { выбратьКартинку } from "../game/puzzleImages";
 import { getPuzzleLeader, ЛидерПазлов } from "../api/users";
+import { журнал } from "../lib/activity";
 
 type Фаза = "menu" | "loading" | "playing" | "ending" | "won" | "lost";
 
@@ -94,6 +95,7 @@ export default function Puzzle() {
     const награда = сБонусом(наградаЗаПазл(р, победа, u.salary_level), бонус);
     const секунд = Math.round((Date.now() - началоRef.current) / 1000);
     const всего = (u.puzzles_solved ?? 0) + (победа ? 1 : 0);
+    журнал({ вид: "игра", игра: "puzzle", очки: победа ? всего : 0, фишки: награда.итого });
 
     let сохранение: Итог["сохранение"] = "готово";
     let предупреждение: string | undefined;

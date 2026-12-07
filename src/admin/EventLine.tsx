@@ -1,0 +1,223 @@
+// Одна строка живой ленты: имя игрока, числа, названия игр — разными цветами,
+// чтобы по ленте можно было быстро ориентироваться глазами.
+import type { ReactNode } from "react";
+import type { ЗаписьЛенты } from "../lib/activity";
+import { Иконка } from "../components/Icon";
+import { Т } from "../texts";
+
+const ТЛ = Т.админка.лента;
+
+/** Названия игр для ленты и статистики. */
+export const НАЗВАНИЯ_ИГР: Record<string, string> = {
+  ksuha: Т.игры.ksuha.название,
+  match3: Т.игры.три_в_ряд.название,
+  puzzle: Т.игры.пятнашки.название,
+  jira: Т.игры.jira.название,
+  babka: Т.игры.бабка.название,
+  drift: Т.игры.дрифтБосс.название,
+  wheel: ТЛ.названия.колесо,
+  slot: ТЛ.названия.слот,
+  blackjack: ТЛ.названия.блэкджек,
+  duel: ТЛ.названия.дуэль,
+};
+
+/** Эмодзи-метка вида события. */
+export const ЗНАЧОК_ВИДА: Record<string, string> = {
+  игра: "🎮",
+  дуэль: "⚔️",
+  колесо: "🎡",
+  слот: "🎰",
+  блэкджек: "🃏",
+  обмен: "🔁",
+  прокачка: "⬆️",
+  рекорд: "🏆",
+  прочее: "•",
+};
+
+/** Цветная полоска слева у строки — чтобы виды различались боковым зрением. */
+const ЦВЕТ_ВИДА: Record<string, string> = {
+  игра: "#0A84FF",
+  дуэль: "#FF5A5F",
+  колесо: "#B45CFF",
+  слот: "#FFD000",
+  блэкджек: "#3ED2A0",
+  обмен: "#59C3FF",
+  прокачка: "#FFA23E",
+  рекорд: "#FFD000",
+  прочее: "#8E8E93",
+};
+
+const число = (n: number) => Math.abs(Math.round(n)).toLocaleString("ru-RU");
+
+/** Имя игрока — голубым жирным. */
+function Имя({ children }: { children: ReactNode }) {
+  return <span className="font-bold text-sky-300">{children}</span>;
+}
+/** Число — жёлтым жирным, разряды не «прыгают». */
+function Число({ n, знак }: { n: number; знак?: "+" | "−" }) {
+  return (
+    <span className="font-extrabold tabular-nums text-brand-yellow">
+      {знак === "−" ? "−" : знак === "+" ? "+" : ""}
+      {число(n)}
+    </span>
+  );
+}
+/** Название игры — зелёным. */
+function Игра({ children }: { children: ReactNode }) {
+  return <span className="font-semibold text-emerald-300">{children}</span>;
+}
+/** Значок валюты. */
+function Вал(вид: "фишки" | "билеты" | "хэпэшки") {
+  return <Иконка имя={вид} размер={14} className="mx-0.5 align-[-2px]" />;
+}
+
+function наим(ключ: string) {
+  return НАЗВАНИЯ_ИГР[ключ] ?? ключ;
+}
+
+/** Время события: «14:32» или «вчера 14:32». */
+export function времяСобытия(iso: string): string {
+  const д = new Date(iso);
+  if (Number.isNaN(д.getTime())) return "";
+  const сейчас = new Date();
+  const вчера = new Date(сейчас.getTime() - 86400000);
+  const чм = `${String(д.getHours()).padStart(2, "0")}:${String(д.getMinutes()).padStart(2, "0")}`;
+  if (д.toDateString() === сейчас.toDateString()) return чм;
+  if (д.toDateString() === вчера.toDateString()) return `вчера ${чм}`;
+  return `${String(д.getDate()).padStart(2, "0")}.${String(д.getMonth() + 1).padStart(2, "0")} ${чм}`;
+}
+
+/** Тело строки: собираем текст события из кусочков разных цветов. */
+function телоСобытия(з: ЗаписьЛенты) {
+  const кто = <Имя>{з.nickname || `#${з.telegram_id ?? "?"}`}</Имя>;
+  const соперник = <Имя>{з.opponent || "?"}</Имя>;
+
+  switch (з.kind) {
+    case "игра":
+      return (
+        <>
+          {кто} {з.score > 0 ? <>набрал <Число n={з.score} /> очков</> : "сыграл партию"} в{" "}
+          <Игра>{наим(з.game)}</Игра>
+          {з.chips > 0 && <> и получил <Число n={з.chips} знак="+" />{Вал("фишки")}</>}
+        </>
+      );
+
+    case "колесо": {
+      const выиграл = з.result === "win";
+      const валюта = з.chips ? "фишки" : з.hearts ? "хэпэшки" : "билеты";
+      const получено = з.chips || з.hearts || з.tickets;
+      return (
+        <>
+          {кто} поставил <Число n={з.bet} />{Вал(валюта)} на колесе и{" "}
+          {выиграл ? <>выиграл <Число n={получено} знак="+" /></> : <>проиграл <Число n={з.bet} знак="−" /></>}
+          {Вал(валюта)}
+        </>
+      );
+    }
+
+    case "слот":
+      return (
+        <>
+          {кто} в слоте{" "}
+          {з.hearts > 0 ? (
+            <>выбил <Число n={з.hearts} знак="+" />{Вал("хэпэшки")}</>
+          ) : з.chips > 0 ? (
+            <>сорвал <Число n={з.chips} знак="+" />{Вал("фишки")}</>
+          ) : (
+            <>поймал 💥 бомбу</>
+          )}
+        </>
+      );
+
+    case "дуэль":
+      if (з.result === "sent") {
+        return (
+          <>
+            {кто} вызвал {соперник} на дуэль на <Число n={з.bet} />{Вал("хэпэшки")}
+          </>
+        );
+      }
+      if (з.result === "draw") {
+        return <>{кто} и {соперник} — ничья в дуэли, ставки вернулись</>;
+      }
+      return (
+        <>
+          {кто} обыграл {соперник} в дуэли и забрал <Число n={з.hearts || з.bet} знак="+" />
+          {Вал("хэпэшки")}
+        </>
+      );
+
+    case "рекорд":
+      return (
+        <>
+          {кто} побил рекорд {соперник} в <Игра>{наим(з.game)}</Игра>: теперь{" "}
+          <Число n={з.score} />
+        </>
+      );
+
+    case "блэкджек":
+      return (
+        <>
+          {кто} сыграл партию в <Игра>{наим("blackjack")}</Игра> —{" "}
+          {з.result === "win" ? "победа" : з.result === "lose" ? "поражение" : "ничья"}
+        </>
+      );
+
+    case "обмен": {
+      // Обмен бывает в обе стороны: фишки → билеты и билеты → фишки.
+      const вФишки = з.chips > 0;
+      const отдал = вФишки ? з.tickets : з.chips;
+      const получил = вФишки ? з.chips : з.tickets;
+      return (
+        <>
+          {кто} обменял <Число n={отдал} />{Вал(вФишки ? "билеты" : "фишки")} на <Число n={получил} />{Вал(вФишки ? "фишки" : "билеты")}
+        </>
+      );
+    }
+
+    case "прокачка":
+      return (
+        <>
+          {кто} {з.title || "прокачал улучшение"}
+          {з.chips < 0 && <> за <Число n={з.chips} знак="−" />{Вал("фишки")}</>}
+        </>
+      );
+
+    default:
+      return (
+        <>
+          {кто} {з.title || "что-то сделал"}
+        </>
+      );
+  }
+}
+
+interface Props {
+  запись: ЗаписьЛенты;
+  /** Компактный вид для блока «Последние события» в статистике. */
+  компакт?: boolean;
+}
+
+export function СтрокаСобытия({ запись, компакт = false }: Props) {
+  const цвет = ЦВЕТ_ВИДА[запись.kind] ?? ЦВЕТ_ВИДА.прочее;
+  const метка = ЗНАЧОК_ВИДА[запись.kind] ?? ЗНАЧОК_ВИДА.прочее;
+
+  return (
+    <div
+      className={`flex items-start gap-2 rounded-xl bg-black/25 ${компакт ? "px-2 py-1.5" : "px-2.5 py-2"}`}
+      style={{ borderLeft: `3px solid ${цвет}` }}
+    >
+      <span className={`shrink-0 ${компакт ? "text-sm" : "text-base"}`} style={{ lineHeight: 1.4 }}>
+        {запись.emoji || метка}
+      </span>
+      <div className={`min-w-0 flex-1 ${компакт ? "text-[12px]" : "text-[13px]"} leading-snug text-white/85`}>
+        {телоСобытия(запись)}
+      </div>
+      <span className="shrink-0 pt-0.5 text-[10px] tabular-nums text-white/30">
+        {времяСобытия(запись.created_at)}
+      </span>
+    </div>
+  );
+}
+
+export default СтрокаСобытия;

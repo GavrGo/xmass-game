@@ -14,6 +14,7 @@ import { бонусВремениСек } from "../game/effects";
 import { КсюхаРанДвижок, Фаза, посчитатьНаграду } from "../game/ksuhaRun";
 import { навыкиИгры, открытыеНавыки } from "../game/skills";
 import { getSafeTop } from "../lib/telegram";
+import { журнал } from "../lib/activity";
 
 // Что показываем в окне результата
 interface Итог {
@@ -96,6 +97,7 @@ export default function KsuhaRun() {
     const прежний = u.best_ksuha_run ?? 0;
     const тренировка = сл === "training";  // тренировка не идёт в рекорды
     const новыйРекорд = !тренировка && n > прежний;
+    журнал({ вид: "игра", игра: "ksuha", очки: n, фишки: награда.итого });
 
     setИтог({
       препятствий: n, монет: д.монетСобрано, награда, база: (сырая.заПрепятствия + сырая.заМонеты) * сырая.множитель,

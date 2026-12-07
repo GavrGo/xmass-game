@@ -20,6 +20,7 @@ import { хаптик, хаптикВыбор } from "../lib/haptic";
 import { Т } from "../texts";
 import { стат } from "../lib/stats";
 import { useIncomingDuels } from "../lib/useIncomingDuels";
+import { журнал } from "../lib/activity";
 
 type Эффект = { вид: "конфетти"; эмодзи: string; id: string } | { вид: "взрыв" } | null;
 
@@ -268,6 +269,10 @@ export default function Home() {
         }),
         анимировать(итог.символы.map((с) => с.id), жив),
       ]);
+      журнал({
+        вид: "слот", игра: "slot", ставка: цена,
+        фишки: итог.награда.chips ?? 0, хэпэшки: итог.награда.hearts ?? 0,
+      });
 
       // Опыт слота: +1 за каждый ПОТРАЧЕННЫЙ билет (x1 → +1, x3 → +3, x10 → +10)
       await добавитьОпыт(цена, (итог.награда.hearts ?? 0) > 0);
