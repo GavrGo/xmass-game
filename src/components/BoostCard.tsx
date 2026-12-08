@@ -68,6 +68,9 @@ export function АртКарты({ id, w, мини = false }: { id: ИдБуст
  * мини — без текста (для карт за краем экрана и списка замены).
  * наклон — карта поворачивается за пальцем (3D).
  */
+// Красные угольки, поднимающиеся над проклятой картой
+const УГЛИ = [{ x: 18, d: 0, t: 2.6 }, { x: 42, d: 1.1, t: 3.2 }, { x: 63, d: 0.5, t: 2.4 }, { x: 82, d: 1.8, t: 3 }, { x: 30, d: 2.3, t: 2.8 }];
+
 export default function BoostCard({
   id, ширина, мини = false, наклон = false, низ, className = "", style, onClick,
 }: {
@@ -113,7 +116,22 @@ export default function BoostCard({
       ) : (
         <АртКарты id={id} w={w} мини={мини} />
       )}
-      {р === "проклятый" && <><div className="bcard-smoke" style={естьАрт ? { opacity: 0.4 } : undefined} />{!естьАрт && <div className="bcard-eye" />}</>}
+      {р === "проклятый" && (
+        <>
+          <div className="bcard-smoke" style={естьАрт ? { opacity: 0.4 } : undefined} />
+          {!естьАрт && <div className="bcard-eye" />}
+          {/* Глитч: куски арта дёргаются в стороны красным и тёмным слоем */}
+          {естьАрт && <>
+            <div className="bcard-glitch g1" style={{ backgroundImage: `url(/${арт})` }} />
+            <div className="bcard-glitch g2" style={{ backgroundImage: `url(/${арт})` }} />
+          </>}
+          <div className="bcard-aura" />
+          <div className="bcard-scan" />
+          {УГЛИ.map((и, i) => (
+            <span key={i} className="bcard-ember" style={{ left: `${и.x}%`, width: Math.max(2, w * 0.025), height: Math.max(2, w * 0.025), animationDelay: `${и.d}s`, animationDuration: `${и.t}s` }} />
+          ))}
+        </>
+      )}
 
       {/* 2) Текст: компактно в нижней трети, арт остаётся открытым */}
       {!мини && (

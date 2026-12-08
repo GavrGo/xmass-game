@@ -246,7 +246,7 @@ html, body { overflow-x: hidden; }
 .bcard-обычный     { background: linear-gradient(160deg, #3a4660 0%, #232b3d 55%, #171c28 100%); }
 .bcard-редкий      { background: linear-gradient(160deg, #2a3a78 0%, #3b1f6e 55%, #1b1033 100%); }
 .bcard-легендарный { background: linear-gradient(160deg, #8a5a12 0%, #4d300a 50%, #2a1804 100%); box-shadow: 0 0 calc(var(--w) * .16) rgba(255,196,60,.55), 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,214,110,.75); }
-.bcard-проклятый   { background: radial-gradient(120% 90% at 50% 45%, #3a0718 0%, #14030b 55%, #050206 100%); box-shadow: 0 0 calc(var(--w) * .18) rgba(170,0,40,.55), 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(0,0,0,.7), inset 0 0 0 1.5px rgba(255,40,80,.5); animation: curse-jitter 2.6s steps(1) infinite; }
+.bcard-проклятый   { background: radial-gradient(120% 90% at 50% 45%, #3a0718 0%, #14030b 55%, #050206 100%); box-shadow: 0 0 calc(var(--w) * .18) rgba(170,0,40,.55), 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(0,0,0,.7), inset 0 0 0 1.5px rgba(255,40,80,.5); animation: curse-jitter 2.6s steps(1) infinite, curse-aura 3.2s ease-in-out infinite; }
 
 /* Рамка и узор внутри карты */
 .bcard-frame { position: absolute; inset: calc(var(--w) * .045); border-radius: calc(var(--w) * .05); border: 1px solid rgba(255,255,255,.16); pointer-events: none; }
@@ -286,6 +286,41 @@ html, body { overflow-x: hidden; }
 @keyframes smoke-drift { 0% { transform: translate(-6%, 4%) rotate(0deg) scale(1); } 100% { transform: translate(6%, -5%) rotate(25deg) scale(1.15); } }
 .bcard-eye { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(30% 22% at 50% 42%, rgba(255,30,70,.55), transparent 70%); animation: curse-pulse 2.2s ease-in-out infinite; }
 @keyframes curse-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+/* Тёмная аура вокруг проклятой карты: дышит багровым */
+@keyframes curse-aura {
+  0%, 100% { box-shadow: 0 0 calc(var(--w) * .12) rgba(150,0,35,.55), 0 0 calc(var(--w) * .3) rgba(20,0,8,.75), 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(0,0,0,.7), inset 0 0 0 1.5px rgba(255,40,80,.5); }
+  50% { box-shadow: 0 0 calc(var(--w) * .24) rgba(230,0,55,.8), 0 0 calc(var(--w) * .5) rgba(60,0,18,.85), 0 calc(var(--w) * .05) calc(var(--w) * .12) rgba(0,0,0,.7), inset 0 0 0 1.5px rgba(255,70,100,.95); }
+}
+.bcard-aura { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(70% 45% at 50% 108%, rgba(255,0,50,.5), transparent 70%), radial-gradient(60% 35% at 50% -8%, rgba(140,0,40,.45), transparent 70%), radial-gradient(120% 100% at 50% 50%, transparent 55%, rgba(120,0,25,.55) 100%);
+  animation: curse-pulse 3.2s ease-in-out infinite; }
+/* Глитч: полосы арта на миг съезжают вбок красным и тёмным слоем */
+.bcard-glitch { position: absolute; inset: 0; pointer-events: none; background-size: cover; background-position: center; opacity: 0; }
+.bcard-glitch.g1 { mix-blend-mode: screen; filter: sepia(1) saturate(9) hue-rotate(-45deg) brightness(.85); animation: glitch-a 3.7s steps(1) infinite; }
+.bcard-glitch.g2 { filter: grayscale(1) brightness(.35) contrast(1.4); animation: glitch-b 3.7s steps(1) infinite; }
+@keyframes glitch-a {
+  0%, 82%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: none; }
+  83% { opacity: .9; clip-path: inset(14% 0 68% 0); transform: translateX(5%); }
+  85% { clip-path: inset(52% 0 30% 0); transform: translateX(-6%); }
+  87% { clip-path: inset(30% 0 55% 0); transform: translateX(3%); }
+  89% { clip-path: inset(70% 0 12% 0); transform: translateX(-3%); }
+  91% { opacity: 0; }
+}
+@keyframes glitch-b {
+  0%, 83%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: none; }
+  84% { opacity: .85; clip-path: inset(40% 0 44% 0); transform: translateX(-4%); }
+  86% { clip-path: inset(8% 0 80% 0); transform: translateX(6%); }
+  88% { clip-path: inset(62% 0 22% 0); transform: translateX(-2%); }
+  90% { opacity: 0; }
+}
+/* Красные строки развёртки и угольки */
+.bcard-scan { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: .7;
+  background: repeating-linear-gradient(0deg, rgba(255,20,60,.07) 0 1px, transparent 1px 3px), linear-gradient(transparent 0 46%, rgba(255,30,70,.16) 50%, transparent 54% 100%);
+  background-size: 100% 100%, 100% 300%; animation: scan-roll 4.5s linear infinite; }
+@keyframes scan-roll { from { background-position: 0 0, 0 100%; } to { background-position: 0 0, 0 -200%; } }
+.bcard-ember { position: absolute; bottom: -4%; border-radius: 9999px; pointer-events: none; background: #ff3355; box-shadow: 0 0 6px #ff1a40, 0 0 12px rgba(255,0,40,.7); opacity: 0;
+  animation: ember-rise 2.8s ease-in infinite; }
+@keyframes ember-rise { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(10px, calc(var(--w) * -1.1)) scale(.3); } }
 @keyframes curse-jitter { 0%, 100% { translate: 0 0; } 91% { translate: 0 0; } 92% { translate: -1px .5px; } 93% { translate: 1.2px -.5px; } 94% { translate: -.6px 0; } }
 
 /* Подписи на карте */
@@ -344,5 +379,5 @@ html, body { overflow-x: hidden; }
 .stake-hint { animation: stake-hint 1.4s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bcard-holo, .bcard-foil, .bcard-shine, .bcard-twinkle, .bcard-smoke, .bcard-eye, .bcard-float, .boost-swirl, .bcard-проклятый { animation: none !important; }
+  .bcard-holo, .bcard-foil, .bcard-shine, .bcard-twinkle, .bcard-smoke, .bcard-eye, .bcard-float, .boost-swirl, .bcard-проклятый, .bcard-aura, .bcard-scan, .bcard-ember, .bcard-glitch { animation: none !important; }
 }

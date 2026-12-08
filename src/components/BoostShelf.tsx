@@ -2,8 +2,8 @@
 // Тап — карты выезжают и разворачиваются, видно их свойства и сколько они ещё проработают.
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { КОЛЬЦО_БУСТОВ, type ИдБуста } from "../config";
-import { СостояниеБустов, АктивныйБуст, спиновОсталось, общийМножитель, редкость } from "../game/boosts";
+import { КОЛЬЦО_БУСТОВ, БУСТЫ, type ИдБуста } from "../config";
+import { СостояниеБустов, АктивныйБуст, спиновОсталось, общийМножитель, редкость, цельКопии } from "../game/boosts";
 import CardDust from "./CardDust";
 import BoostCard, { ВИД_РЕДКОСТИ } from "./BoostCard";
 import { Т } from "../texts";
@@ -63,6 +63,7 @@ const BoostShelf = forwardRef<ПолкаБустов, {
   const активные = заморожено ?? состояние.активные;
   const длина = карта * 1.4; // карта лежит боком
   const м = общийМножитель(состояние);
+  const копирует = цельКопии({ ...состояние, активные });
 
   const открыть = () => {
     if (!активные.length) return;
@@ -144,6 +145,7 @@ const BoostShelf = forwardRef<ПолкаБустов, {
                   <BoostCard id={б.id} ширина={большая} наклон
                     низ={<>
                       <span className="rounded-full bg-black/45 px-2 py-0.5 font-bold text-white/90" style={{ fontSize: большая * 0.08 }}>{Т.бусты.ещё(Т.бусты.спинов(осталось))}</span>
+                      {БУСТЫ[б.id].копирует && <span className="mt-0.5 rounded-full bg-amber-400/80 px-2 py-0.5 font-bold text-black" style={{ fontSize: большая * 0.08 }}>{копирует ? Т.бусты.копирует(Т.бусты.карты[копирует.id].название) : Т.бусты.нечегоКопировать}</span>}
                       {(б.копилка ?? 0) > 0 && <span className="mt-0.5 rounded-full bg-pink-500/70 px-2 py-0.5 font-bold text-white" style={{ fontSize: большая * 0.08 }}>{Т.бусты.копилкаЛежит(Math.round(б.копилка!))}</span>}
                     </>} />
                   <div className="mt-2 w-full">

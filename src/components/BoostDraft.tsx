@@ -31,7 +31,9 @@ export default function BoostDraft({
   const ставкаКарт = состояние.выбор?.ставка ?? 1;
 
   const ширинаЭкрана = typeof window !== "undefined" ? window.innerWidth : 390;
-  const w = Math.min(124, Math.floor((Math.min(ширинаЭкрана, 520) - 32 - 12 * (карты.length - 1)) / Math.max(3, карты.length)));
+  // До 4 карт — в один ряд; 5 и больше («Крапленая колода» + Ctrl+C) — в два ряда по 3
+  const колонок = карты.length > 4 ? 3 : Math.max(3, карты.length);
+  const w = Math.min(124, Math.floor((Math.min(ширинаЭкрана, 520) - 32 - 12 * (колонок - 1)) / колонок));
 
   // Раздача: звук и вибрация на каждую карту
   useEffect(() => {
@@ -107,7 +109,7 @@ export default function BoostDraft({
         </div>
 
         {/* Карты */}
-        <div className="mt-6 flex items-end justify-center gap-3" style={{ minHeight: w * 1.4 + 24 }}>
+        <div className="mx-auto mt-6 flex flex-wrap items-end justify-center gap-3" style={{ minHeight: w * 1.4 + 24, maxWidth: колонок * w + 12 * (колонок - 1) + 1 }}>
           {карты.map((id, i) => {
             const середина = (карты.length - 1) / 2;
             const сдвиг = i - середина;
