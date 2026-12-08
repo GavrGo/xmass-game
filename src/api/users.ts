@@ -35,6 +35,23 @@ export async function updateUser(telegramId: number, patch: Partial<User>): Prom
   return data;
 }
 
+/** Изменение игрока одним атомарным действием в базе (миграция 020_user_apply).
+ *  inc — прибавить, set — записать, mastery — прибавить опыт мастерства по играм. */
+export async function applyUser(
+  telegramId: number,
+  inc: Record<string, number>,
+  set: Partial<User>,
+  mastery: Record<string, number>,
+): Promise<User> {
+  const { data, error } = await supabase.rpc("user_apply", { p_id: telegramId, p_inc: inc, p_set: set, p_mastery: mastery });
+  if (error) throw error;
+  return data as User;
+}
+
+/** В базе ещё нет функции user_apply (миграция 020 не выполнена). */
+export const нетФункцииApply = (e: any) =>
+  e?.code === "PGRST202" || /user_apply/.test(String(e?.message ?? ""));
+
 export async function listUsers(): Promise<User[]> {
   const { data, error } = await supabase
     .from("users").select("*").order("created_at", { ascending: false });

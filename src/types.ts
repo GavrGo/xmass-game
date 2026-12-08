@@ -10,6 +10,8 @@ export interface User {
   salary_level: number;
   artifacts?: string[]; // купленные артефакты чёрного рынка (ключи из ЧЁРНЫЙ_РЫНОК.артефакты)
   slot_spins?: number;
+  free_spins?: number;              // накопленные фриспины слота (миграция 020)
+  slot_lock_until?: string | null;  // слот заблокирован после 💣💣💣 до этого момента (миграция 020)
   mastery?: Record<string, { xp: number }>;
   exchange_fee: number; // комиссия обмена в % (меняется в Black Jack с торговцем)
   time_level: number;

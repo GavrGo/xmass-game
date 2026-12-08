@@ -21,15 +21,10 @@ import { Т } from "../texts";
 import { стат } from "../lib/stats";
 import { useIncomingDuels } from "../lib/useIncomingDuels";
 import { журнал } from "../lib/activity";
+import { ключБлока, ключФриспинов, ключОпытаСлота } from "../lib/slotStorage";
 
 type Эффект = { вид: "конфетти"; эмодзи: string; id: string } | { вид: "взрыв" } | null;
 
-// Блокировка слота хранится в памяти телефона, чтобы не пропадала при перезапуске игры
-const ключБлока = (id: number | null) => `100hp_slot_lock_${id}`;
-// Накопленные фриспины тоже держим в памяти телефона — иначе они пропадают, если уйти с экрана
-const ключФриспинов = (id: number | null) => `100hp_free_spins_${id}`;
-// Копия опыта слота в памяти телефона — прокачка не теряется, даже если база недоступна
-const ключОпытаСлота = (id: number | null) => `100hp_slot_xp_${id}`;
 const минСек = (с: number) => `${Math.floor(с / 60)}:${String(с % 60).padStart(2, "0")}`;
 let уровеньМусора = 0;
 let сWildВСлоте = false;
@@ -62,20 +57,34 @@ export default function Home() {
   const [соседи, setСоседи] = useState<[string, string][]>(() => [0, 1, 2].map(() => [случайныйId(), случайныйId()] as [string, string]));
   const [крутятся, setКрутятся] = useState<boolean[]>([false, false, false]);
   const [идёт, setИдёт] = useState(false);
-  // Фриспины стартуют с сохранённого значения, чтобы возврат на экран ничего не обнулял
-  const [бесплатныеКрутки, setБесплатныеКрутки] = useState<number>(() => {
+  // Фриспины и блокировка слота хранятся в базе (миграция 020) — одинаковы на всех устройствах.
+  // Пока колонок нет, работает старый вариант: копия в памяти телефона.
+  const фриВБазе = typeof user?.free_spins === "number";
+  const блокВБазе = !!user && "slot_lock_until" in user;
+  const [фриЛокально, setФриЛокально] = useState<number>(() => {
     try { return Number(localStorage.getItem(ключФриспинов(telegramId))) || 0; } catch { return 0; }
   });
   // Каждое изменение сразу пишем в память; если сменился игрок — перечитываем его фриспины
   const фриспиныКлюч = useRef<number | null>(telegramId);
   useEffect(() => {
     if (фриспиныКлюч.current === telegramId) {
-      try { localStorage.setItem(ключФриспинов(telegramId), String(бесплатныеКрутки)); } catch {}
+      try { localStorage.setItem(ключФриспинов(telegramId), String(фриЛокально)); } catch {}
       return;
     }
     фриспиныКлюч.current = telegramId;
-    try { setБесплатныеКрутки(Number(localStorage.getItem(ключФриспинов(telegramId))) || 0); } catch { setБесплатныеКрутки(0); }
-  }, [telegramId, бесплатныеКрутки]);
+    try { setФриЛокально(Number(localStorage.getItem(ключФриспинов(telegramId))) || 0); } catch { setФриЛокально(0); }
+  }, [telegramId, фриЛокально]);
+  const бесплатныеКрутки = фриВБазе ? user!.free_spins! : фриЛокально;
+  // Один раз переносим в базу фриспины, накопленные на этом телефоне до появления колонки
+  const фриПеренесены = useRef(false);
+  useEffect(() => {
+    if (!фриВБазе || фриПеренесены.current) return;
+    фриПеренесены.current = true;
+    if (фриЛокально <= 0) return;
+    const сколько = фриЛокально;
+    setФриЛокально(0);
+    change({ free_spins: сколько }).catch(() => setФриЛокально(сколько));
+  }, [фриВБазе]);
   // Опыт слота: копия в памяти телефона (работает всегда, даже если в базе ещё нет колонки)
   const [опытЛокально, setОпытЛокально] = useState<number>(() => {
     try { return Number(localStorage.getItem(ключОпытаСлота(telegramId))) || 0; } catch { return 0; }
@@ -89,13 +98,25 @@ export default function Home() {
     опытКлюч.current = telegramId;
     try { setОпытЛокально(Number(localStorage.getItem(ключОпытаСлота(telegramId))) || 0); } catch { setОпытЛокально(0); }
   }, [telegramId, опытЛокально]);
+  // Если в базе есть опыт слота — главная она: подтягиваем копию телефона к базе
+  // (иначе после удаления профиля или правки в админке оставался старый уровень).
+  const опытВБазе = user?.slot_spins;
+  useEffect(() => {
+    if (typeof опытВБазе === "number") setОпытЛокально(опытВБазе);
+  }, [опытВБазе]);
   const [сообщение, setСообщение] = useState("");
   const [заморозка, setЗаморозка] = useState<{ chips: number; tickets: number; hearts: number } | null>(null);
   const [эффект, setЭффект] = useState<Эффект>(null);
   const [колесоОткрыто, setКолесоОткрыто] = useState(false);
   const [заблокированоДо, setЗаблокированоДо] = useState<number>(() => {
+    if (user && "slot_lock_until" in user) return user.slot_lock_until ? Date.parse(user.slot_lock_until) || 0 : 0;
     try { return Number(localStorage.getItem(ключБлока(telegramId))) || 0; } catch { return 0; }
   });
+  // Блокировка из базы (в т.ч. взорвали слот на другом устройстве или сняли в админке)
+  const блокИзБазы = user?.slot_lock_until;
+  useEffect(() => {
+    if (блокВБазе) setЗаблокированоДо(блокИзБазы ? Date.parse(блокИзБазы) || 0 : 0);
+  }, [блокВБазе, блокИзБазы]);
   // Копия блокировки в ref: автоспин должен видеть её сразу, не дожидаясь перерисовки экрана
   const заблокированоРеф = useRef(заблокированоДо);
   заблокированоРеф.current = заблокированоДо;
@@ -137,7 +158,8 @@ export default function Home() {
 
   if (!user) return null;
   уровеньМусора = user.trash_level ?? 0;
-  const опытСлота = Math.max(user.slot_spins ?? 0, опытЛокально);
+  // Копия с телефона — только если в базе нет колонки slot_spins
+  const опытСлота = typeof user.slot_spins === "number" ? user.slot_spins : опытЛокально;
   уровеньОпытаВСлоте = уровеньОпытаСлота(опытСлота).уровень;
   сWildВСлоте = естьАртефакт(user, "wild");
 
@@ -216,19 +238,6 @@ export default function Home() {
       });
     });
 
-  /** Опыт слота: +1 за каждый потраченный билет. Сначала пишем на телефон, потом в базу (мягко). */
-  const добавитьОпыт = async (сколько: number, былоHeart: boolean) => {
-    if (сколько > 0) setОпытЛокально((о) => о + сколько);
-    try {
-      await change({}, (u) => ({
-        slot_spins: (u.slot_spins ?? 0) + сколько,
-        slot_pity: былоHeart ? 0 : (u.slot_pity ?? 0) + 1,
-      }));
-    } catch (e) {
-      // если в базе ещё нет колонок slot_spins/slot_pity — прокачка остаётся в памяти телефона
-      console.warn("slot xp save:", e);
-    }
-  };
 
   const крутить = async (платно = false, жив: () => boolean = () => true) => {
     // Все числа берём из ref: иначе во время автоспина замыкание держит старый множитель
@@ -256,17 +265,26 @@ export default function Home() {
     for (let i = 0; гарантия && !((итог.награда.hearts ?? 0) > 0) && i < 500; i++) итог = крутитьРаз();
     const м = опыт.множитель;
     итог.награда.hearts = Math.floor((итог.награда.hearts ?? 0) * м + Math.random());
+    const былоHeart = (итог.награда.hearts ?? 0) > 0;
 
     setЗаморозка({ chips: user.chips, tickets: билетов - цена, hearts: user.hearts });
-    if (бесплатная) setБесплатныеКрутки((n) => n - мн); // x3 списывает 3 фриспина
+    if (бесплатная && !фриВБазе) setФриЛокально((n) => n - мн); // x3 списывает 3 фриспина
 
     try {
       await Promise.all([
-        change({
-          chips: итог.награда.chips,
-          tickets: итог.награда.tickets - цена,
-          hearts: итог.награда.hearts,
-        }),
+        // Вся крутка — одна запись в базу: баланс, опыт слота (+1 за потраченный билет),
+        // гарантия сердечек и списание фриспинов. База прибавляет к своим значениям.
+        change(
+          {
+            chips: итог.награда.chips,
+            tickets: итог.награда.tickets - цена,
+            hearts: итог.награда.hearts,
+            slot_spins: цена,
+            ...(былоHeart ? {} : { slot_pity: 1 }),
+            ...(бесплатная && фриВБазе ? { free_spins: -мн } : {}),
+          },
+          былоHeart ? { slot_pity: 0 } : {},
+        ),
         анимировать(итог.символы.map((с) => с.id), жив),
       ]);
       журнал({
@@ -274,8 +292,8 @@ export default function Home() {
         фишки: итог.награда.chips ?? 0, хэпэшки: итог.награда.hearts ?? 0,
       });
 
-      // Опыт слота: +1 за каждый ПОТРАЧЕННЫЙ билет (x1 → +1, x3 → +3, x10 → +10)
-      await добавитьОпыт(цена, (итог.награда.hearts ?? 0) > 0);
+      // Без колонки slot_spins опыт копится только на телефоне
+      if (typeof user.slot_spins !== "number" && цена > 0) setОпытЛокально((о) => о + цена);
 
       // Три одинаковых → эффекты
       const бомба = итог.тройка && !!(итог.символТройки ?? итог.символы[0]).бомба;
@@ -284,7 +302,8 @@ export default function Home() {
         const до = Date.now() + СЛОТ.блокировкаПослеБомбСекунд * 1000;
         setЗаблокированоДо(до);
         заблокированоРеф.current = до; // автоспин увидит блокировку в этом же цикле
-        try { localStorage.setItem(ключБлока(telegramId), String(до)); } catch {}
+        if (блокВБазе) change({}, { slot_lock_until: new Date(до).toISOString() }).catch((e) => console.warn("slot lock save:", e));
+        else try { localStorage.setItem(ключБлока(telegramId), String(до)); } catch {}
         показатьЭффект({ вид: "взрыв" }, СЛОТ.эффектыСекунд.взрыв);
         звук.sfx("взрыв");
         хаптик("heavy"); // мощная вибрация при взрыве
@@ -296,7 +315,8 @@ export default function Home() {
       }
 
       if (итог.бесплатнаяКрутка && !бомба) {
-        setБесплатныеКрутки((n) => n + 1);
+        if (фриВБазе) change({ free_spins: 1 }).catch((e) => console.warn("free spin save:", e));
+        else setФриЛокально((n) => n + 1);
         // Показать надпись FREE SPIN
         const id = ++счётПлавающих.current;
         setПлавающие((п) => [...п, { id, имя: "билеты" as const, n: 0, смещение: 0, текст: "FREE SPIN" }]);
@@ -304,7 +324,7 @@ export default function Home() {
       }
       показатьНаграду(итог.награда);
     } catch (er: any) {
-      if (бесплатная) setБесплатныеКрутки((n) => n + мн); // возвращаем столько же фриспинов
+      if (бесплатная && !фриВБазе) setФриЛокально((n) => n + мн); // возвращаем столько же фриспинов (в базе — откатится само)
       setСообщение(Т.слот.ошибкаСохранения(er.message));
       setКрутятся([false, false, false]);
       звук.sfx("ошибка");

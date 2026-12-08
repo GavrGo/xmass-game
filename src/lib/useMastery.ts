@@ -49,7 +49,7 @@ export function сБонусом<T extends object>(награда: T, бонус
 }
 
 export function useMastery(игра: string) {
-  const { user, patch } = useUser();
+  const { user, change } = useUser();
   const userRef = useRef(user);
   userRef.current = user;
   const очки = useRef(0);
@@ -74,11 +74,8 @@ export function useMastery(игра: string) {
     if (накоплено === 0 || !текущий) return;
     очки.current = 0;
 
-    const все = (текущий.mastery ?? {}) as NonNullable<typeof текущий.mastery>;
-    const было = все[игра];
-    await patch({
-      mastery: { ...все, [игра]: { xp: (было?.xp ?? 0) + накоплено } },
-    });
+    // База сама прибавит опыт к своему значению — игра на двух устройствах не затирает опыт
+    await change({}, {}, { [игра]: накоплено });
   };
 
   useEffect(() => {

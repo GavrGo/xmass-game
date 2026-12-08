@@ -41,10 +41,10 @@
 ### Данные и сервер
 - `src/lib/supabase.ts` — клиент Supabase.
 - `src/api/duels.ts`, `src/api/users.ts` — запросы дуэлей и пользователей.
-- `src/store/UserContext.tsx` — состояние пользователя.
-- `src/lib/` — хуки и утилиты: `useMastery.ts`, `useGlobalRecord.ts`, `useDuelNotices.ts`, `useIncomingDuels.ts`, `useNoSwipes.ts`, `useFinalFreeze.ts`, `sound.ts`, `haptic.ts`, `telegram.ts`, `format.ts`, `stats.ts`, `activity.ts`, `assets.ts`, `spriteBox.ts`, `spiralTransition.ts`, `final.ts`.
+- `src/store/UserContext.tsx` — состояние пользователя и синхронизация между устройствами: на экране «версия из базы + ещё не подтверждённые изменения»; `change(прибавить, записать, мастерство)` уходит в базу через RPC `user_apply` (база прибавляет к своему значению). Без миграции 020 — старый способ записи.
+- `src/lib/` — хуки и утилиты: `useMastery.ts`, `useGlobalRecord.ts`, `useDuelNotices.ts`, `useIncomingDuels.ts`, `useNoSwipes.ts`, `useFinalFreeze.ts`, `sound.ts`, `haptic.ts`, `telegram.ts`, `format.ts`, `stats.ts`, `activity.ts`, `slotStorage.ts` (запасные копии фриспинов, блокировки и опыта слота в памяти телефона — только если в базе нет колонок; сброс при регистрации), `assets.ts`, `spriteBox.ts`, `spiralTransition.ts`, `final.ts`.
 - `api/broadcast.js`, `api/notify.js` — серверные функции Vercel (уведомления в Telegram через бота).
-- `migrations/` — миграции `002`–`019`, `supabase.sql` — базовая схема. `013` — таблица `record_notices` и триггеры смены глобального рекорда. `014` — `best_drift_boss`, `015` — `plays_drift`, `019` — таблица `activity_log` (живая лента админки), счётчики `chips_earned`/`chips_spent`/`tickets_earned`/`hearts_won`/`hearts_lost`/`max_chips_win` в `user_stats` и триггеры записи дуэлей и рекордов в ленту.
+- `migrations/` — миграции `002`–`020`, `supabase.sql` — базовая схема. `013` — таблица `record_notices` и триггеры смены глобального рекорда. `014` — `best_drift_boss`, `015` — `plays_drift`, `019` — таблица `activity_log` (живая лента админки), счётчики `chips_earned`/`chips_spent`/`tickets_earned`/`hearts_won`/`hearts_lost`/`max_chips_win` в `user_stats` и триггеры записи дуэлей и рекордов в ленту. `020` — колонки `free_spins`, `slot_lock_until`, `mastery` и функция `user_apply` (атомарные изменения игрока, рекорды только растут).
 - `src/api/records.ts`, `src/components/RecordToast.tsx` — уведомления о смене глобального рекорда (Telegram + всплывашка при входе в игру).
 
 ### Админка

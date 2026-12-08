@@ -103,7 +103,7 @@ export default function Puzzle() {
     try {
       if (награда.итого > 0 || победа) {
         начислитьМастерство(награда.итого);
-        await изменить({ chips: награда.итого }, победа ? { puzzles_solved: всего } : {});
+        await изменить({ chips: награда.итого, ...(победа ? { puzzles_solved: 1 } : {}) });
       }
     } catch (e: any) {
       if (победа && String(e?.message).includes("puzzles_solved")) {
