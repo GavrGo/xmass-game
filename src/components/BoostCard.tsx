@@ -1,9 +1,9 @@
 // Игральная карта-усилитель слота. Редкие переливаются, легендарные блестят, проклятые дымятся.
 //
 // Слои карты:
-//   1) арт — картинка public/assets/boosts/card-<id>.png (600×840, без текста);
+//   1) арт — картинка public/assets/boosts/card-<id>.png или .jpg (600×840, без текста);
 //      нет картинки — рисуется кодом (рамка, узор, масти в углах, медальон со значком);
-//   2) текст — название, описание, длительность (из texts.ts и config.ts, поверх арта);
+//   2) текст — название и описание внизу карты (нижняя треть), бейджи «низ» — в правом верхнем углу;
 //   3) эффекты редкости — перелив, фольга, дым (поверх всего, анимированные).
 import { useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -20,7 +20,15 @@ export const ВИД_РЕДКОСТИ: Record<РедкостьБуста, { ма�
   проклятый: { масть: "☠", цвет: "#ff4d6d" },
 };
 
-export const путьАртаКарты = (id: ИдБуста) => `${АССЕТЫ.папки.бусты}card-${id}.png`;
+const РАСШИРЕНИЯ_АРТА = ["png", "jpg", "webp"];
+/** Путь к арту карты, если файл лежит в public/assets/boosts/ (png важнее jpg). */
+export function путьАртаКарты(id: ИдБуста): string | null {
+  for (const р of РАСШИРЕНИЯ_АРТА) {
+    const путь = `${АССЕТЫ.папки.бусты}card-${id}.${р}`;
+    if (естьФайл(путь) === true) return путь;
+  }
+  return null;
+}
 
 const ИСКРЫ = [
   { x: 14, y: 18, d: 0 }, { x: 80, y: 12, d: 0.6 }, { x: 86, y: 62, d: 1.1 },
@@ -71,7 +79,8 @@ export default function BoostCard({
   const текст = Т.бусты.карты[id];
   const ref = useRef<HTMLDivElement>(null);
   const w = ширина;
-  const естьАрт = естьФайл(путьАртаКарты(id)) === true;
+  const арт = путьАртаКарты(id);
+  const естьАрт = арт !== null;
 
   const двигать = (e: React.PointerEvent) => {
     if (!наклон || !ref.current) return;
@@ -100,20 +109,22 @@ export default function BoostCard({
     >
       {/* 1) Арт */}
       {естьАрт ? (
-        <img src={"/" + путьАртаКарты(id)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+        <img src={"/" + арт} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <АртКарты id={id} w={w} мини={мини} />
       )}
-      {р === "проклятый" && <><div className="bcard-smoke" /><div className="bcard-eye" /></>}
+      {р === "проклятый" && <><div className="bcard-smoke" style={естьАрт ? { opacity: 0.4 } : undefined} />{!естьАрт && <div className="bcard-eye" />}</>}
 
-      {/* 2) Текст */}
+      {/* 2) Текст: компактно в нижней трети, арт остаётся открытым */}
       {!мини && (
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center" style={{ top: w * 0.64, padding: `0 ${w * 0.09}px ${w * 0.1}px`, zIndex: 1 }}>
-          {естьАрт && <div className="absolute inset-0 -z-10" style={{ background: "linear-gradient(transparent, rgba(0,0,0,.55) 25%)" }} />}
-          <div className="bcard-name text-center" style={{ fontSize: w * 0.105, color: "#fff" }}>{текст.название}</div>
-          <div className="mt-1 text-center font-semibold leading-tight text-white/80" style={{ fontSize: w * 0.078 }}>{описание(id)}</div>
-          <div className="mt-auto">{низ}</div>
+        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center" style={{ padding: `${w * 0.14}px ${w * 0.08}px ${w * 0.08}px`, zIndex: 1 }}>
+          <div className="absolute inset-0 -z-10" style={{ background: "linear-gradient(transparent, rgba(0,0,0,.6) 40%)" }} />
+          <div className="bcard-name text-center" style={{ fontSize: w * 0.092, color: "#fff" }}>{текст.название}</div>
+          <div className="mt-0.5 text-center font-semibold leading-tight text-white/80" style={{ fontSize: w * 0.066 }}>{описание(id)}</div>
         </div>
+      )}
+      {!мини && низ && (
+        <div className="absolute flex flex-col items-end" style={{ top: w * 0.05, right: w * 0.05, zIndex: 1 }}>{низ}</div>
       )}
 
       {/* 3) Эффекты редкости */}

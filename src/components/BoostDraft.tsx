@@ -140,7 +140,7 @@ export default function BoostDraft({
                       наклон
                       onClick={() => выбрать(id)}
                       низ={
-                        <div className="flex flex-col items-center gap-0.5">
+                        <div className="flex flex-col items-end gap-0.5">
                           {что === "продлит" && (
                             <span className="rounded-full bg-white/90 px-1.5 font-black text-black" style={{ fontSize: w * 0.07 }}>{Т.бусты.продлит}</span>
                           )}
