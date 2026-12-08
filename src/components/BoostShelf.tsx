@@ -1,6 +1,6 @@
 // Активные карты-усилители: лежат боком и выглядывают из-за левого края экрана рядом с кнопкой Spin.
 // Тап — карты выезжают и разворачиваются, видно их свойства и сколько они ещё проработают.
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { КОЛЬЦО_БУСТОВ, БУСТЫ, type ИдБуста } from "../config";
 import { СостояниеБустов, АктивныйБуст, спиновОсталось, общийМножитель, редкость, цельКопии } from "../game/boosts";
@@ -8,6 +8,7 @@ import CardDust from "./CardDust";
 import BoostCard, { ВИД_РЕДКОСТИ } from "./BoostCard";
 import { Т } from "../texts";
 import { звук } from "../lib/sound";
+import { Иконка } from "./Icon";
 import { хаптикВыбор } from "../lib/haptic";
 
 export interface ПолкаБустов {
@@ -18,6 +19,46 @@ export interface ПолкаБустов {
    * карты как до изменения (например, пока крутятся барабаны), потом карта рассыпается.
    */
   рассыпать: (id: ИдБуста, когда?: Promise<unknown>) => void;
+  /**
+   * Карты сработали: вспыхивают и подпрыгивают. вылеты — что вылетает из карты в баланс
+   * (например, хэпэшка от «Утешительного приза»); у множителей вылета нет — выигрыш и так виден.
+   */
+  сработали: (ids: ИдБуста[], вылеты?: Вылет[]) => void;
+}
+
+export interface Вылет { id: ИдБуста; имя: "хэпэшки" | "фишки" | "билеты"; n: number }
+
+/** Награда вылетает из карты и летит к балансу (элемент с data-balance="<имя>"). */
+function ПолётНаграды({ от, имя, n, onDone }: { от: DOMRect; имя: Вылет["имя"]; n: number; onDone: () => void }) {
+  const эл = useRef<HTMLDivElement>(null);
+  const готово = useRef(onDone);
+  готово.current = onDone;
+  useEffect(() => {
+    const д = эл.current;
+    if (!д) return;
+    const цель = document.querySelector(`[data-balance="${имя}"]`)?.getBoundingClientRect();
+    const x0 = от.right - 18, y0 = от.top + от.height / 2;
+    const dx = цель ? цель.left + цель.width / 2 - x0 : 60, dy = цель ? цель.top + цель.height / 2 - y0 : -120;
+    const а = д.animate([
+      { transform: "translate(-50%,-50%) scale(.3)", opacity: 0 },
+      { transform: "translate(calc(-50% + 26px), calc(-50% - 22px)) scale(1.25)", opacity: 1, offset: 0.22 },
+      { transform: "translate(calc(-50% + 26px), calc(-50% - 26px)) scale(1.1)", opacity: 1, offset: 0.45 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.55)`, opacity: 0.9 },
+    ], { duration: 1150, easing: "cubic-bezier(.5,0,.75,.2)", fill: "forwards" });
+    а.onfinish = () => {
+      const т = document.querySelector(`[data-balance="${имя}"]`) as HTMLElement | null;
+      т?.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)", filter: "brightness(1.6)" }, { transform: "scale(1)" }], { duration: 320, easing: "ease-out" });
+      готово.current();
+    };
+    return () => а.cancel();
+  }, [от, имя]);
+  return createPortal(
+    <div ref={эл} className="pointer-events-none fixed z-[70] flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-sm font-black text-white ring-1 ring-white/30"
+      style={{ left: от.right - 18, top: от.top + от.height / 2, opacity: 0, boxShadow: "0 0 14px rgba(255,80,120,.6)" }}>
+      +{n}<Иконка имя={имя} размер={18} />
+    </div>,
+    document.body,
+  );
 }
 
 // Небольшой разнобой наклона, чтобы стопка выглядела живой
@@ -40,6 +81,7 @@ const BoostShelf = forwardRef<ПолкаБустов, {
   const последние = useRef(состояние.активные);
   последние.current = заморожено ?? состояние.активные;
   const счётПыли = useRef(0);
+  const [полёты, setПолёты] = useState<{ ключ: number; от: DOMRect; имя: Вылет["имя"]; n: number }[]>([]);
 
   useImperativeHandle(ref, () => ({
     место: (i) => {
@@ -56,6 +98,25 @@ const BoostShelf = forwardRef<ПолкаБустов, {
         const r = места.current[i]?.getBoundingClientRect();
         if (r && r.width) setПыль((п) => [...п, { ключ: ++счётПыли.current, id, rect: r }]);
         setЗаморожено(null);
+      });
+    },
+    сработали: (ids, вылеты = []) => {
+      const список = последние.current;
+      ids.forEach((id, k) => {
+        const i = список.findIndex((б) => б.id === id);
+        const эл = места.current[i];
+        if (i < 0 || !эл) return;
+        // Вспышка и прыжок вправо (карта лежит за левым краем — выглядывает сильнее)
+        setTimeout(() => эл.animate([
+          { transform: "none", filter: "none" },
+          { transform: "translateX(22px) rotate(-4deg) scale(1.08)", filter: "brightness(1.9) drop-shadow(0 0 10px rgba(255,230,150,.95))", offset: 0.3 },
+          { transform: "translateX(8px) rotate(2deg)", filter: "brightness(1.3) drop-shadow(0 0 6px rgba(255,230,150,.6))", offset: 0.6 },
+          { transform: "none", filter: "none" },
+        ], { duration: 650, easing: "cubic-bezier(.2,.9,.3,1.2)" }), k * 90);
+        for (const в of вылеты.filter((x) => x.id === id && x.n > 0)) {
+          const r = эл.getBoundingClientRect();
+          if (r.width) setTimeout(() => setПолёты((п) => [...п, { ключ: ++счётПыли.current, от: r, имя: в.имя, n: в.n }]), k * 90 + 120);
+        }
       });
     },
   }));
@@ -114,6 +175,10 @@ const BoostShelf = forwardRef<ПолкаБустов, {
         })}
       </div>
 
+      {полёты.map((п) => (
+        <ПолётНаграды key={п.ключ} от={п.от} имя={п.имя} n={п.n} onDone={() => setПолёты((все) => все.filter((x) => x.ключ !== п.ключ))} />
+      ))}
+
       {пыль.map((п) => (
         <CardDust key={п.ключ} id={п.id} rect={п.rect} боком onDone={() => setПыль((все) => все.filter((x) => x.ключ !== п.ключ))} />
       ))}
@@ -143,11 +208,7 @@ const BoostShelf = forwardRef<ПолкаБустов, {
                   style={{ width: большая, animationDelay: закрывается ? "0ms" : `${i * 70}ms`, ["--sy" as string]: `${(i - 1) * 40}px` }}
                 >
                   <BoostCard id={б.id} ширина={большая} наклон
-                    низ={<>
-                      <span className="rounded-full bg-black/45 px-2 py-0.5 font-bold text-white/90" style={{ fontSize: большая * 0.08 }}>{Т.бусты.ещё(Т.бусты.спинов(осталось))}</span>
-                      {БУСТЫ[б.id].копирует && <span className="mt-0.5 rounded-full bg-amber-400/80 px-2 py-0.5 font-bold text-black" style={{ fontSize: большая * 0.08 }}>{копирует ? Т.бусты.копирует(Т.бусты.карты[копирует.id].название) : Т.бусты.нечегоКопировать}</span>}
-                      {(б.копилка ?? 0) > 0 && <span className="mt-0.5 rounded-full bg-pink-500/70 px-2 py-0.5 font-bold text-white" style={{ fontSize: большая * 0.08 }}>{Т.бусты.копилкаЛежит(Math.round(б.копилка!))}</span>}
-                    </>} />
+                    низ={<span className="whitespace-nowrap rounded-full bg-black/55 px-1.5 py-px font-bold text-white/90" style={{ fontSize: большая * 0.07 }}>{Т.бусты.ещё(Т.бусты.спинов(осталось))}</span>} />
                   <div className="mt-2 w-full">
                     <div className="h-1 overflow-hidden rounded-full bg-white/10">
                       <div className="h-full rounded-full" style={{ width: `${Math.min(100, (б.бюджет / б.всего) * 100)}%`, background: ВИД_РЕДКОСТИ[р].цвет }} />
@@ -155,6 +216,14 @@ const BoostShelf = forwardRef<ПолкаБустов, {
                     <div className="mt-1 text-center text-[10px] font-semibold" style={{ color: ВИД_РЕДКОСТИ[р].цвет }}>
                       {ВИД_РЕДКОСТИ[р].масть} {Т.бусты.редкость[р]}
                     </div>
+                    {/* Что карта копит или копирует — под картой, а не поверх арта */}
+                    {БУСТЫ[б.id].копирует && (
+                      <div className="mt-1 text-center text-[10px] font-bold leading-tight text-amber-300">
+                        {копирует ? Т.бусты.копирует(Т.бусты.карты[копирует.id].название) : Т.бусты.нечегоКопировать}
+                      </div>
+                    )}
+                    {(б.утешение ?? 0) > 0 && <div className="mt-1 text-center text-[10px] font-bold leading-tight text-pink-300">{Т.бусты.утешениеКопится(Math.floor((б.утешение ?? 0) * 100))}</div>}
+                    {(б.копилка ?? 0) > 0 && <div className="mt-1 text-center text-[10px] font-bold leading-tight text-pink-300">{Т.бусты.копилкаЛежит(Math.round(б.копилка!))}</div>}
                   </div>
                 </div>
               );

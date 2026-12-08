@@ -24,7 +24,7 @@
 
 ### Игровая логика (`src/game/`)
 - `slot.ts` — спин слота: выпадение (с модами бустов), комбинации, Wild (с Wild — доля билетов), огоньки 🔥 (заряжают кольцо), средний спин и «сколько спинов хватит» для подсказки ставки.
-- `boosts.ts` — кольцо бустов и карты-усилители: состояние, моды для слота, трата длительности, раздача, взять/заменить/пропустить; карты чёрного рынка (`рынок: true` в `БУСТЫ`, покупка — `users.artifacts` как `card:<id>`, цены — `ЧЁРНЫЙ_РЫНОК.карты`), Ctrl+C (`действующие`), копилка, взрыв Берсерка. Числа — `КОЛЬЦО_БУСТОВ`, `БУСТЫ` в `src/config.ts`, тексты — `Т.бусты`.
+- `boosts.ts` — кольцо бустов и карты-усилители: состояние, моды для слота, трата длительности, раздача, взять/заменить/пропустить; карты чёрного рынка (`рынок: true` в `БУСТЫ`, покупка — `users.artifacts` как `card:<id>`, цены — `ЧЁРНЫЙ_РЫНОК.карты`), Ctrl+C (`действующие`), копилка, «Утешительный приз» (копит доли ❤️ на карте), `сработавшие` (какие карты вспыхивают после спина), взрыв Берсерка. Числа — `КОЛЬЦО_БУСТОВ`, `БУСТЫ` в `src/config.ts`, тексты — `Т.бусты`.
 - `skills.ts` — список навыков и их привязка к играм.
 - `mastery.ts` — мастерство по играм.
 - `artifacts.ts`, `slotXp.ts`, `wheel.ts`, `records.ts`, `emoji.ts`, `effects.ts` — артефакты, слоты, опыт слотов, колесо, рекорды, эмодзи, эффекты.
@@ -32,7 +32,7 @@
 ### Компоненты (`src/components/`)
 - Общие: `Layout.tsx`, `TopBar.tsx`, `BottomNav.tsx`, `Modal.tsx`, `GameMenu.tsx`, `GameResult.tsx`, `ExitButton.tsx` (кнопка «Выйти» во время забега в Бабке, Ksuha Run, Drift Boss), `Icon.tsx`, `Emoji.tsx`, `BalancePills.tsx`.
 - Слоты: `SlotReels.tsx`, `SlotEffects.tsx`, `SlotXpBar.tsx`, `SpinButton.tsx`, `AutoSpinButton.tsx`, `AvatarSpinModal.tsx`.
-- Бусты слота: `BoostRing.tsx` (кольцо вокруг экрана), `BoostDraft.tsx` (выбор карт: раздача, выбор, замена, полёт на полку), `BoostCard.tsx` (карта: арт из PNG или кодом, текст, эффекты редкостей), `BoostShelf.tsx` (активные карты боком за левым краем у кнопки Spin; тап — разворот с подробностями; `рассыпать` — карта рассыпается при бомбе или замене), `CardDust.tsx` (эффект рассыпания карты в пыль, canvas). Стили — раздел «КАРТЫ-УСИЛИТЕЛИ» в `src/index.css`.
+- Бусты слота: `BoostRing.tsx` (кольцо вокруг экрана), `BoostDraft.tsx` (выбор карт: раздача, выбор, замена, полёт на полку), `BoostCard.tsx` (карта: арт из PNG или кодом, текст, эффекты редкостей), `BoostShelf.tsx` (активные карты боком за левым краем у кнопки Spin; тап — разворот с подробностями; `рассыпать` — карта рассыпается при бомбе или замене; `сработали` — карта вспыхивает, её хэпэшки вылетают к балансу `data-balance`), `CardDust.tsx` (эффект рассыпания карты в пыль, canvas). Стили — раздел «КАРТЫ-УСИЛИТЕЛИ» в `src/index.css`.
 - Дуэли: `DuelModal.tsx`, `DuelToast.tsx`.
 - Прочее: `MasteryPopup.tsx`, `MatchProgress.tsx`, `BlackMarket.tsx`, `FortuneWheel.tsx`, `MerchantStage.tsx`, `LevelBanner.tsx`, `Fireworks.tsx`, `Sparks.tsx`, `FlashesCanvas.tsx`, `PlayingCard.tsx`, `RecordsBlock.tsx`, `SpeechBubble.tsx`, `TotalRow.tsx`, `WheelParts.tsx`, `LockIcon.tsx`.
 
