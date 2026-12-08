@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import SlotReels from "../components/SlotReels";
@@ -7,8 +7,12 @@ import КнопкаАвто from "../components/AutoSpinButton";
 import КолесоФортуны from "../components/FortuneWheel";
 import { Конфетти, Взрыв } from "../components/SlotEffects";
 import { Иконка, Картинка } from "../components/Icon";
-import { СИМВОЛЫ_СЛОТА, СИМВОЛ_WILD, путьКартинкиСимвола, СЛОТ, АССЕТЫ, АВТОМАТ, Награда } from "../config";
-import { крутитьСлот, случайныйСимвол } from "../game/slot";
+import { СИМВОЛЫ_СЛОТА, СИМВОЛ_WILD, путьКартинкиСимвола, СЛОТ, АССЕТЫ, АВТОМАТ, Награда, КОЛЬЦО_БУСТОВ, БУСТЫ, ИдБуста } from "../config";
+import { крутитьСлот, случайныйСимвол, среднийСпин, спиновНаБаланс } from "../game/slot";
+import { прочитатьБусты, модыБустов, послеСпина, взятьКарту, пропустить, СостояниеБустов, ПУСТЫЕ_БУСТЫ } from "../game/boosts";
+import BoostRing from "../components/BoostRing";
+import BoostBar, { ТултипБустов } from "../components/BoostBar";
+import BoostDraft from "../components/BoostDraft";
 import { уровеньОпытаСлота } from "../game/slotXp";
 import { ОПЫТ_СЛОТА } from "../config";
 import SlotXpBar from "../components/SlotXpBar";
@@ -21,7 +25,7 @@ import { Т } from "../texts";
 import { стат } from "../lib/stats";
 import { useIncomingDuels } from "../lib/useIncomingDuels";
 import { журнал } from "../lib/activity";
-import { ключБлока, ключФриспинов, ключОпытаСлота } from "../lib/slotStorage";
+import { ключБлока, ключФриспинов, ключОпытаСлота, ключБустов } from "../lib/slotStorage";
 
 type Эффект = { вид: "конфетти"; эмодзи: string; id: string } | { вид: "взрыв" } | null;
 
@@ -104,6 +108,25 @@ export default function Home() {
   useEffect(() => {
     if (typeof опытВБазе === "number") setОпытЛокально(опытВБазе);
   }, [опытВБазе]);
+  // Кольцо и карты-усилители: в базе (миграция 021), без колонки — в памяти телефона
+  const бустыВБазе = !!user && "slot_boosts" in user;
+  const [бустыЛокально, setБустыЛокально] = useState<СостояниеБустов>(() => {
+    try { return прочитатьБусты(JSON.parse(localStorage.getItem(ключБустов(telegramId)) || "{}")); } catch { return ПУСТЫЕ_БУСТЫ; }
+  });
+  useEffect(() => {
+    if (бустыВБазе) return;
+    try { localStorage.setItem(ключБустов(telegramId), JSON.stringify(бустыЛокально)); } catch {}
+  }, [бустыЛокально, бустыВБазе, telegramId]);
+  const бусты = useMemo(
+    () => (бустыВБазе ? прочитатьБусты(user!.slot_boosts) : бустыЛокально),
+    [бустыВБазе, user?.slot_boosts, бустыЛокально],
+  );
+  // Свежая копия для автоспина и быстрых нажатий
+  const бустыRef = useRef(бусты);
+  бустыRef.current = бусты;
+  const [выборВидим, setВыборВидим] = useState(true);   // показываем выбор карт после анимации спина
+  const [приземлилась, setПриземлилась] = useState<ИдБуста | null>(null);
+  const тултип = useRef<ТултипБустов>(null);
   const [сообщение, setСообщение] = useState("");
   const [заморозка, setЗаморозка] = useState<{ chips: number; tickets: number; hearts: number } | null>(null);
   const [эффект, setЭффект] = useState<Эффект>(null);
@@ -162,6 +185,8 @@ export default function Home() {
   const опытСлота = typeof user.slot_spins === "number" ? user.slot_spins : опытЛокально;
   уровеньОпытаВСлоте = уровеньОпытаСлота(опытСлота).уровень;
   сWildВСлоте = естьАртефакт(user, "wild");
+  const опытСейчас = уровеньОпытаСлота(опытСлота);
+  const средний = среднийСпин(user.free_spin_level, уровеньМусора, сWildВСлоте, опытСейчас.уровень, опытСейчас.множитель);
 
   const A = АВТОМАТ;
   const e = ширина / A.видимаяШирина;
@@ -180,6 +205,13 @@ export default function Home() {
   // Множитель применяется всегда — и к платной крутке, и к фриспинам
   const эфМножитель = множитель;
   const ставка = СЛОТ.билетовЗаКрутку * множитель; // сколько билетов спишется за обычную крутку
+  // Большие ставки открываются, когда баланса хватит на долгую игру
+  const балансСтавок = user.tickets + бесплатныеКрутки;
+  const порогСтавки = (м: number) => (м < СЛОТ.открытиеСтавок.сМножителя ? 0 : м * СЛОТ.открытиеСтавок.билетовНаЕдиницуСтавки);
+  const ставкаОткрыта = (м: number) => балансСтавок >= порогСтавки(м) || м === множитель;
+  const спиновХватит = (м: number) => спиновНаБаланс(user.tickets, бесплатныеКрутки, м * СЛОТ.билетовЗаКрутку, средний);
+  // Совет: самая крупная открытая ставка, на которой хватит хотя бы на советСпиновМинимум спинов
+  const совет = СЛОТ.множителиСтавки.filter((м) => ставкаОткрыта(м) && спиновХватит(м) >= СЛОТ.советСпиновМинимум).pop() ?? СЛОТ.множителиСтавки[0];
   const хватаетБилетов = user.tickets >= ставка;
   const можноКрутить = !идёт && !заблокирован && (бесплатная || хватаетБилетов);
 
@@ -249,7 +281,9 @@ export default function Home() {
     if (занято.current) return;
     if (заблокированоРеф.current > Date.now()) return; // 💣💣💣 — слот взорван, крутить нельзя
     if (!бесплатная && билетов < ценаСпина) return; // не хватает билетов
+    if (бустыRef.current.выбор) { setВыборВидим(true); return; } // сначала выбери карту
     занято.current = true;
+    setВыборВидим(false);
     setИдёт(true);
     setСообщение("");
     звук.sfx("спин"); // ← звук начала крутки
@@ -259,13 +293,23 @@ export default function Home() {
     const опыт = уровеньОпытаСлота(опытСлота);
     // при бесплатной крутке множитель можно отключить в config (СЛОТ.бесплатнаяКруткаСМножителем)
     const множВыплаты = бесплатная && !СЛОТ.бесплатнаяКруткаСМножителем ? 1 : мн;
-    const крутитьРаз = () => крутитьСлот(user.free_spin_level, бесплатная, множВыплаты, user.trash_level ?? 0, сWildВСлоте, опыт.уровень);
+    const бустыДо = бустыRef.current;
+    const моды = модыБустов(бустыДо);
+    const крутитьРаз = () => крутитьСлот(user.free_spin_level, бесплатная, множВыплаты, user.trash_level ?? 0, сWildВСлоте, опыт.уровень, моды);
     const гарантия = (user.slot_pity ?? 0) >= ОПЫТ_СЛОТА.гарантияСпинов;
     let итог = крутитьРаз();
     for (let i = 0; гарантия && !((итог.награда.hearts ?? 0) > 0) && i < 500; i++) итог = крутитьРаз();
     const м = опыт.множитель;
     итог.награда.hearts = Math.floor((итог.награда.hearts ?? 0) * м + Math.random());
     const былоHeart = (итог.награда.hearts ?? 0) > 0;
+    const бомба = итог.тройка && !!(итог.символТройки ?? итог.символы[0]).бомба;
+    // Карты тратят длительность, кольцо набирает очки; 💣💣💣 сжигает одну карту
+    const { новое: бустыПосле, сгорела } = послеСпина(бустыДо, {
+      ставка: мн * СЛОТ.билетовЗаКрутку,
+      выигрыш: (итог.пара || итог.тройка) && !бомба,
+      пара: итог.пара, тройка: итог.тройка, бомбы: бомба,
+    });
+    if (!бустыВБазе) setБустыЛокально(бустыПосле);
 
     setЗаморозка({ chips: user.chips, tickets: билетов - цена, hearts: user.hearts });
     if (бесплатная && !фриВБазе) setФриЛокально((n) => n - мн); // x3 списывает 3 фриспина
@@ -283,7 +327,10 @@ export default function Home() {
             ...(былоHeart ? {} : { slot_pity: 1 }),
             ...(бесплатная && фриВБазе ? { free_spins: -мн } : {}),
           },
-          былоHeart ? { slot_pity: 0 } : {},
+          {
+            ...(былоHeart ? { slot_pity: 0 } : {}),
+            ...(бустыВБазе ? { slot_boosts: бустыПосле } : {}),
+          },
         ),
         анимировать(итог.символы.map((с) => с.id), жив),
       ]);
@@ -295,8 +342,14 @@ export default function Home() {
       // Без колонки slot_spins опыт копится только на телефоне
       if (typeof user.slot_spins !== "number" && цена > 0) setОпытЛокально((о) => о + цена);
 
+      if (сгорела) setСообщение(Т.бусты.сгорела(Т.бусты.карты[сгорела].название));
+      if (итог.перекручен !== undefined) {
+        const id = ++счётПлавающих.current;
+        setПлавающие((п) => [...п, { id, имя: "билеты" as const, n: 0, смещение: 0, текст: Т.бусты.второйШанс }]);
+        setTimeout(() => setПлавающие((п) => п.filter((х) => х.id !== id)), 1800);
+      }
+
       // Три одинаковых → эффекты
-      const бомба = итог.тройка && !!(итог.символТройки ?? итог.символы[0]).бомба;
       if (бомба) {
         стат("slot_bombs");
         const до = Date.now() + СЛОТ.блокировкаПослеБомбСекунд * 1000;
@@ -325,6 +378,7 @@ export default function Home() {
       показатьНаграду(итог.награда);
     } catch (er: any) {
       if (бесплатная && !фриВБазе) setФриЛокально((n) => n + мн); // возвращаем столько же фриспинов (в базе — откатится само)
+      if (!бустыВБазе) setБустыЛокально(бустыДо);
       setСообщение(Т.слот.ошибкаСохранения(er.message));
       setКрутятся([false, false, false]);
       звук.sfx("ошибка");
@@ -332,6 +386,22 @@ export default function Home() {
       setЗаморозка(null);
       setИдёт(false);
       занято.current = false;
+      // Кольцо заполнилось — даём ему вспыхнуть и показываем карты
+      if (бустыRef.current.выбор) setTimeout(() => setВыборВидим(true), 650);
+      else setВыборВидим(true);
+    }
+  };
+
+  /** Сохранить кольцо и карты (в базу или в память телефона). */
+  const сохранитьБусты = (новое: СостояниеБустов) => {
+    if (бустыВБазе) change({}, { slot_boosts: новое }).catch((e) => setСообщение(Т.слот.ошибкаСохранения(e.message)));
+    else setБустыЛокально(новое);
+  };
+  const взять = (id: ИдБуста, заменить?: number) => {
+    сохранитьБусты(взятьКарту(бустыRef.current, id, заменить));
+    if (БУСТЫ[id].спинов) {
+      setПриземлилась(id);
+      setTimeout(() => setПриземлилась(null), 600);
     }
   };
 
@@ -374,6 +444,9 @@ export default function Home() {
       if (!фри && билетыRef.current < СЛОТ.билетовЗаКрутку * мн) break;
       await крутитьRef.current?.(!фри, жив);
       if (!жив()) break; // остановили во время крутки — выходим сразу, не дожидаясь паузы
+      // Кольцо заполнилось — ждём, пока игрок выберет карту, потом крутим дальше
+      while (бустыRef.current.выбор && жив()) await new Promise((r) => setTimeout(r, 250));
+      if (!жив()) break;
       await new Promise((r) => setTimeout(r, темп(400)));
     }
     // Цикл закончился сам (например, кончились билеты): гасим только «крутится»,
@@ -415,6 +488,7 @@ export default function Home() {
       остановитьАвто();
       return;
     }
+    if (бусты.выбор) { setВыборВидим(true); return; } // сначала выбери карту
     if (автоВкл) {
       запуститьАвто();
       return;
@@ -456,6 +530,17 @@ export default function Home() {
       {эффект?.вид === "конфетти" && <Конфетти эмодзи={эффект.эмодзи} id={эффект.id} />}
       {эффект?.вид === "взрыв" && <Взрыв />}
       {колесоОткрыто && <КолесоФортуны onЗакрыть={() => setКолесоОткрыто(false)} />}
+      {бусты.выбор && выборВидим && !идёт && (
+        <BoostDraft
+          key={бусты.выбор.карты.join()}
+          карты={бусты.выбор.карты}
+          состояние={бусты}
+          ставка={ставка}
+          цель={(место) => тултип.current?.место(место) ?? null}
+          onВзять={взять}
+          onПропуск={() => сохранитьБусты(пропустить(бустыRef.current))}
+        />
+      )}
 
       {/* ================= АВТОМАТ ================= */}
       <div ref={обёртка} className="relative mx-auto max-w-[520px] select-none overflow-hidden" style={{ marginTop: -S(30) }}>
@@ -491,6 +576,19 @@ export default function Home() {
         ) : (
           <div style={{ position: "absolute", left: 0, right: 0, top: Y(A.низГрадиентаY), bottom: 0, zIndex: 25, background: `linear-gradient(rgba(27,21,21,0), #1B1515 ${S(300)}px)` }} />
         )}
+
+        {/* Кольцо бустов вокруг экрана */}
+        <div style={{ position: "absolute", left: X(A.экран.x) - S(10), top: Y(A.экран.y) - S(10), zIndex: 32, pointerEvents: "none" }}>
+          <BoostRing
+            доля={бусты.выбор ? 1 : бусты.кольцо / КОЛЬЦО_БУСТОВ.очковНаКольцо}
+            полное={!!бусты.выбор}
+            ширина={S(A.экран.w + 20)}
+            высота={S(A.экран.h + 20)}
+            радиус={S(40)}
+            толщина={Math.max(3, S(9))}
+            делений={КОЛЬЦО_БУСТОВ.очковНаКольцо / 2}
+          />
+        </div>
 
         {/* Блокировка после бомб: сажа на экране и таймер */}
         {заблокирован && (
@@ -573,19 +671,35 @@ export default function Home() {
 
         {/* ===== Ниже кнопки: награда (множитель), подсказки, таблица ===== */}
         <div className="relative z-40 px-4 pb-2">
+          <BoostBar ref={тултип} состояние={бусты} ставка={ставка} приземлилась={приземлилась} />
           <p className="mb-2 text-center text-xs text-white/70">{Т.слот.наградаМножитель}</p>
           <div className="grid grid-cols-4 gap-2">
-            {СЛОТ.множителиСтавки.map((м) => (
-              <button
-                key={м}
-                onClick={() => setМножитель(м)}
-                disabled={заблокирован}
-                className={`btn !rounded-xl !px-0 !py-2.5 ${м === множитель ? "btn-choice-on" : "btn-choice"}`}
-              >
-                x{м}
-              </button>
-            ))}
+            {СЛОТ.множителиСтавки.filter((м, i, все) => м < СЛОТ.открытиеСтавок.сМножителя || ставкаОткрыта(м) || ставкаОткрыта(все[i - 1])).map((м) => {
+              const открыта = ставкаОткрыта(м);
+              return (
+                <button
+                  key={м}
+                  onClick={() => { if (открыта) { хаптикВыбор(); setМножитель(м); } else звук.sfx("ошибка"); }}
+                  disabled={заблокирован}
+                  className={`btn !rounded-xl !px-0 !py-2.5 ${м === множитель ? "btn-choice-on" : "btn-choice"} ${!открыта ? "opacity-45" : ""} ${открыта && м === совет && м !== множитель && м >= СЛОТ.открытиеСтавок.сМножителя ? "stake-hint" : ""}`}
+                >
+                  {открыта ? `x${м}` : (
+                    <span className="flex flex-col items-center leading-none">
+                      <span>🔒 x{м}</span>
+                      <span className="mt-0.5 text-[9px] font-semibold text-white/60">{Т.слот.ставкаЗакрыта(порогСтавки(м))}</span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
+          {!сообщение && (
+            <p className="mt-2 text-center text-[11px] text-white/55">
+              {совет > множитель && совет >= СЛОТ.открытиеСтавок.сМножителя
+                ? Т.слот.совет(совет, спиновХватит(совет))
+                : isFinite(спиновХватит(множитель)) ? Т.слот.хватит(спиновХватит(множитель)) : Т.слот.хватитМного}
+            </p>
+          )}
           {бесплатныеКрутки > 0 && !сообщение && (
             <p className="mt-2 text-center text-xs text-emerald-300">{Т.слот.фриспины(бесплатныеКрутки, множитель)}</p>
           )}

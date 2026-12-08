@@ -6,10 +6,12 @@ export const ключБлока = (id: number | null) => `100hp_slot_lock_${id}`
 export const ключФриспинов = (id: number | null) => `100hp_free_spins_${id}`;
 // Опыт слота — запасной вариант, если в базе нет колонки slot_spins
 export const ключОпытаСлота = (id: number | null) => `100hp_slot_xp_${id}`;
+// Кольцо и карты-усилители — запасной вариант, если в базе нет колонки slot_boosts
+export const ключБустов = (id: number | null) => `100hp_slot_boosts_${id}`;
 
 /** Новый профиль (например, после удаления в админке) не должен получить слот старого. */
 export function сброситьЛокальныйСлот(id: number | null) {
   try {
-    [ключБлока, ключФриспинов, ключОпытаСлота].forEach((к) => localStorage.removeItem(к(id)));
+    [ключБлока, ключФриспинов, ключОпытаСлота, ключБустов].forEach((к) => localStorage.removeItem(к(id)));
   } catch {}
 }

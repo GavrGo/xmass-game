@@ -9,7 +9,7 @@
 - `src/index.css`, `src/theme.ts`, `tailwind.config.js` — стили и тема.
 
 ### Экраны (`src/screens/`)
-- `Preloader.tsx`, `Onboarding.tsx`, `Home.tsx` — старт и главный экран. Онбординг начинается с ввода кода доступа (`ОНБОРДИНГ.кодДоступа` в `src/config.ts`, без учёта регистра; после верного кода флаг в localStorage).
+- `Preloader.tsx`, `Onboarding.tsx`, `Home.tsx` — старт и главный экран. Онбординг начинается с ввода кода доступа (`ОНБОРДИНГ.кодДоступа` в `src/config.ts`, без учёта регистра; после верного кода флаг в localStorage). На главном — слот: ставки x1–x250 (большие открываются от баланса, `СЛОТ.открытиеСтавок`), подсказка ставки, кольцо бустов и выбор карт.
 - `MiniGames.tsx` — список мини-игр.
 - `Match3.tsx` — три в ряд. Правила и числа берутся из `src/config.ts` (`ТРИ_В_РЯД`), прогресс этапов — `MatchProgress.tsx`. `src/game/match3.ts` в экран не импортируется, проверять перед правкой.
 - `KsuhaRun.tsx` — бег Ksuha Run (логика в `src/game/ksuhaRun.ts`).
@@ -23,13 +23,16 @@
 - `Leaderboard.tsx` — таблица лидеров.
 
 ### Игровая логика (`src/game/`)
+- `slot.ts` — спин слота: выпадение (с модами бустов), комбинации, Wild (с Wild — доля билетов), средний спин и «сколько спинов хватит» для подсказки ставки.
+- `boosts.ts` — кольцо бустов и карты-усилители: состояние, моды для слота, трата длительности, раздача, взять/заменить/пропустить. Числа — `КОЛЬЦО_БУСТОВ`, `БУСТЫ` в `src/config.ts`, тексты — `Т.бусты`.
 - `skills.ts` — список навыков и их привязка к играм.
 - `mastery.ts` — мастерство по играм.
-- `artifacts.ts`, `slot.ts`, `slotXp.ts`, `wheel.ts`, `records.ts`, `emoji.ts`, `effects.ts` — артефакты, слоты, опыт слотов, колесо, рекорды, эмодзи, эффекты.
+- `artifacts.ts`, `slotXp.ts`, `wheel.ts`, `records.ts`, `emoji.ts`, `effects.ts` — артефакты, слоты, опыт слотов, колесо, рекорды, эмодзи, эффекты.
 
 ### Компоненты (`src/components/`)
 - Общие: `Layout.tsx`, `TopBar.tsx`, `BottomNav.tsx`, `Modal.tsx`, `GameMenu.tsx`, `GameResult.tsx`, `ExitButton.tsx` (кнопка «Выйти» во время забега в Бабке, Ksuha Run, Drift Boss), `Icon.tsx`, `Emoji.tsx`, `BalancePills.tsx`.
 - Слоты: `SlotReels.tsx`, `SlotEffects.tsx`, `SlotXpBar.tsx`, `SpinButton.tsx`, `AutoSpinButton.tsx`, `AvatarSpinModal.tsx`.
+- Бусты слота: `BoostRing.tsx` (кольцо вокруг экрана), `BoostDraft.tsx` (выбор карт: раздача, выбор, замена, полёт в тултип), `BoostCard.tsx` (карта, эффекты редкостей), `BoostBar.tsx` (тултип активных карт под автоматом). Стили — раздел «КАРТЫ-УСИЛИТЕЛИ» в `src/index.css`.
 - Дуэли: `DuelModal.tsx`, `DuelToast.tsx`.
 - Прочее: `MasteryPopup.tsx`, `MatchProgress.tsx`, `BlackMarket.tsx`, `FortuneWheel.tsx`, `MerchantStage.tsx`, `LevelBanner.tsx`, `Fireworks.tsx`, `Sparks.tsx`, `FlashesCanvas.tsx`, `PlayingCard.tsx`, `RecordsBlock.tsx`, `SpeechBubble.tsx`, `TotalRow.tsx`, `WheelParts.tsx`, `LockIcon.tsx`.
 
@@ -42,9 +45,9 @@
 - `src/lib/supabase.ts` — клиент Supabase.
 - `src/api/duels.ts`, `src/api/users.ts` — запросы дуэлей и пользователей.
 - `src/store/UserContext.tsx` — состояние пользователя и синхронизация между устройствами: на экране «версия из базы + ещё не подтверждённые изменения»; `change(прибавить, записать, мастерство)` уходит в базу через RPC `user_apply` (база прибавляет к своему значению). Без миграции 020 — старый способ записи.
-- `src/lib/` — хуки и утилиты: `useMastery.ts`, `useGlobalRecord.ts`, `useDuelNotices.ts`, `useIncomingDuels.ts`, `useNoSwipes.ts`, `useFinalFreeze.ts`, `sound.ts`, `haptic.ts`, `telegram.ts`, `format.ts`, `stats.ts`, `activity.ts`, `slotStorage.ts` (запасные копии фриспинов, блокировки и опыта слота в памяти телефона — только если в базе нет колонок; сброс при регистрации), `assets.ts`, `spriteBox.ts`, `spiralTransition.ts`, `final.ts`.
+- `src/lib/` — хуки и утилиты: `useMastery.ts`, `useGlobalRecord.ts`, `useDuelNotices.ts`, `useIncomingDuels.ts`, `useNoSwipes.ts`, `useFinalFreeze.ts`, `sound.ts`, `haptic.ts`, `telegram.ts`, `format.ts`, `stats.ts`, `activity.ts`, `slotStorage.ts` (запасные копии фриспинов, блокировки, опыта слота и бустов в памяти телефона — только если в базе нет колонок; сброс при регистрации), `assets.ts`, `spriteBox.ts`, `spiralTransition.ts`, `final.ts`.
 - `api/broadcast.js`, `api/notify.js` — серверные функции Vercel (уведомления в Telegram через бота).
-- `migrations/` — миграции `002`–`020`, `supabase.sql` — базовая схема. `013` — таблица `record_notices` и триггеры смены глобального рекорда. `014` — `best_drift_boss`, `015` — `plays_drift`, `019` — таблица `activity_log` (живая лента админки), счётчики `chips_earned`/`chips_spent`/`tickets_earned`/`hearts_won`/`hearts_lost`/`max_chips_win` в `user_stats` и триггеры записи дуэлей и рекордов в ленту. `020` — колонки `free_spins`, `slot_lock_until`, `mastery` и функция `user_apply` (атомарные изменения игрока, рекорды только растут).
+- `migrations/` — миграции `002`–`021`, `supabase.sql` — базовая схема. `013` — таблица `record_notices` и триггеры смены глобального рекорда. `014` — `best_drift_boss`, `015` — `plays_drift`, `019` — таблица `activity_log` (живая лента админки), счётчики `chips_earned`/`chips_spent`/`tickets_earned`/`hearts_won`/`hearts_lost`/`max_chips_win` в `user_stats` и триггеры записи дуэлей и рекордов в ленту. `020` — колонки `free_spins`, `slot_lock_until`, `mastery` и функция `user_apply` (атомарные изменения игрока, рекорды только растут). `021` — колонка `slot_boosts` (кольцо и карты-усилители слота; пишется вместе со спином через `user_apply`).
 - `src/api/records.ts`, `src/components/RecordToast.tsx` — уведомления о смене глобального рекорда (Telegram + всплывашка при входе в игру).
 
 ### Админка

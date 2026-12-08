@@ -12,6 +12,7 @@ export interface User {
   slot_spins?: number;
   free_spins?: number;              // накопленные фриспины слота (миграция 020)
   slot_lock_until?: string | null;  // слот заблокирован после 💣💣💣 до этого момента (миграция 020)
+  slot_boosts?: unknown;            // кольцо и карты-усилители слота (миграция 021), см. game/boosts.ts
   mastery?: Record<string, { xp: number }>;
   exchange_fee: number; // комиссия обмена в % (меняется в Black Jack с торговцем)
   time_level: number;
