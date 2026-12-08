@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useUser } from "../store/UserContext";
-import { ЧЁРНЫЙ_РЫНОК, АССЕТЫ } from "../config";
+import { ЧЁРНЫЙ_РЫНОК, АССЕТЫ, type ИдБуста } from "../config";
+import { ПРЕФИКС_КАРТЫ, купленныеКарты, описание, редкость } from "../game/boosts";
+import BoostCard, { ВИД_РЕДКОСТИ } from "./BoostCard";
 import { Т } from "../texts";
 import { звук } from "../lib/sound";
 import { хаптик } from "../lib/haptic";
@@ -18,6 +20,7 @@ export default function ЧёрныйРынок() {
   const [занят, setЗанят] = useState(false);
   const [ошибка, setОшибка] = useState("");
   const [новый, setНовый] = useState<КлючАртефакта | null>(null);
+  const [новаяКарта, setНоваяКарта] = useState<ИдБуста | null>(null);
   if (!user) return null;
 
   const купить = async (ключ: КлючАртефакта) => {
@@ -29,6 +32,25 @@ export default function ЧёрныйРынок() {
       await change({ hearts: -цена }, { artifacts: [...(user.artifacts ?? []), ключ] });
       setНовый(ключ);
       звук.sfx("прокачка"); // ← куплен товар с чёрного рынка
+      хаптик("medium");
+    } catch (e: any) {
+      setОшибка(ТЧ.ошибка(e?.message ?? ""));
+      звук.sfx("ошибка");
+    }
+    setЗанят(false);
+  };
+
+  const картыРынка = Object.keys(ЧЁРНЫЙ_РЫНОК.карты) as ИдБуста[];
+  const куплены = купленныеКарты(user.artifacts);
+  const купитьКарту = async (id: ИдБуста) => {
+    const цена = ЧЁРНЫЙ_РЫНОК.карты[id]?.цена ?? Infinity;
+    if (занят || куплены.includes(id) || user.hearts < цена) return;
+    setЗанят(true);
+    setОшибка("");
+    try {
+      await change({ hearts: -цена }, { artifacts: [...(user.artifacts ?? []), ПРЕФИКС_КАРТЫ + id] });
+      setНоваяКарта(id);
+      звук.sfx("прокачка");
       хаптик("medium");
     } catch (e: any) {
       setОшибка(ТЧ.ошибка(e?.message ?? ""));
@@ -74,6 +96,38 @@ export default function ЧёрныйРынок() {
                 ) : (
                   <button
                     onClick={() => купить(ключ)}
+                    disabled={занят || user.hearts < цена}
+                    className="btn bm-buy flex shrink-0 items-center gap-1.5 !rounded-xl !px-3 !py-2 text-sm disabled:opacity-35 disabled:saturate-0 disabled:shadow-none"
+                  >
+                    <Иконка имя="хэпэшки" размер={16} />
+                    {цена}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+
+          <div className="mt-2 px-1">
+            <div className="bm-title text-sm font-extrabold tracking-wide">{ТЧ.картыЗаголовок}</div>
+            <div className="text-[11px] leading-snug text-purple-200/60">{ТЧ.картыПодпись}</div>
+          </div>
+          {картыРынка.map((id) => {
+            const цена = ЧЁРНЫЙ_РЫНОК.карты[id]?.цена ?? 0;
+            const есть = куплены.includes(id);
+            const р = редкость(id);
+            return (
+              <div key={id} className={`relative flex items-center gap-3 rounded-2xl border bg-black/40 p-3 ${новаяКарта === id ? "bm-bought border-amber-300/60" : "border-purple-400/20"}`}>
+                <BoostCard id={id} ширина={44} мини className="shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold leading-tight">{Т.бусты.карты[id].название}</div>
+                  <div className="text-[10px] font-semibold" style={{ color: ВИД_РЕДКОСТИ[р].цвет }}>{ВИД_РЕДКОСТИ[р].масть} {Т.бусты.редкость[р]}</div>
+                  <p className="mt-0.5 text-[11px] leading-snug text-purple-100/60">{описание(id)}</p>
+                </div>
+                {есть ? (
+                  <span className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-purple-200">{ТЧ.куплено}</span>
+                ) : (
+                  <button
+                    onClick={() => купитьКарту(id)}
                     disabled={занят || user.hearts < цена}
                     className="btn bm-buy flex shrink-0 items-center gap-1.5 !rounded-xl !px-3 !py-2 text-sm disabled:opacity-35 disabled:saturate-0 disabled:shadow-none"
                   >

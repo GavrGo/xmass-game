@@ -3,7 +3,8 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { КОЛЬЦО_БУСТОВ, type ИдБуста } from "../config";
-import { СостояниеБустов, спиновОсталось, общийМножитель, редкость } from "../game/boosts";
+import { СостояниеБустов, АктивныйБуст, спиновОсталось, общийМножитель, редкость } from "../game/boosts";
+import CardDust from "./CardDust";
 import BoostCard, { ВИД_РЕДКОСТИ } from "./BoostCard";
 import { Т } from "../texts";
 import { звук } from "../lib/sound";
@@ -12,6 +13,11 @@ import { хаптикВыбор } from "../lib/haptic";
 export interface ПолкаБустов {
   /** Куда прилетает карта: место на полке (null — середина полки). */
   место: (i: number | null) => DOMRect | null;
+  /**
+   * Карта рассыпается в пыль (бомба или замена). Пока «когда» не выполнится, полка показывает
+   * карты как до изменения (например, пока крутятся барабаны), потом карта рассыпается.
+   */
+  рассыпать: (id: ИдБуста, когда?: Promise<unknown>) => void;
 }
 
 // Небольшой разнобой наклона, чтобы стопка выглядела живой
@@ -29,6 +35,11 @@ const BoostShelf = forwardRef<ПолкаБустов, {
   const [закрывается, setЗакрывается] = useState(false);
   const места = useRef<(HTMLDivElement | null)[]>([]);
   const полка = useRef<HTMLDivElement>(null);
+  const [заморожено, setЗаморожено] = useState<АктивныйБуст[] | null>(null);
+  const [пыль, setПыль] = useState<{ ключ: number; id: ИдБуста; rect: DOMRect }[]>([]);
+  const последние = useRef(состояние.активные);
+  последние.current = заморожено ?? состояние.активные;
+  const счётПыли = useRef(0);
 
   useImperativeHandle(ref, () => ({
     место: (i) => {
@@ -36,9 +47,20 @@ const BoostShelf = forwardRef<ПолкаБустов, {
       эл?.scrollIntoView({ block: "nearest" });
       return эл?.getBoundingClientRect() ?? null;
     },
+    рассыпать: (id, когда = Promise.resolve()) => {
+      const снимок = последние.current;
+      const i = снимок.findIndex((б) => б.id === id);
+      if (i < 0) return;
+      setЗаморожено(снимок);
+      когда.catch(() => {}).then(() => {
+        const r = места.current[i]?.getBoundingClientRect();
+        if (r && r.width) setПыль((п) => [...п, { ключ: ++счётПыли.current, id, rect: r }]);
+        setЗаморожено(null);
+      });
+    },
   }));
 
-  const { активные } = состояние;
+  const активные = заморожено ?? состояние.активные;
   const длина = карта * 1.4; // карта лежит боком
   const м = общийМножитель(состояние);
 
@@ -91,6 +113,10 @@ const BoostShelf = forwardRef<ПолкаБустов, {
         })}
       </div>
 
+      {пыль.map((п) => (
+        <CardDust key={п.ключ} id={п.id} rect={п.rect} боком onDone={() => setПыль((все) => все.filter((x) => x.ключ !== п.ключ))} />
+      ))}
+
       {/* Развёрнутые карты */}
       {открыта && createPortal(
         <div className="fixed inset-0 z-[95] flex flex-col items-center justify-center px-4" onClick={закрыть}>
@@ -116,7 +142,10 @@ const BoostShelf = forwardRef<ПолкаБустов, {
                   style={{ width: большая, animationDelay: закрывается ? "0ms" : `${i * 70}ms`, ["--sy" as string]: `${(i - 1) * 40}px` }}
                 >
                   <BoostCard id={б.id} ширина={большая} наклон
-                    низ={<span className="rounded-full bg-black/45 px-2 py-0.5 font-bold text-white/90" style={{ fontSize: большая * 0.08 }}>{Т.бусты.ещё(Т.бусты.спинов(осталось))}</span>} />
+                    низ={<>
+                      <span className="rounded-full bg-black/45 px-2 py-0.5 font-bold text-white/90" style={{ fontSize: большая * 0.08 }}>{Т.бусты.ещё(Т.бусты.спинов(осталось))}</span>
+                      {(б.копилка ?? 0) > 0 && <span className="mt-0.5 rounded-full bg-pink-500/70 px-2 py-0.5 font-bold text-white" style={{ fontSize: большая * 0.08 }}>{Т.бусты.копилкаЛежит(Math.round(б.копилка!))}</span>}
+                    </>} />
                   <div className="mt-2 w-full">
                     <div className="h-1 overflow-hidden rounded-full bg-white/10">
                       <div className="h-full rounded-full" style={{ width: `${Math.min(100, (б.бюджет / б.всего) * 100)}%`, background: ВИД_РЕДКОСТИ[р].цвет }} />

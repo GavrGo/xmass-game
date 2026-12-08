@@ -31,7 +31,7 @@ export default function BoostDraft({
   const ставкаКарт = состояние.выбор?.ставка ?? 1;
 
   const ширинаЭкрана = typeof window !== "undefined" ? window.innerWidth : 390;
-  const w = Math.min(124, Math.floor((Math.min(ширинаЭкрана, 520) - 44) / 3));
+  const w = Math.min(124, Math.floor((Math.min(ширинаЭкрана, 520) - 32 - 12 * (карты.length - 1)) / Math.max(3, карты.length)));
 
   // Раздача: звук и вибрация на каждую карту
   useEffect(() => {
@@ -90,7 +90,7 @@ export default function BoostDraft({
   const тёмный = выбрана ? редкость(выбрана) === "проклятый" : false;
 
   // Длительность карты в спинах на текущей ставке
-  const длительность = (id: ИдБуста) => Math.max(1, Math.round((БУСТЫ[id].спинов * ставкаКарт) / Math.max(1, ставка)));
+  const длительность = (id: ИдБуста) => Math.max(1, Math.round((БУСТЫ[id].спинов * ставкаКарт) / Math.max(1, ставка, ставкаКарт)));
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center px-4" style={{ touchAction: "manipulation" }}>
