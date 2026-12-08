@@ -9,12 +9,28 @@ import { СПИСОК_ЭМОДЗИ, анимироватьЭмодзи } from ".
 import { стильФона, useАссеты } from "../lib/assets";
 import { Т } from "../texts";
 
-// Онбординг по макетам: приветствие → имя → выбор аватара (красные «шторки» поверх тёмного фона).
+const КЛЮЧ_КОДА = "xmass_access_ok";
+const кодУжеВведён = () => { try { return localStorage.getItem(КЛЮЧ_КОДА) === "1"; } catch { return false; } };
+
+// Онбординг по макетам: код доступа → приветствие → имя → выбор аватара (красные «шторки» поверх тёмного фона).
 export default function Onboarding() {
   const { register } = useUser();
   useАссеты();
 
-  const [шаг, setШаг] = useState<"приветствие" | "ник" | "эмодзи">("приветствие");
+  const [шаг, setШаг] = useState<"код" | "приветствие" | "ник" | "эмодзи">(() => (кодУжеВведён() ? "приветствие" : "код"));
+  const [код, setКод] = useState("");
+  const [кодНеверный, setКодНеверный] = useState(false);
+
+  const проверитьКод = () => {
+    if (код.trim().toLowerCase() === ОНБОРДИНГ.кодДоступа.toLowerCase()) {
+      try { localStorage.setItem(КЛЮЧ_КОДА, "1"); } catch {}
+      setКодНеверный(false);
+      setШаг("приветствие");
+    } else {
+      хаптик("heavy");
+      setКодНеверный(true);
+    }
+  };
   const [ник, setНик] = useState("");
   const [эмодзи, setЭмодзи] = useState("👤");
   const [крутки, setКрутки] = useState(0); // сколько раз уже крутили
@@ -67,6 +83,23 @@ export default function Onboarding() {
 
   return (
     <div className="fixed inset-0 bg-app" style={стильФона("онбординг")}>
+      {шаг === "код" && (
+        <Модалка снизу hero={hero}>
+          <h2 className="text-xl font-bold">{Т.онбординг.код.заголовок}</h2>
+          <form onSubmit={(e) => { e.preventDefault(); проверитьКод(); }}>
+            <input
+              value={код}
+              onChange={(e) => { setКод(e.target.value); setКодНеверный(false); }}
+              placeholder={Т.онбординг.код.подсказка}
+              autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
+              className={`mt-4 h-11 w-full rounded-xl border bg-black/45 px-4 text-center text-white outline-none placeholder:text-muted focus:border-white/40 ${кодНеверный ? "border-red-400/80" : "border-white/15"}`}
+            />
+            {кодНеверный && <p className="mt-2 text-sm text-red-300">{Т.онбординг.код.неверный}</p>}
+            <button type="submit" disabled={!код.trim()} className="btn btn-primary mt-4 w-full">{Т.онбординг.код.кнопка}</button>
+          </form>
+        </Модалка>
+      )}
+
       {шаг === "приветствие" && (
         <Модалка снизу hero={hero}>
           <h2 className="text-xl font-bold">{Т.онбординг.приветствие.заголовок}</h2>

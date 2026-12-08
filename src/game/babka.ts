@@ -641,7 +641,8 @@ export class БабкаДвижок {
       const y0 = 12 + this.safeTopCss / this.масштаб;
       ctx.shadowColor = "rgba(0,0,0,0.7)"; ctx.shadowBlur = 4;
       ctx.fillStyle = "#fff"; ctx.font = "bold 20px sans-serif"; ctx.textBaseline = "top";
-      ctx.textAlign = "left"; ctx.fillText(Т.игры.бабка.худ.дорог(this.дорог), 14, y0);
+      // Счёт по центру: слева сверху кнопка «Выйти»
+      ctx.textAlign = "center"; ctx.fillText(Т.игры.бабка.худ.дорог(this.дорог), W / 2, y0);
       if (this.лимит > 0) { ctx.textAlign = "right"; ctx.fillText(Т.игры.бабка.худ.время(Math.ceil(this.осталось)), W - 14, y0); }
       if (фаза === "playing" && this.дорог === 0 && !this.закончена) {
         ctx.textAlign = "center"; ctx.font = "bold 18px sans-serif";

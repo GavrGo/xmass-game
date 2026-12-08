@@ -9,11 +9,12 @@
 - `src/index.css`, `src/theme.ts`, `tailwind.config.js` — стили и тема.
 
 ### Экраны (`src/screens/`)
-- `Preloader.tsx`, `Onboarding.tsx`, `Home.tsx` — старт и главный экран.
+- `Preloader.tsx`, `Onboarding.tsx`, `Home.tsx` — старт и главный экран. Онбординг начинается с ввода кода доступа (`ОНБОРДИНГ.кодДоступа` в `src/config.ts`, без учёта регистра; после верного кода флаг в localStorage).
 - `MiniGames.tsx` — список мини-игр.
 - `Match3.tsx` — три в ряд. Правила и числа берутся из `src/config.ts` (`ТРИ_В_РЯД`), прогресс этапов — `MatchProgress.tsx`. `src/game/match3.ts` в экран не импортируется, проверять перед правкой.
 - `KsuhaRun.tsx` — бег Ksuha Run (логика в `src/game/ksuhaRun.ts`).
 - `Babka.tsx` — игра Бабка (логика в `src/game/babka.ts`).
+- `DriftBoss.tsx` — Drift Boss (логика в `src/game/driftBoss.ts`).
 - `Puzzle.tsx` — пазл (логика в `src/game/puzzle.ts`, картинки в `puzzleImages.ts`).
 - `JiraFight.tsx` — мини-игра Jira Fight (логика в `src/game/jira.ts`).
 - `Blackjack.tsx` — блэкджек (логика в `src/game/blackjack.ts`).
@@ -27,7 +28,7 @@
 - `artifacts.ts`, `slot.ts`, `slotXp.ts`, `wheel.ts`, `records.ts`, `emoji.ts`, `effects.ts` — артефакты, слоты, опыт слотов, колесо, рекорды, эмодзи, эффекты.
 
 ### Компоненты (`src/components/`)
-- Общие: `Layout.tsx`, `TopBar.tsx`, `BottomNav.tsx`, `Modal.tsx`, `GameMenu.tsx`, `GameResult.tsx`, `Icon.tsx`, `Emoji.tsx`, `BalancePills.tsx`.
+- Общие: `Layout.tsx`, `TopBar.tsx`, `BottomNav.tsx`, `Modal.tsx`, `GameMenu.tsx`, `GameResult.tsx`, `ExitButton.tsx` (кнопка «Выйти» во время забега в Бабке, Ksuha Run, Drift Boss), `Icon.tsx`, `Emoji.tsx`, `BalancePills.tsx`.
 - Слоты: `SlotReels.tsx`, `SlotEffects.tsx`, `SlotXpBar.tsx`, `SpinButton.tsx`, `AutoSpinButton.tsx`, `AvatarSpinModal.tsx`.
 - Дуэли: `DuelModal.tsx`, `DuelToast.tsx`.
 - Прочее: `MasteryPopup.tsx`, `MatchProgress.tsx`, `BlackMarket.tsx`, `FortuneWheel.tsx`, `MerchantStage.tsx`, `LevelBanner.tsx`, `Fireworks.tsx`, `Sparks.tsx`, `FlashesCanvas.tsx`, `PlayingCard.tsx`, `RecordsBlock.tsx`, `SpeechBubble.tsx`, `TotalRow.tsx`, `WheelParts.tsx`, `LockIcon.tsx`.
@@ -41,13 +42,13 @@
 - `src/lib/supabase.ts` — клиент Supabase.
 - `src/api/duels.ts`, `src/api/users.ts` — запросы дуэлей и пользователей.
 - `src/store/UserContext.tsx` — состояние пользователя.
-- `src/lib/` — хуки и утилиты: `useMastery.ts`, `useGlobalRecord.ts`, `useDuelNotices.ts`, `useIncomingDuels.ts`, `useNoSwipes.ts`, `useFinalFreeze.ts`, `sound.ts`, `haptic.ts`, `telegram.ts`, `format.ts`, `stats.ts`, `assets.ts`, `spriteBox.ts`, `spiralTransition.ts`, `final.ts`.
+- `src/lib/` — хуки и утилиты: `useMastery.ts`, `useGlobalRecord.ts`, `useDuelNotices.ts`, `useIncomingDuels.ts`, `useNoSwipes.ts`, `useFinalFreeze.ts`, `sound.ts`, `haptic.ts`, `telegram.ts`, `format.ts`, `stats.ts`, `activity.ts`, `assets.ts`, `spriteBox.ts`, `spiralTransition.ts`, `final.ts`.
 - `api/broadcast.js`, `api/notify.js` — серверные функции Vercel (уведомления в Telegram через бота).
-- `migrations/` — миграции `002`–`013`, `supabase.sql` — базовая схема. `013` — таблица `record_notices` и триггеры смены глобального рекорда.
+- `migrations/` — миграции `002`–`019`, `supabase.sql` — базовая схема. `013` — таблица `record_notices` и триггеры смены глобального рекорда. `014` — `best_drift_boss`, `015` — `plays_drift`, `019` — таблица `activity_log` (живая лента админки), счётчики `chips_earned`/`chips_spent`/`tickets_earned`/`hearts_won`/`hearts_lost`/`max_chips_win` в `user_stats` и триггеры записи дуэлей и рекордов в ленту.
 - `src/api/records.ts`, `src/components/RecordToast.tsx` — уведомления о смене глобального рекорда (Telegram + всплывашка при входе в игру).
 
 ### Админка
-- `src/admin/` — `AdminPage.tsx`, `AdminStats.tsx`, `AdminBroadcast.tsx`.
+- `src/admin/` — `AdminPage.tsx`, `AdminStats.tsx`, `AdminBroadcast.tsx`, `AdminFeed.tsx` (вкладка «Лента»: живая лента событий), `EventLine.tsx` (одна строка ленты, названия и цвета видов событий).
 
 ### Ресурсы
 - `public/` — картинки и статика (в т.ч. `public/match3/`).

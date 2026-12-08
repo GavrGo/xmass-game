@@ -4,6 +4,7 @@ import { Т } from "../texts";
 import Эм from "../components/Emoji";
 import GameMenu from "../components/GameMenu";
 import GameResult from "../components/GameResult";
+import ExitButton from "../components/ExitButton";
 import { звук } from "../lib/sound";
 import { стат } from "../lib/stats";
 import { useUser } from "../store/UserContext";
@@ -26,7 +27,7 @@ interface Итог {
   персонаж: КлючПерсонажа;
   личный: number;
   глобальный: Рекорд | null | "ошибка" | undefined;
-  причина: "crash" | "time" | null;
+  причина: "crash" | "time" | "exit" | null;
   сохранение: "идёт" | "готово" | "ошибка";
   предупреждение?: string;
   текстОшибки?: string;
@@ -80,7 +81,7 @@ export default function Babka() {
   тапRef.current = тап;
 
   /** Забег закончился: награда, сохранение, окно результата. */
-  const завершить = async () => {
+  const завершить = async (выход = false) => {
     setФаза("over");
     const д = движок.current!;
     const { user: u, change: изменить, персонаж: п, режим: р } = свежее.current;
@@ -94,7 +95,7 @@ export default function Babka() {
     const личный = Math.max(n, прежний);
     журнал({ вид: "игра", игра: "babka", очки: n, фишки: награда.итого });
 
-    setИтог({ дорог: n, награда, база: сырая.сумма * сырая.режимМнож * сырая.персМнож, режим: р, персонаж: п, личный, глобальный: undefined, причина: д.причина, сохранение: "идёт" });
+    setИтог({ дорог: n, награда, база: сырая.сумма * сырая.режимМнож * сырая.персМнож, режим: р, персонаж: п, личный, глобальный: undefined, причина: выход ? "exit" : д.причина, сохранение: "идёт" });
 
     try {
       начислитьМастерство(награда.итого);
@@ -120,6 +121,11 @@ export default function Babka() {
     } catch {
       setИтог((x) => (x ? { ...x, глобальный: "ошибка" } : x));
     }
+  };
+  /** Кнопка «Выйти»: досрочно считаем забег и показываем итог. */
+  const выйти = () => {
+    if (фазаRef.current !== "playing" || движок.current!.закончена) return;
+    завершить(true);
   };
   const завершитьRef = useRef(завершить);
   завершитьRef.current = завершить;
@@ -194,6 +200,8 @@ export default function Babka() {
       {/* Игровое поле на весь экран. Тап = шаг вперёд */}
       <canvas ref={canvasRef} onPointerDown={тап} className="absolute inset-0 h-full w-full" />
 
+      {фаза === "playing" && <ExitButton onClick={выйти} />}
+
       {/* ===== МЕНЮ ===== */}
       {фаза === "menu" && (
         <GameMenu
@@ -216,7 +224,7 @@ export default function Babka() {
       {/* ===== РЕЗУЛЬТАТ ===== */}
       {фаза === "over" && итог && (
         <GameResult
-          заголовок={итог.причина === "time" ? ТБ.итог.времяВышло : итог.персонаж === "babka" ? ТБ.итог.сбилаМашина : ТБ.итог.сбилиБабушку}
+          заголовок={итог.причина === "exit" ? Т.общее.забегЗавершён : итог.причина === "time" ? ТБ.итог.времяВышло : итог.персонаж === "babka" ? ТБ.итог.сбилаМашина : ТБ.итог.сбилиБабушку}
           база={итог.база}
           прокачкаПроц={итог.награда.бонусПроц}
           мастерство={мастерство} шкала={шкала}

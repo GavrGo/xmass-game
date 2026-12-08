@@ -4,6 +4,7 @@ import { Т } from "../texts";
 import Эм from "../components/Emoji";
 import GameMenu from "../components/GameMenu";
 import GameResult from "../components/GameResult";
+import ExitButton from "../components/ExitButton";
 import { звук } from "../lib/sound";
 import { стат } from "../lib/stats";
 import { useUser } from "../store/UserContext";
@@ -25,7 +26,7 @@ interface Итог {
   личныйРекорд: number;
   новыйРекорд: boolean;
   глобальный: Рекорд | null | "ошибка" | undefined; // undefined — ещё грузим
-  причина: "crash" | "time" | null;
+  причина: "crash" | "time" | "exit" | null;
   сохранение: "идёт" | "готово" | "ошибка";
   предупреждение?: string;
   текстОшибки?: string;
@@ -85,7 +86,7 @@ export default function KsuhaRun() {
   прыжокRef.current = прыжок;
 
   /** Забег закончился: считаем награду, сохраняем в Supabase, показываем окно. */
-  const завершить = async () => {
+  const завершить = async (выход = false) => {
     setФаза("over");
     const д = движок.current!;
     const { user: u, change: изменить, сложность: сл } = свежее.current;
@@ -102,7 +103,7 @@ export default function KsuhaRun() {
     setИтог({
       препятствий: n, монет: д.монетСобрано, награда, база: (сырая.заПрепятствия + сырая.заМонеты) * сырая.множитель,
       личныйРекорд: тренировка ? прежний : Math.max(n, прежний), новыйРекорд,
-      глобальный: undefined, причина: д.причина, сохранение: "идёт",
+      глобальный: undefined, причина: выход ? "exit" : д.причина, сохранение: "идёт",
     });
 
     const нужноСохранять = награда.итого > 0 || новыйРекорд;
@@ -137,6 +138,11 @@ export default function KsuhaRun() {
     } catch {
       setИтог((п) => (п ? { ...п, глобальный: "ошибка" } : п));
     }
+  };
+  /** Кнопка «Выйти»: досрочно считаем забег и показываем итог. */
+  const выйти = () => {
+    if (фазаRef.current !== "playing" || движок.current!.закончена) return;
+    завершить(true);
   };
   const завершитьRef = useRef(завершить);
   завершитьRef.current = завершить;
@@ -253,6 +259,8 @@ export default function KsuhaRun() {
         </div>
       )}
 
+      {фаза === "playing" && <ExitButton onClick={выйти} safeTop={safeTop} />}
+
       {/* ===== МЕНЮ ПЕРЕД СТАРТОМ ===== */}
       {фаза === "menu" && (
         <GameMenu
@@ -275,7 +283,7 @@ export default function KsuhaRun() {
       {/* ===== ОКНО РЕЗУЛЬТАТА ===== */}
       {фаза === "over" && итог && (
         <GameResult
-          заголовок={итог.причина === "time" ? ТК.итог.времяВышло : ТК.итог.догнали}
+          заголовок={итог.причина === "exit" ? Т.общее.забегЗавершён : итог.причина === "time" ? ТК.итог.времяВышло : ТК.итог.догнали}
           база={итог.база}
           прокачкаПроц={итог.награда.бонусПроц}
           мастерство={мастерство} шкала={шкала}

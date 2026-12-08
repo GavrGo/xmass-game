@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
 import GameMenu from "../components/GameMenu";
 import GameResult from "../components/GameResult";
+import ExitButton from "../components/ExitButton";
 import { useUser } from "../store/UserContext";
 import { useMastery, сБонусом } from "../lib/useMastery";
 import { useNoSwipes } from "../lib/useNoSwipes";
@@ -1181,6 +1182,7 @@ export default function DriftBoss() {
   // Онбординг: -1 — выключен, 0..1 — активный шаг, 2 — праздник.
   const [туториалШаг, setТуториалШаг] = useState(-1);
   const [туториалРежим, setТуториалРежим] = useState(false);
+  const [вышел, setВышел] = useState(false); // заезд завершён кнопкой «Выйти»
   const туториалШагRef = useRef(-1);
   const туториалРежимRef = useRef(false);
   const туториалНакоплено = useRef(0);
@@ -1260,6 +1262,7 @@ export default function DriftBoss() {
       начатьЗабег();
     }
     setИтог(null);
+    setВышел(false);
     statusRef.current = "play";
     setStatus("play");
   };
@@ -1554,6 +1557,21 @@ export default function DriftBoss() {
         </div>
       )}
 
+      {!туториалРежим && status === "play" && (
+        <ExitButton
+          onClick={() => {
+            if (statusRef.current !== "play") return;
+            const g = gameRef.current;
+            if (!g) return;
+            holdingRef.current = false;
+            setВышел(true);
+            statusRef.current = "over";
+            setStatus("over");
+            void завершитьRef.current(scoreOf(g), g.сложность);
+          }}
+        />
+      )}
+
       {status === "menu" && (
         <button
           onPointerDown={(e) => e.stopPropagation()}
@@ -1617,7 +1635,7 @@ export default function DriftBoss() {
 
       {status === "over" && итог && (
         <GameResult
-          заголовок={Т.игры.дрифтБосс.конец}
+          заголовок={вышел ? Т.общее.забегЗавершён : Т.игры.дрифтБосс.конец}
           база={итог.награда.сумма}
           прокачкаПроц={итог.награда.бонусПроц}
           мастерство={мастерство}
