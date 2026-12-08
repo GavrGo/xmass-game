@@ -33,9 +33,10 @@ export default function Exchange() {
   const комиссия = комиссияОбменаПроц(user);
   const курс = курсОбменаФишек(user);
   const количество = Math.max(0, Math.floor(Number(ввод) || 0));
-  const { получите, спишется } = посчитатьОбмен(направление, количество, комиссия, курс);
+  const { получите, спишется } = посчитатьОбмен(ОБМЕН.билетыВФишки ? направление : "chipsToTickets", количество, комиссия, курс);
 
-  const фишкиВБилеты = направление === "chipsToTickets";
+  // Обратный обмен (билеты → фишки) выключается в config.ts: ОБМЕН.билетыВФишки
+  const фишкиВБилеты = направление === "chipsToTickets" || !ОБМЕН.билетыВФишки;
   const баланс = фишкиВБилеты ? user.chips : user.tickets;
   const хватает = количество <= баланс;
   const можно = !занят && получите >= 1 && хватает;
@@ -157,7 +158,11 @@ export default function Exchange() {
         </div>
 
         <div className="my-2 flex justify-center">
-          <button onClick={переключить} className="flex h-10 w-10 items-center justify-center rounded-full bg-surface2 text-xl ring-4 ring-[#1E1F24] active:scale-95">{ТО.переключить}</button>
+          {ОБМЕН.билетыВФишки ? (
+            <button onClick={переключить} className="flex h-10 w-10 items-center justify-center rounded-full bg-surface2 text-xl ring-4 ring-[#1E1F24] active:scale-95">{ТО.переключить}</button>
+          ) : (
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-surface2 text-xl text-white/60 ring-4 ring-[#1E1F24]">↓</div>
+          )}
         </div>
 
         <div className="rounded-2xl bg-surface2 p-3">

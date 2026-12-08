@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { БУСТЫ, ИдБуста } from "../config";
-import { СостояниеБустов, чтоБудет, редкость, спиновОсталось } from "../game/boosts";
+import { СостояниеБустов, чтоБудет, редкость, спиновОсталось, описание } from "../game/boosts";
 import BoostCard, { ВИД_РЕДКОСТИ } from "./BoostCard";
 import { Т } from "../texts";
 import { звук } from "../lib/sound";
@@ -70,12 +70,14 @@ export default function BoostDraft({
       if (!эл || !откуда || !куда || !эл.animate) { onВзять(id, заменить); return; }
       const dx = куда.left + куда.width / 2 - (откуда.left + откуда.width / 2);
       const dy = куда.top + куда.height / 2 - (откуда.top + откуда.height / 2);
-      const s = куда.width / откуда.width;
+      // На полке карта лежит боком: её ширина = высота места
+      const s = куда.height / откуда.width;
+      const боком = место === null ? 0 : 90;
       const полёт = эл.animate(
         [
           { transform: "translate(0,0) scale(1.08) rotate(0deg)", filter: "brightness(1.6)" },
           { transform: `translate(${dx * 0.35}px, ${dy * 0.2 - 40}px) scale(${0.75}) rotate(-12deg)`, filter: "brightness(1.3)", offset: 0.35 },
-          { transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(0deg)`, filter: "brightness(1)", opacity: место === null ? 0 : 1 },
+          { transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(${боком}deg)`, filter: "brightness(1)", opacity: место === null ? 0 : 1 },
         ],
         { duration: 520, easing: "cubic-bezier(.55,.05,.35,1)", fill: "forwards" },
       );
@@ -163,7 +165,7 @@ export default function BoostDraft({
                 {ВИД_РЕДКОСТИ[редкость(выбрана)].масть} {Т.бусты.редкость[редкость(выбрана)]}
               </div>
               <div className="mt-0.5 text-lg font-black">{подробно.значок} {подробно.название}</div>
-              <div className="mt-1 text-sm text-white/80">{подробно.описание}</div>
+              <div className="mt-1 text-sm text-white/80">{описание(выбрана)}</div>
               <div className="mt-1 text-xs text-white/55">
                 {БУСТЫ[выбрана].спинов ? Т.бусты.спинов(длительность(выбрана)) + (ставкаКарт !== ставка ? ` · ${Т.бусты.ставкаКарты(Math.round(ставкаКарт))}` : "") : Т.бусты.сразуОписание}
               </div>

@@ -1,9 +1,16 @@
 // Игральная карта-усилитель слота. Редкие переливаются, легендарные блестят, проклятые дымятся.
+//
+// Слои карты:
+//   1) арт — картинка public/assets/boosts/card-<id>.png (600×840, без текста);
+//      нет картинки — рисуется кодом (рамка, узор, масти в углах, медальон со значком);
+//   2) текст — название, описание, длительность (из texts.ts и config.ts, поверх арта);
+//   3) эффекты редкости — перелив, фольга, дым (поверх всего, анимированные).
 import { useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import type { ИдБуста, РедкостьБуста } from "../config";
-import { редкость } from "../game/boosts";
+import { АССЕТЫ, type ИдБуста, type РедкостьБуста } from "../config";
+import { редкость, описание } from "../game/boosts";
 import { Т } from "../texts";
+import { естьФайл, useАссеты } from "../lib/assets";
 
 // Масть в углу карты и цвет надписей для каждой редкости
 export const ВИД_РЕДКОСТИ: Record<РедкостьБуста, { масть: string; цвет: string }> = {
@@ -13,14 +20,44 @@ export const ВИД_РЕДКОСТИ: Record<РедкостьБуста, { ма�
   проклятый: { масть: "☠", цвет: "#ff4d6d" },
 };
 
+export const путьАртаКарты = (id: ИдБуста) => `${АССЕТЫ.папки.бусты}card-${id}.png`;
+
 const ИСКРЫ = [
   { x: 14, y: 18, d: 0 }, { x: 80, y: 12, d: 0.6 }, { x: 86, y: 62, d: 1.1 },
   { x: 10, y: 70, d: 0.3 }, { x: 52, y: 6, d: 1.4 }, { x: 60, y: 88, d: 0.9 },
 ];
 
+/** Арт карты, нарисованный кодом (он же — шаблон для PNG). */
+export function АртКарты({ id, w, мини = false }: { id: ИдБуста; w: number; мини?: boolean }) {
+  const р = редкость(id);
+  const вид = ВИД_РЕДКОСТИ[р];
+  const текст = Т.бусты.карты[id];
+  return (
+    <>
+      <div className="bcard-pattern" />
+      <div className="bcard-frame" style={{ borderColor: р === "легендарный" ? "rgba(255,220,120,.6)" : undefined }} />
+      {мини ? (
+        <div className="absolute inset-0 flex items-center justify-center" style={{ fontSize: w * 0.52 }}>
+          <span style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.6))" }}>{текст.значок}</span>
+        </div>
+      ) : (
+        <>
+          <div className="bcard-corner" style={{ left: w * 0.07, top: w * 0.06, color: вид.цвет, fontSize: w * 0.12 }}>{вид.масть}</div>
+          <div className="bcard-corner" style={{ right: w * 0.07, bottom: w * 0.06, color: вид.цвет, fontSize: w * 0.12, transform: "rotate(180deg)" }}>{вид.масть}</div>
+          <div className="absolute left-1/2 -translate-x-1/2" style={{ top: w * 0.13 }}>
+            <div className="bcard-medal" style={{ width: w * 0.5, height: w * 0.5, fontSize: w * 0.3 }}>
+              <span style={{ filter: "drop-shadow(0 3px 3px rgba(0,0,0,.6))" }}>{текст.значок}</span>
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 /**
  * ширина — в пикселях, высота = ширина × 1.4.
- * мини — только значок (для тултипа), без текста.
+ * мини — без текста (для карт за краем экрана и списка замены).
  * наклон — карта поворачивается за пальцем (3D).
  */
 export default function BoostCard({
@@ -29,11 +66,12 @@ export default function BoostCard({
   id: ИдБуста; ширина: number; мини?: boolean; наклон?: boolean; низ?: ReactNode;
   className?: string; style?: CSSProperties; onClick?: () => void;
 }) {
+  useАссеты();
   const р = редкость(id);
-  const вид = ВИД_РЕДКОСТИ[р];
   const текст = Т.бусты.карты[id];
   const ref = useRef<HTMLDivElement>(null);
   const w = ширина;
+  const естьАрт = естьФайл(путьАртаКарты(id)) === true;
 
   const двигать = (e: React.PointerEvent) => {
     if (!наклон || !ref.current) return;
@@ -60,45 +98,35 @@ export default function BoostCard({
       onPointerUp={сброс}
       onClick={onClick}
     >
-      <div className="bcard-pattern" />
-      {р === "проклятый" && <><div className="bcard-smoke" /><div className="bcard-eye" /></>}
-      {р === "редкий" && <><div className="bcard-holo" /><div className="bcard-holo2" /></>}
-      {р === "легендарный" && <div className="bcard-foil" />}
-      <div className="bcard-frame" style={{ borderColor: р === "легендарный" ? "rgba(255,220,120,.6)" : undefined }} />
-
-      {мини ? (
-        <div className="absolute inset-0 flex items-center justify-center" style={{ fontSize: w * 0.52 }}>
-          <span style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.6))" }}>{текст.значок}</span>
-        </div>
+      {/* 1) Арт */}
+      {естьАрт ? (
+        <img src={"/" + путьАртаКарты(id)} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
-        <>
-          {/* Индексы в углах, как у игральной карты */}
-          <div className="bcard-corner" style={{ left: w * 0.07, top: w * 0.06, color: вид.цвет, fontSize: w * 0.12 }}>
-            <span>{вид.масть}</span>
-          </div>
-          <div className="bcard-corner" style={{ right: w * 0.07, bottom: w * 0.06, color: вид.цвет, fontSize: w * 0.12, transform: "rotate(180deg)" }}>
-            <span>{вид.масть}</span>
-          </div>
-          <div className="absolute inset-0 flex flex-col items-center" style={{ padding: `${w * 0.13}px ${w * 0.09}px ${w * 0.1}px` }}>
-            <div className="bcard-medal" style={{ width: w * 0.5, height: w * 0.5, fontSize: w * 0.3 }}>
-              <span style={{ filter: "drop-shadow(0 3px 3px rgba(0,0,0,.6))" }}>{текст.значок}</span>
-            </div>
-            <div className="bcard-name mt-1 text-center" style={{ fontSize: w * 0.105, color: "#fff" }}>{текст.название}</div>
-            <div className="mt-1 text-center font-semibold leading-tight text-white/80" style={{ fontSize: w * 0.078 }}>{текст.описание}</div>
-            <div className="mt-auto">{низ}</div>
-          </div>
-        </>
+        <АртКарты id={id} w={w} мини={мини} />
+      )}
+      {р === "проклятый" && <><div className="bcard-smoke" /><div className="bcard-eye" /></>}
+
+      {/* 2) Текст */}
+      {!мини && (
+        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center" style={{ top: w * 0.64, padding: `0 ${w * 0.09}px ${w * 0.1}px`, zIndex: 1 }}>
+          {естьАрт && <div className="absolute inset-0 -z-10" style={{ background: "linear-gradient(transparent, rgba(0,0,0,.55) 25%)" }} />}
+          <div className="bcard-name text-center" style={{ fontSize: w * 0.105, color: "#fff" }}>{текст.название}</div>
+          <div className="mt-1 text-center font-semibold leading-tight text-white/80" style={{ fontSize: w * 0.078 }}>{описание(id)}</div>
+          <div className="mt-auto">{низ}</div>
+        </div>
       )}
 
+      {/* 3) Эффекты редкости */}
+      {р === "редкий" && <><div className="bcard-holo" /><div className="bcard-holo2" /><div className="bcard-shine" style={{ opacity: 0.6 }} /></>}
       {р === "легендарный" && (
         <>
+          <div className="bcard-foil" />
           <div className="bcard-shine" />
           {ИСКРЫ.map((и, i) => (
             <span key={i} className="bcard-twinkle" style={{ left: `${и.x}%`, top: `${и.y}%`, fontSize: Math.max(6, w * (мини ? 0.18 : 0.09)), animationDelay: `${и.d}s` }}>✦</span>
           ))}
         </>
       )}
-      {р === "редкий" && <div className="bcard-shine" style={{ opacity: 0.6 }} />}
     </div>
   );
 }

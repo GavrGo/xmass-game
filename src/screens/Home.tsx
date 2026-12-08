@@ -11,7 +11,7 @@ import { СИМВОЛЫ_СЛОТА, СИМВОЛ_WILD, путьКартинки�
 import { крутитьСлот, случайныйСимвол, среднийСпин, спиновНаБаланс } from "../game/slot";
 import { прочитатьБусты, модыБустов, послеСпина, взятьКарту, пропустить, СостояниеБустов, ПУСТЫЕ_БУСТЫ } from "../game/boosts";
 import BoostRing from "../components/BoostRing";
-import BoostBar, { ТултипБустов } from "../components/BoostBar";
+import BoostShelf, { ПолкаБустов } from "../components/BoostShelf";
 import BoostDraft from "../components/BoostDraft";
 import { уровеньОпытаСлота } from "../game/slotXp";
 import { ОПЫТ_СЛОТА } from "../config";
@@ -126,7 +126,7 @@ export default function Home() {
   бустыRef.current = бусты;
   const [выборВидим, setВыборВидим] = useState(true);   // показываем выбор карт после анимации спина
   const [приземлилась, setПриземлилась] = useState<ИдБуста | null>(null);
-  const тултип = useRef<ТултипБустов>(null);
+  const полка = useRef<ПолкаБустов>(null);
   const [сообщение, setСообщение] = useState("");
   const [заморозка, setЗаморозка] = useState<{ chips: number; tickets: number; hearts: number } | null>(null);
   const [эффект, setЭффект] = useState<Эффект>(null);
@@ -307,7 +307,7 @@ export default function Home() {
     const { новое: бустыПосле, сгорела } = послеСпина(бустыДо, {
       ставка: мн * СЛОТ.билетовЗаКрутку,
       выигрыш: (итог.пара || итог.тройка) && !бомба,
-      пара: итог.пара, тройка: итог.тройка, бомбы: бомба,
+      пара: итог.пара, тройка: итог.тройка, бомбы: бомба, огней: итог.огней,
     });
     if (!бустыВБазе) setБустыЛокально(бустыПосле);
 
@@ -536,7 +536,7 @@ export default function Home() {
           карты={бусты.выбор.карты}
           состояние={бусты}
           ставка={ставка}
-          цель={(место) => тултип.current?.место(место) ?? null}
+          цель={(место) => полка.current?.место(место) ?? null}
           onВзять={взять}
           onПропуск={() => сохранитьБусты(пропустить(бустыRef.current))}
         />
@@ -658,6 +658,11 @@ export default function Home() {
           </div>
         ))}
 
+        {/* Активные карты-усилители: выглядывают из-за левого края рядом с кнопкой */}
+        <div style={{ position: "absolute", left: 0, top: Y(A.кнопка.y + 6), zIndex: 41 }}>
+          <BoostShelf ref={полка} состояние={бусты} ставка={ставка} карта={S(130)} шаг={S(62)} видно={S(120)} приземлилась={приземлилась} />
+        </div>
+
         {/* Кнопка Spin */}
         <div style={{ position: "absolute", left: X(A.кнопка.x), top: Y(A.кнопка.y), zIndex: 40 }}>
           <КнопкаСпин e={e} подпись={подписьКнопки} приглушена={!можноКрутить && !идёт} залипла={автоспин} onНажатие={нажатиеКнопки} />
@@ -671,7 +676,6 @@ export default function Home() {
 
         {/* ===== Ниже кнопки: награда (множитель), подсказки, таблица ===== */}
         <div className="relative z-40 px-4 pb-2">
-          <BoostBar ref={тултип} состояние={бусты} ставка={ставка} приземлилась={приземлилась} />
           <p className="mb-2 text-center text-xs text-white/70">{Т.слот.наградаМножитель}</p>
           <div className="grid grid-cols-4 gap-2">
             {СЛОТ.множителиСтавки.filter((м, i, все) => м < СЛОТ.открытиеСтавок.сМножителя || ставкаОткрыта(м) || ставкаОткрыта(все[i - 1])).map((м) => {
@@ -718,6 +722,8 @@ export default function Home() {
                   <div className="flex gap-1">{[0, 1, 2].map((k) => <Символ key={k} id={с.id} эм={с.эмодзи} />)}</div>
                   {с.бомба ? (
                     <span className="flex items-center gap-2 text-sm font-bold">{Т.слот.таблица.бан(СЛОТ.блокировкаПослеБомбСекунд)} <Символ id={с.id} эм={с.эмодзи} /></span>
+                  ) : с.огонёк ? (
+                    <span className="text-right text-sm font-bold text-orange-300">{Т.слот.огонёкВТаблицеПолное}</span>
                   ) : (
                     <ВыплатаСтрока н={с.за3} м={эфМножитель} e={e} />
                   )}
@@ -736,6 +742,12 @@ export default function Home() {
                 <div key={"2" + с.id} className={`flex items-center justify-between gap-2 opacity-70 ${(с.открытьНаУровне ?? 1) > уровеньОпытаСлота(опытСлота).уровень ? "!opacity-40" : ""}`}>
                   <div className="flex gap-1">{[0, 1].map((k) => <Символ key={k} id={с.id} эм={с.эмодзи} />)}</div>
                   <ВыплатаСтрока н={с.за2} м={эфМножитель} e={e} />
+                </div>
+              ))}
+              {СИМВОЛЫ_СЛОТА.filter((с) => с.огонёк).map((с) => (
+                <div key={"2" + с.id} className="flex items-center justify-between gap-2 opacity-70">
+                  <div className="flex gap-1">{[0, 1].map((k) => <Символ key={k} id={с.id} эм={с.эмодзи} />)}</div>
+                  <span className="text-right text-sm font-bold text-orange-300">{Т.слот.огонёкВТаблице(КОЛЬЦО_БУСТОВ.заДваОгонька)}</span>
                 </div>
               ))}
             </div>

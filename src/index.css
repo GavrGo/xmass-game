@@ -327,15 +327,17 @@ html, body { overflow-x: hidden; }
 @keyframes ring-full { 0%, 100% { filter: drop-shadow(0 0 4px rgba(255,200,80,.8)) brightness(1); } 50% { filter: drop-shadow(0 0 14px rgba(255,240,180,1)) brightness(1.8); } }
 .ring-full { animation: ring-full .5s ease-in-out infinite; }
 
-/* Тултип активных карт */
-.boost-bar { transition: box-shadow .3s; }
-.boost-bar-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1); }
-.boost-bar-body.open { grid-template-rows: 1fr; }
-.boost-bar-body > div { overflow: hidden; }
-.boost-bar-body .boost-unfold { transform-origin: top; transform: perspective(600px) rotateX(-35deg); opacity: 0; transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .25s; }
-.boost-bar-body.open .boost-unfold { transform: none; opacity: 1; }
-@keyframes dock-land { 0% { transform: scale(1.35); filter: brightness(2.4); } 100% { transform: none; filter: none; } }
-.dock-land { animation: dock-land .45s cubic-bezier(.2,.9,.3,1.2) both; }
+/* Активные карты за левым краем экрана и их разворот */
+.shelf-card { transform: rotate(var(--tilt, 0deg)); transition: transform .2s cubic-bezier(.2,.9,.3,1.3); filter: drop-shadow(0 4px 8px rgba(0,0,0,.55)); }
+.shelf-card:active { transform: translateX(10px) rotate(var(--tilt, 0deg)); }
+@keyframes shelf-land { 0% { transform: translateX(40px) rotate(var(--tilt, 0deg)) scale(1.15); filter: brightness(2.4) drop-shadow(0 0 12px rgba(255,220,140,.9)); } 100% { transform: rotate(var(--tilt, 0deg)); } }
+.shelf-land { animation: shelf-land .5s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes shelf-out { 0% { opacity: 0; transform: translate(-70vw, var(--sy, 0px)) rotate(90deg) scale(.5); } 50% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.shelf-out { animation: shelf-out .5s cubic-bezier(.2,.85,.25,1.05) both; }
+@keyframes shelf-in { to { opacity: 0; transform: translate(-70vw, var(--sy, 0px)) rotate(90deg) scale(.5); } }
+.shelf-in { animation: shelf-in .26s cubic-bezier(.6,0,.9,.5) forwards; }
+@keyframes shelf-fade-out { to { opacity: 0; } }
+.shelf-fade-out { animation: shelf-fade-out .26s ease-in forwards; }
 @keyframes dock-expire { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .dock-expire { animation: dock-expire .8s ease-in-out infinite; }
 @keyframes stake-hint { 0%, 100% { box-shadow: 0 0 0 1px rgba(255,208,0,.5), 0 0 6px rgba(255,208,0,.3); } 50% { box-shadow: 0 0 0 2px rgba(255,208,0,.95), 0 0 14px rgba(255,208,0,.7); } }
