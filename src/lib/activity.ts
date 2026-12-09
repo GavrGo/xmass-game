@@ -13,6 +13,9 @@ import { supabase } from "./supabase";
 import { getTelegramId } from "./telegram";
 
 const ВКЛ = true;
+// Локальный запуск (npm run dev) с тестовым id из .env не пишет в боевую ленту,
+// иначе в админке появляются «игроки» вида #111111. Включить для отладки: VITE_DEV_WRITE_LOG=1.
+const ЛОКАЛЬНО = import.meta.env.DEV && import.meta.env.VITE_DEV_WRITE_LOG !== "1";
 
 export type ВидСобытия = "игра" | "колесо" | "слот" | "блэкджек" | "обмен" | "прокачка" | "рекорд" | "дуэль" | "прочее";
 
@@ -84,7 +87,7 @@ function подписатьсяНаУход() {
 
 /** Записать событие игрока в живую ленту админки. */
 export function журнал(с: Событие) {
-  if (!ВКЛ) return;
+  if (!ВКЛ || ЛОКАЛЬНО) return;
   const id = getTelegramId();
   if (!id) return;
   подписатьсяНаУход();
@@ -178,4 +181,17 @@ export function слушатьЛенту(приСобытии: (з: Запись
     })
     .subscribe();
   return () => { supabase.removeChannel(канал); };
+}
+
+/** Ник и эмодзи в ленте — текущие, по telegram_id: игрок, сменивший ник, показывается под новым
+ *  (в записи хранится ник на момент события). Если игрока нет — остаётся записанный ник или #id. */
+export function сТекущимиИменами(
+  записи: ЗаписьЛенты[],
+  игроки: { telegram_id: number; nickname: string; emoji: string }[],
+): ЗаписьЛенты[] {
+  const по = new Map(игроки.map((u) => [u.telegram_id, u]));
+  return записи.map((з) => {
+    const u = з.telegram_id == null ? undefined : по.get(з.telegram_id);
+    return u && (u.nickname !== з.nickname || u.emoji !== з.emoji) ? { ...з, nickname: u.nickname, emoji: u.emoji } : з;
+  });
 }

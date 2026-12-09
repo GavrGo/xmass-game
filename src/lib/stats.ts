@@ -6,15 +6,18 @@ export type ПолеСтатистики =
   | "plays_ksuha" | "plays_match3" | "plays_puzzle" | "plays_jira" | "plays_babka" | "plays_blackjack" | "plays_drift"
   | "wheel_x3" | "wheel_x5" | "wheel_x10" | "wheel_x100" | "wheel_wins" | "wheel_losses" | "slot_bombs";
 
+// Локальный запуск (npm run dev) не трогает боевую статистику. Включить: VITE_DEV_WRITE_LOG=1.
+const ЛОКАЛЬНО = import.meta.env.DEV && import.meta.env.VITE_DEV_WRITE_LOG !== "1";
+
 export function стат(поле: ПолеСтатистики, n = 1) {
   const id = getTelegramId();
-  if (!id || n < 1) return;
+  if (!id || n < 1 || ЛОКАЛЬНО) return;
   supabase.rpc("stat_inc", { p_id: id, p_field: поле, p_n: n }).then(() => {}, () => {});
 }
 
 export function статМакс(поле: "max_wheel_win_bet" | "max_wheel_loss_bet", значение: number) {
   const id = getTelegramId();
-  if (!id || значение < 1) return;
+  if (!id || значение < 1 || ЛОКАЛЬНО) return;
   supabase.rpc("stat_max", { p_id: id, p_field: поле, p_value: значение }).then(() => {}, () => {});
 }
 
