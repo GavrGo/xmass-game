@@ -8,18 +8,14 @@ import { загрузитьСтатистику, загрузитьВсеДуэ�
 import type { СтрокаСтатистики, СтрокаДуэли, СтрокаРекорда } from "../lib/stats";
 import { загрузитьЛенту, слушатьЛенту } from "../lib/activity";
 import type { ЗаписьЛенты } from "../lib/activity";
-import { уровеньОпытаСлота } from "../game/slotXp";
-import { ОПЫТ_СЛОТА } from "../config";
+import { ОПЫТ_СЛОТА, МАСТЕРСТВО } from "../config";
 import СтатистикаАдмина from "./AdminStats";
 import РассылкаАдмина from "./AdminBroadcast";
 import ЛентаАдмина from "./AdminFeed";
-import ЗначокУчастника from "../components/VerifiedBadge";
+import КарточкаИгрока, { РАЗДЕЛЫ } from "./AdminPlayerCard";
 
 // Поля, которые админ может править (названия подписей — в src/texts.ts, раздел админка.поля)
-const ПОЛЯ: (keyof User)[] = [
-  "chips", "tickets", "hearts", "slot_spins", "free_spin_level", "salary_level", "exchange_fee", "time_level", "trash_level",
-  "best_ksuha_run", "puzzles_solved", "best_match3", "best_jira_level", "best_babka_crash", "best_drift_boss",
-];
+const ПОЛЯ: (keyof User)[] = РАЗДЕЛЫ.flatMap((р) => р.поля);
 
 // Раздел «Статистика игроков» перенесён на вкладку «Статистика» (src/admin/AdminStats.tsx).
 function спиновНаУровень(лвл: number): number {
@@ -41,6 +37,7 @@ export default function AdminPage() {
   const [лента, setЛента] = useState<ЗаписьЛенты[]>([]);
   const [вкладка, setВкладка] = useState<"игроки" | "статистика" | "лента" | "рассылка">("игроки");
   const [банId, setБанId] = useState("");
+  const [инструменты, setИнструменты] = useState(false);
 
   const загрузить = async () => {
     setЗагрузка(true);
@@ -91,8 +88,26 @@ export default function AdminPage() {
   if (isAdmin === null) return <div className="p-6 text-center">{Т.админка.проверкаДоступа}</div>;
   if (!isAdmin) return <Navigate to="/" replace />; // не админ — на главную
 
-  const изменитьЛокально = (id: number, ключ: keyof User, значение: number) =>
+  // Какие игроки правлены, но не сохранены (и у кого правили мастерство — его пишем только тогда)
+  const [изменённые, setИзменённые] = useState<Set<number>>(new Set());
+  const [мастерствоПравили, setМастерствоПравили] = useState<Set<number>>(new Set());
+  const отметить = (set: (f: (s: Set<number>) => Set<number>) => void, id: number, да = true) =>
+    set((s) => { const н = new Set(s); if (да) н.add(id); else н.delete(id); return н; });
+
+  const изменитьЛокально = (id: number, ключ: keyof User, значение: number) => {
     setИгроки((л) => л.map((u) => (u.telegram_id === id ? { ...u, [ключ]: значение } : u)));
+    отметить(setИзменённые, id);
+  };
+  // Уровень мастерства → опыт: начало уровня (уровень × очков на уровень)
+  const изменитьМастерство = (id: number, игра: string, уровень: number) => {
+    setИгроки((л) => л.map((u) => {
+      if (u.telegram_id !== id) return u;
+      const было = u.mastery ?? {};
+      return { ...u, mastery: { ...было, [игра]: { ...(было[игра] ?? {}), xp: Math.max(0, уровень) * МАСТЕРСТВО.очковНаУровень } } };
+    }));
+    отметить(setИзменённые, id);
+    отметить(setМастерствоПравили, id);
+  };
 
   const сохранить = async (u: User) => {
     setСохраняется(u.telegram_id);
@@ -105,8 +120,11 @@ export default function AdminPage() {
         if (u[п] === undefined) return;
         (patch as any)[п] = Math.max(0, Math.floor(Number(u[п]) || 0));
       });
+      if (мастерствоПравили.has(u.telegram_id) && u.mastery) patch.mastery = u.mastery;
       const сохранён = await updateUser(u.telegram_id, patch);
       setИгроки((л) => л.map((x) => (x.telegram_id === u.telegram_id ? сохранён : x)));
+      отметить(setИзменённые, u.telegram_id, false);
+      отметить(setМастерствоПравили, u.telegram_id, false);
       setСообщение(Т.админка.сохранён(u.nickname));
     } catch (e: any) {
       setОшибка(Т.админка.ошибкаСохранения(e.message ?? ""));
@@ -166,33 +184,40 @@ export default function AdminPage() {
         <Link to="/" className="btn btn-secondary !px-3 !py-2 text-sm">{Т.админка.вИгру}</Link>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {(["игроки", "статистика", "лента", "рассылка"] as const).map((в) => (
-          <button key={в} onClick={() => setВкладка(в)} className={`btn !px-3 !py-2 text-sm ${вкладка === в ? "btn-primary" : "btn-secondary"}`}>
-            {Т.админка.вкладки[в]}
-          </button>
-        ))}
-        <button onClick={загрузить} title="Обновить цифры" className="btn btn-secondary ml-auto !px-3 !py-2 text-sm">↻</button>
+      <div className="mb-3 flex items-center gap-2">
+        <div className="grid flex-1 grid-cols-4 gap-1 rounded-2xl bg-surface p-1 ring-1 ring-white/10">
+          {(["игроки", "статистика", "лента", "рассылка"] as const).map((в) => (
+            <button key={в} onClick={() => setВкладка(в)}
+              className={`rounded-xl py-2 text-[13px] font-bold transition-colors ${вкладка === в ? "bg-brand-blue text-white shadow" : "text-white/55 active:bg-white/5"}`}>
+              {Т.админка.вкладки[в]}
+            </button>
+          ))}
+        </div>
+        <button onClick={загрузить} title="Обновить цифры" className={`h-10 w-10 shrink-0 rounded-2xl bg-surface text-lg ring-1 ring-white/10 ${загрузка ? "animate-spin" : ""}`}>↻</button>
       </div>
 
       {вкладка === "игроки" && (
       <>
-      <div className="mb-3 flex gap-2">
+      <div className="mb-2 flex gap-2">
         <input
           value={поиск}
           onChange={(e) => setПоиск(e.target.value)}
           placeholder={Т.админка.поиск}
-          className="w-full rounded-xl bg-surface px-4 py-2 outline-none focus:ring-2 focus:ring-brand-blue"
+          className="h-11 w-full rounded-2xl bg-surface px-4 text-base outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-blue"
         />
-        <button onClick={загрузить} className="btn btn-secondary !px-3">↻</button>
+        <button onClick={() => setИнструменты(!инструменты)} className={`h-11 shrink-0 rounded-2xl px-3 text-sm font-bold ring-1 ring-white/10 ${инструменты ? "bg-brand-blue text-white" : "bg-surface text-white/70"}`}>
+          {Т.админка.банПоId}
+        </button>
       </div>
 
-      <div className="card mb-3 flex flex-wrap items-center gap-2 p-3">
-        <span className="text-sm text-white/70">Бан по ID:</span>
-        <input value={банId} onChange={(e) => setБанId(e.target.value)} placeholder="telegram_id" className="w-40 rounded-lg bg-surface2 px-2 py-1 text-white" />
-        <button onClick={() => баньПоId(true)} className="btn btn-danger !px-3 !py-2 text-sm">Забанить</button>
-        <button onClick={() => баньПоId(false)} className="btn btn-primary !px-3 !py-2 text-sm">Разбанить</button>
-      </div>
+      {инструменты && (
+        <div className="card mb-2 flex items-center gap-2 p-2.5">
+          <input value={банId} onChange={(e) => setБанId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="telegram_id"
+            className="h-10 min-w-0 flex-1 rounded-xl bg-black/30 px-3 text-base text-white outline-none ring-1 ring-white/10" />
+          <button onClick={() => баньПоId(true)} className="h-10 rounded-xl bg-amber-500/15 px-3 text-sm font-bold text-amber-300">{Т.админка.забанить}</button>
+          <button onClick={() => баньПоId(false)} className="h-10 rounded-xl bg-emerald-500/15 px-3 text-sm font-bold text-emerald-300">{Т.админка.разбанить}</button>
+        </div>
+      )}
       <p className="mb-3 text-sm text-white/60">
         {Т.админка.показано(найденные.length, игроки.length)}
         {загрузка && Т.админка.загрузка}
@@ -200,51 +225,20 @@ export default function AdminPage() {
       {сообщение && <p className="mb-2 text-sm text-brand-yellow">{сообщение}</p>}
       {ошибка && <p className="mb-2 text-sm text-red-400">{ошибка}</p>}
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         {найденные.map((u) => (
-          <div key={u.telegram_id} className="card p-3">
-            <div className="mb-2 flex flex-wrap items-center gap-1.5 font-bold">
-              <span>{u.emoji}</span>
-              {u.verified && <ЗначокУчастника размер={15} />}
-              <span>{u.nickname}</span>
-              <span className="text-xs font-normal text-white/50">id {u.telegram_id}</span>
-            </div>
-            <label className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={!!u.verified}
-                onChange={(e) => pereklyuchitUchastnika(u, e.target.checked)}
-                className="h-4 w-4 accent-sky-400"
-              />
-              <span className="font-bold">{Т.админка.участник}</span>
-              <span className="text-xs text-white/50">{Т.админка.участникПодсказка}</span>
-            </label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {ПОЛЯ.filter((п) => u[п] !== undefined).map((п) => (
-                <label key={п} className="text-xs text-white/60">
-                  {Т.админка.поля[п]}
-                  <input
-                    type="number"
-                    min={п === "slot_spins" ? 1 : 0}
-                    value={п === "slot_spins" ? уровеньОпытаСлота(u.slot_spins ?? 0).уровень : (u[п] as number)}
-                    onChange={(e) =>
-                      п === "slot_spins"
-                        ? изменитьЛокально(u.telegram_id, п, спиновНаУровень(Number(e.target.value)))
-                        : изменитьЛокально(u.telegram_id, п, Number(e.target.value))
-                    }
-                    className="mt-1 w-full rounded-lg bg-surface2 px-2 py-1 text-white"
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="mt-3 flex gap-2">
-              <button onClick={() => сохранить(u)} disabled={сохраняется === u.telegram_id} className="btn btn-primary !px-4 !py-2 text-sm">
-                {сохраняется === u.telegram_id ? Т.админка.сохраняем : Т.админка.сохранить}
-              </button>
-              <button onClick={() => переключитьБан(u, !u.banned)} className={`btn !px-4 !py-2 text-sm ${u.banned ? "btn-primary" : "btn-secondary"}`}>{u.banned ? "Разбанить" : "Забанить"}</button>
-              <button onClick={() => удалить(u)} className="btn btn-danger !px-4 !py-2 text-sm">{Т.админка.удалить}</button>
-            </div>
-          </div>
+          <КарточкаИгрока
+            key={u.telegram_id}
+            u={u}
+            изменён={изменённые.has(u.telegram_id)}
+            сохраняется={сохраняется === u.telegram_id}
+            onПоле={(ключ, n) => изменитьЛокально(u.telegram_id, ключ, ключ === "slot_spins" ? спиновНаУровень(n) : n)}
+            onМастерство={(игра, уровень) => изменитьМастерство(u.telegram_id, игра, уровень)}
+            onСохранить={() => сохранить(u)}
+            onУчастник={(да) => pereklyuchitUchastnika(u, да)}
+            onБан={(да) => переключитьБан(u, да)}
+            onУдалить={() => удалить(u)}
+          />
         ))}
         {!загрузка && найденные.length === 0 && <p className="text-center text-white/50">{Т.админка.никогоНеНашли}</p>}
       </div>
