@@ -25,6 +25,7 @@ const н = (v: unknown) => Number(v ?? 0) || 0;
 type Строка = { u: User; s?: СтрокаСтатистики };
 
 const МЕДАЛИ = ["#FFD000", "#C9D1DA", "#D08A45"]; // золото, серебро, бронза
+const ТОП = 5; // сколько игроков показывать в каждой номинации и рейтинге
 
 // Игры в блоке «Популярность»: колонка статистики + картинка/эмодзи
 const ИГРЫ: { ключ: string; колонка: keyof СтрокаСтатистики; эмодзи: string }[] = [
@@ -82,19 +83,31 @@ export default function СтатистикаАдмина({ игроки, ста�
     [игроки, статистика],
   );
 
+  // Победы в дуэлях — только текущего профиля: если игрок удалял профиль и зарегистрировался
+  // заново (тот же telegram_id), дуэли до даты регистрации ему не засчитываем.
   const победыДуэлей = useMemo(() => {
+    const сКогда = new Map(игроки.map((u) => [u.telegram_id, new Date(u.created_at).getTime()]));
     const м = new Map<number, number>();
     for (const д of дуэли) {
-      if (д.status === "finished" && д.winner_id) м.set(д.winner_id, (м.get(д.winner_id) ?? 0) + 1);
+      if (д.status !== "finished" || !д.winner_id) continue;
+      const с = сКогда.get(д.winner_id);
+      if (с === undefined || new Date(д.created_at).getTime() < с) continue;
+      м.set(д.winner_id, (м.get(д.winner_id) ?? 0) + 1);
     }
     return м;
-  }, [дуэли]);
+  }, [дуэли, игроки]);
 
+  // Побитые рекорды — тоже только текущего профиля
   const рекордыИгрока = useMemo(() => {
+    const сКогда = new Map(игроки.map((u) => [u.telegram_id, new Date(u.created_at).getTime()]));
     const м = new Map<number, number>();
-    for (const р of рекорды) м.set(р.new_holder, (м.get(р.new_holder) ?? 0) + 1);
+    for (const р of рекорды) {
+      const с = сКогда.get(р.new_holder);
+      if (с === undefined || new Date(р.created_at).getTime() < с) continue;
+      м.set(р.new_holder, (м.get(р.new_holder) ?? 0) + 1);
+    }
     return м;
-  }, [рекорды]);
+  }, [рекорды, игроки]);
 
   const игрВсего = useMemo(
     () => строки.reduce((а, р) => а + ИГРЫ.reduce((б, и) => б + н(р.s?.[и.колонка]), 0), 0),
@@ -138,14 +151,14 @@ export default function СтатистикаАдмина({ игроки, ста�
 
   const лучшие = useMemo(
     () =>
-      РЕКОРДЫ_ИГР.map((и) => {
-        let лидер: { имя: string; эмодзи: string; значение: number } | null = null;
-        for (const u of игроки) {
-          const v = н(u[и.колонка]);
-          if (v > 0 && (!лидер || v > лидер.значение)) лидер = { имя: u.nickname, эмодзи: u.emoji, значение: v };
-        }
-        return { ...и, лидер };
-      }),
+      РЕКОРДЫ_ИГР.map((и) => ({
+        ...и,
+        топ: игроки
+          .map((u) => ({ имя: u.nickname, эмодзи: u.emoji, значение: н(u[и.колонка]) }))
+          .filter((x) => x.значение > 0)
+          .sort((а, б) => б.значение - а.значение)
+          .slice(0, ТОП),
+      })),
     [игроки],
   );
 
@@ -177,7 +190,7 @@ export default function СтатистикаАдмина({ игроки, ста�
           return { имя: u?.nickname ?? `#${id}`, эмодзи: u?.emoji ?? "👤", значение: v };
         })
         .sort((а, б) => б.значение - а.значение)
-        .slice(0, 5),
+        .slice(0, ТОП),
     [победыДуэлей, игроки],
   );
 
@@ -232,7 +245,7 @@ export default function СтатистикаАдмина({ игроки, ста�
                 .map((р) => ({ р, v: ном.значение(р) }))
                 .filter((x) => x.v > 0)
                 .sort((а, б) => б.v - а.v)
-                .slice(0, 3)}
+                .slice(0, ТОП)}
               формат={ном.формат}
             />
           ))}
@@ -276,11 +289,16 @@ export default function СтатистикаАдмина({ игроки, ста�
                 <span>{и.эмодзи}</span>
                 <span className="truncate">{НАЗВАНИЯ_ИГР[и.ключ]}</span>
               </div>
-              {и.лидер ? (
-                <>
-                  <div className="truncate text-[11px] text-white/60">{и.лидер.эмодзи} {и.лидер.имя}</div>
-                  <div className="text-lg font-extrabold tabular-nums text-brand-yellow">{ч(и.лидер.значение)}</div>
-                </>
+              {и.топ.length ? (
+                <div className="flex flex-col gap-0.5">
+                  {и.топ.map((x, i) => (
+                    <div key={x.имя + i} className="flex items-baseline gap-1.5">
+                      <span className="w-3 shrink-0 text-center text-[10px] font-bold" style={{ color: МЕДАЛИ[i] ?? "#ffffff55" }}>{i + 1}</span>
+                      <span className="min-w-0 flex-1 truncate text-[11px] text-white/70">{x.эмодзи} {x.имя}</span>
+                      <span className={`shrink-0 font-extrabold tabular-nums text-brand-yellow ${i === 0 ? "text-base" : "text-xs"}`}>{ч(x.значение)}</span>
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <div className="py-1 text-[11px] text-white/35">{ТС.нетДанных}</div>
               )}

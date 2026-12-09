@@ -62,6 +62,9 @@ export async function listUsers(): Promise<User[]> {
 export async function deleteUser(telegramId: number): Promise<void> {
   const { error } = await supabase.from("users").delete().eq("telegram_id", telegramId);
   if (error) throw error;
+  // Счётчики статистики принадлежат профилю: если игрок зарегистрируется заново, он начнёт с нуля.
+  // Дуэли и рекорды не удаляем (это история других игроков), админка отсекает их по дате регистрации.
+  await supabase.from("user_stats").delete().eq("telegram_id", telegramId).then(() => {}, () => {});
 }
 
 export async function isAdmin(telegramId: number): Promise<boolean> {
