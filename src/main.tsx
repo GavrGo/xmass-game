@@ -6,6 +6,7 @@ import { UserProvider } from "./store/UserContext";
 import { initTelegram } from "./lib/telegram";
 import { применитьТему as applyTheme } from "./theme";
 import "./index.css";
+import "./lib/keyboard";
 
 initTelegram(); // ready + expand + тема
 applyTheme();

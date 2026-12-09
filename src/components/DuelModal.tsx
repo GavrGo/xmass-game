@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useUser } from "../store/UserContext";
 import Модалка from "./Modal";
+import ПолеЧисла from "./NumberInput";
 import { Иконка } from "./Icon";
 import { Т } from "../texts";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import {
-  ВЫБОРЫ, эмодзиВыбора, создатьДуэль, принятьДуэль, отказатьсяОтДуэли, уведомить,
+  ВЫБОРЫ, эмодзиВыбора, создатьДуэль, хэпэшкиИгрока, принятьДуэль, отказатьсяОтДуэли, уведомить,
   type Выбор, type Дуэль,
 } from "../api/duels";
 
@@ -76,15 +77,24 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
   const [итог, setИтог] = useState<Дуэль | null>(null);
   const [занято, setЗанято] = useState(false);
   const [ошибка, setОшибка] = useState("");
+  // Сколько хэпэшек у вызываемого игрока: больше поставить нельзя (база проверяет это ещё раз)
+  const [уЦели, setУЦели] = useState<number | null>(null);
+  const целевойId = режим.вид === "send" ? режим.соперник.id : null;
+  useEffect(() => {
+    if (целевойId === null) return;
+    let живо = true;
+    хэпэшкиИгрока(целевойId).then((n) => живо && setУЦели(n)).catch(() => {});
+    return () => { живо = false; };
+  }, [целевойId]);
   if (!user || !telegramId) return null;
 
   const { соперник } = режим;
-  const максСтавка = Math.max(1, user.hearts);
+  const максСтавка = Math.max(1, Math.min(user.hearts, уЦели ?? user.hearts));
   const зажать = (n: number) => Math.max(1, Math.min(максСтавка, Math.floor(n) || 1));
   const ставка = зажать(ставкаВвод);
 
   const отправить = async () => {
-    if (!выбор || занято || режим.вид !== "send" || user.hearts < ставка) return;
+    if (!выбор || занято || режим.вид !== "send" || user.hearts < ставка || уЦели === 0 || (уЦели !== null && ставка > уЦели)) return;
     setЗанято(true); setОшибка("");
     try {
       await создатьДуэль(telegramId, соперник.id, выбор, ставка);
@@ -176,9 +186,9 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
               <button key={п as string} onClick={() => setСтавка(зажать(ставка + (ш as number)))} className="btn btn-secondary !rounded-lg !px-0 w-9 !py-2 text-xs">{п}</button>
             ))}
             <div className="flex h-12 w-24 items-center justify-center gap-1 rounded-xl border border-white/15 bg-black/40">
-              <input
-                type="number" inputMode="numeric" value={ставка}
-                onChange={(e) => setСтавка(зажать(Number(e.target.value)))}
+              <ПолеЧисла
+                значение={ставка} мин={1} макс={максСтавка} ariaLabel={ТД.ставка}
+                onChange={(n) => setСтавка(зажать(Number(n)))}
                 className="w-14 bg-transparent text-center text-xl font-extrabold text-white outline-none"
               />
               <Иконка имя="хэпэшки" размер={18} />
@@ -187,7 +197,12 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
               <button key={п as string} onClick={() => setСтавка(зажать(ставка + (ш as number)))} className="btn btn-secondary !rounded-lg !px-0 w-9 !py-2 text-xs">{п}</button>
             ))}
           </div>
-          <button onClick={отправить} disabled={!выбор || занято || user.hearts < 1} className="btn btn-primary mt-5 w-full">{ТД.отправить}</button>
+          {уЦели !== null && (
+            <p className={`mt-2 text-[11px] ${уЦели === 0 ? "text-red-300" : "text-white/50"}`}>
+              {уЦели === 0 ? ТД.соперникПуст(соперник.nickname) : уЦели < user.hearts ? ТД.уСоперника(соперник.nickname, уЦели) : null}
+            </p>
+          )}
+          <button onClick={отправить} disabled={!выбор || занято || user.hearts < 1 || уЦели === 0} className="btn btn-primary mt-5 w-full">{ТД.отправить}</button>
         </>
       )}
 

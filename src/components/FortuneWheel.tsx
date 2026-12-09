@@ -13,6 +13,7 @@ import { звук } from "../lib/sound";
 import { хаптик } from "../lib/haptic";
 import { собратьСектора, выбратьСектор, новыйПоворот, выплата, уголДиска, границПройдено, секторПриУгле } from "../game/wheel";
 import { журнал } from "../lib/activity";
+import ПолеЧисла from "./NumberInput";
 
 const ВАЛЮТЫ: { ключ: ВалютаКолеса; иконка: "фишки" | "билеты" | "хэпэшки" }[] = [
   { ключ: "chips", иконка: "фишки" },
@@ -272,13 +273,13 @@ export default function КолесоФортуны({ onЗакрыть }: { onЗ�
             <button key={подпись as string} disabled={идёт} onClick={() => setСтавка(зажать(ставка + (шаг as number)))} className="btn btn-secondary !rounded-lg !px-0 w-9 !py-2 text-xs">{подпись}</button>
           ))}
           <div className="flex h-12 w-24 items-center justify-center gap-1 rounded-xl border border-white/15 bg-black/40">
-            <input
-              type="number"
-              inputMode="numeric"
-              value={ставка}
+            <ПолеЧисла
+              значение={ставка}
+              мин={КОЛЕСО.минСтавка}
+              макс={границаСтавки}
               disabled={идёт}
-              onChange={(e) => setСтавка(зажать(Number(e.target.value)))}
-              aria-label={ТК.ставка}
+              onChange={(n) => setСтавка(зажать(Number(n)))}
+              ariaLabel={ТК.ставка}
               className="w-14 bg-transparent text-center text-xl font-extrabold text-white outline-none"
             />
             <Иконка имя={иконкаВалюты} размер={18} />

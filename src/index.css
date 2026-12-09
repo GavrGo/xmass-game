@@ -381,3 +381,6 @@ html, body { overflow-x: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .bcard-holo, .bcard-foil, .bcard-shine, .bcard-twinkle, .bcard-smoke, .bcard-eye, .bcard-float, .boost-swirl, .bcard-проклятый, .bcard-aura, .bcard-scan, .bcard-ember, .bcard-glitch { animation: none !important; }
 }
+
+/* Экранная клавиатура открыта (src/lib/keyboard.ts): нижнее меню не лезет поверх поля ввода */
+.kb-open .bottom-nav { display: none; }

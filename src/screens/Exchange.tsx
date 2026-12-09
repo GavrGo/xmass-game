@@ -13,6 +13,7 @@ import Эм from "../components/Emoji";
 import MerchantStage from "../components/MerchantStage";
 import ЧёрныйРынок from "../components/BlackMarket";
 import { журнал } from "../lib/activity";
+import ПолеЧисла from "../components/NumberInput";
 
 export default function Exchange() {
   const { user, change, telegramId } = useUser();
@@ -144,9 +145,9 @@ export default function Exchange() {
               <Иконка имя={фишкиВБилеты ? "фишки" : "билеты"} размер={26} />
               {фишкиВБилеты ? ТО.фишки : ТО.билеты}
             </div>
-            <input
-              type="number" inputMode="numeric" min={0} value={ввод}
-              onChange={(e) => { setВвод(e.target.value); setСообщение(""); }}
+            <ПолеЧисла
+              значение={ввод === "" ? "" : Number(ввод)} мин={0} макс={баланс} пустоеМожно
+              onChange={(n) => { setВвод(String(n)); setСообщение(""); }}
               placeholder="0"
               className="ml-auto w-28 bg-transparent text-right text-2xl font-bold text-white outline-none placeholder:text-white/30"
             />

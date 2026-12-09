@@ -42,6 +42,12 @@ async function вызов(имя: string, args: Record<string, unknown>): Promis
 
 export const создатьДуэль = (я: number, цель: number, выбор: Выбор, ставка: number) =>
   вызов("duel_create", { p_challenger: я, p_target: цель, p_pick: выбор, p_bet: ставка });
+/** Сколько хэпэшек у игрока сейчас (ставка дуэли не может быть больше). */
+export async function хэпэшкиИгрока(id: number): Promise<number> {
+  const { data, error } = await supabase.from("users").select("hearts").eq("telegram_id", id).single();
+  if (error) throw error;
+  return Math.max(0, Math.floor(data?.hearts ?? 0));
+}
 export const отказатьсяОтДуэли = (id: string, я: number) => вызов("duel_decline", { p_id: id, p_user: я });
 export const принятьДуэль = (id: string, я: number, выбор: Выбор) =>
   вызов("duel_accept", { p_id: id, p_user: я, p_pick: выбор });
