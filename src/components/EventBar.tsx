@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { useИвенты, type Ивент } from "../lib/events";
 import { Т } from "../texts";
 
@@ -14,6 +15,27 @@ export function времяДо(мс: number): string {
   return `${ч}${Е.ч} ${дв(м)}${Е.м}`;
 }
 
+/** Текст в одну строку; если не влезает — плавно прокручивается вперёд и назад. */
+export function Бегущая({ текст, className = "" }: { текст: string; className?: string }) {
+  const коробка = useRef<HTMLSpanElement>(null);
+  const строка = useRef<HTMLSpanElement>(null);
+  const [сдвиг, setСдвиг] = useState(0);
+  useLayoutEffect(() => {
+    const мерить = () => {
+      if (коробка.current && строка.current) setСдвиг(Math.max(0, строка.current.scrollWidth - коробка.current.clientWidth));
+    };
+    мерить();
+    const н = new ResizeObserver(мерить);
+    if (коробка.current) н.observe(коробка.current);
+    return () => н.disconnect();
+  }, [текст]);
+  return (
+    <span ref={коробка} className={`marquee ${сдвиг > 0 ? "marquee-on" : ""} ${className}`}>
+      <span ref={строка} className="marquee-text" style={сдвиг > 0 ? { ["--dx" as any]: `-${сдвиг + 4}px`, ["--dur" as any]: `${Math.max(4, 2.5 + сдвиг / 18)}s` } : undefined} data-text={текст}>{текст}</span>
+    </span>
+  );
+}
+
 /**
  * Узкая плашка под верхней панелью: таймер до ивента (добрый — открыто, злой — тизер),
  * идущий ивент со временем до конца или набег торговца. Тап — открыть окно ивента.
@@ -22,11 +44,15 @@ export default function ПлашкаИвента({ onОткрыть }: { onОт�
   const { сейчас, текущий, следующий, набег } = useИвенты();
 
   if (текущий && набег) {
+    // Выходка торговца — «проклятая карта»: глитч, зловещая аура; таймер — до смены выходки
     return (
-      <button onClick={() => onОткрыть(текущий)} className="event-bar event-bar-raid">
-        <span className="event-bar-icon">⚔️</span>
-        <span className="min-w-0 flex-1 truncate text-left">{ТИ.набег} {ТИ.набеги[набег.вид]}</span>
-        <span className="tabular-nums">{времяДо(набег.конец - сейчас)}</span>
+      <button onClick={() => onОткрыть(текущий)} className="event-bar curse-bar" aria-label={`${ТИ.набегПодпись}: ${ТИ.набеги[набег.вид]}`}>
+        <span className="curse-sigil">😈</span>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="curse-label">{ТИ.набегПодпись}</span>
+          <Бегущая key={набег.вид} текст={ТИ.набеги[набег.вид]} className="curse-title" />
+        </span>
+        <span className="curse-timer tabular-nums">{времяДо(набег.конец - сейчас)}</span>
       </button>
     );
   }

@@ -8,6 +8,7 @@ import ExitButton from "../components/ExitButton";
 import { звук } from "../lib/sound";
 import { стат } from "../lib/stats";
 import { useUser } from "../store/UserContext";
+import { послеДолга } from "../lib/merchant"; // «Месть торговца»: доля с выигрыша, если игрок на проценте
 import { useMastery, сБонусом } from "../lib/useMastery";
 import { getGlobalRecord, Рекорд } from "../api/users";
 import { КСЮХА_РАН, КлючСложности } from "../config";
@@ -109,14 +110,14 @@ export default function KsuhaRun() {
     const нужноСохранять = награда.итого > 0 || новыйРекорд;
     try {
       начислитьМастерство(награда.итого);
-      if (нужноСохранять) await изменить({ chips: награда.итого }, новыйРекорд ? { best_ksuha_run: n } : {});
+      if (нужноСохранять) await изменить(послеДолга({ chips: награда.итого }), новыйРекорд ? { best_ksuha_run: n } : {});
       setИтог((п) => (п ? { ...п, сохранение: "готово" } : п));
     } catch (e: any) {
       if (новыйРекорд && String(e?.message).includes("best_ksuha_run")) {
         // В базе ещё нет колонки рекорда — хотя бы зачисляем фишки
         try {
           начислитьМастерство(награда.итого);
-          await изменить({ chips: награда.итого });
+          await изменить(послеДолга({ chips: награда.итого }));
           setИтог((п) => (п ? { ...п, сохранение: "готово",
             предупреждение: Т.предупреждения.ksuha } : п));
         } catch (e2: any) {

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { трясти, хаптикСерия } from "../lib/juice";
 import { Outlet, useLocation } from "react-router-dom";
 import BottomNav from "./BottomNav";
 import ДуэльнаяПлашка from "./DuelToast";
@@ -24,7 +25,19 @@ export default function Layout() {
   const ключФона = ФОНЫ[pathname];
 
   // Ивенты: серверное время, «будильник» бота, окно при старте и окно итогов
-  const { текущий, прошедший } = useИвенты();
+  const { текущий, прошедший, набег } = useИвенты();
+  // Начало набега торговца при открытой игре: красная вспышка, тряска, тяжёлая вибрация
+  const [вспышкаНабега, setВспышкаНабега] = useState(0);
+  const прошлыйНабег = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const id = набег?.id ?? null;
+    if (прошлыйНабег.current !== undefined && id && id !== прошлыйНабег.current) {
+      setВспышкаНабега(Date.now());
+      трясти(document.getElementById("root"), 10, 500);
+      хаптикСерия(["heavy", "heavy", "medium"], 110);
+    }
+    прошлыйНабег.current = id;
+  }, [набег?.id]);
   const [окно, setОкно] = useState<{ ивент: Ивент; итог: boolean } | null>(null);
   useEffect(() => {
     синхронизироватьВремя().then(разбудитьБота);
@@ -56,6 +69,7 @@ export default function Layout() {
       <ДуэльнаяПлашка />
       <RecordToast />
       {текущий && <АтмосфераИвента key={текущий.id} id={текущий.id} />}
+      {вспышкаНабега > 0 && <div key={вспышкаНабега} className="raid-flash pointer-events-none fixed inset-0 z-[94]" />}
       {окно && <ОкноИвента key={окно.ивент.id + String(окно.итог)} ивент={окно.ивент} итог={окно.итог} onЗакрыть={закрытьОкно} />}
     </div>
   );

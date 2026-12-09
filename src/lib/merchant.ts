@@ -1,0 +1,239 @@
+// Событие «Месть торговца» (id angry-merchant): залог лучшей игры, задания, «Платить процент», выходки торговца.
+// Числа — ИВЕНТЫ.торговец в config.ts, тексты — Т.ивенты.торговец, расписание и выходки — src/events.json.
+//
+// Состояние игрока хранится в users.artifacts (так оно общее для всех устройств и миграция не нужна):
+//   seal:angry-merchant:<игра>      — какая игра в залоге (выбирается один раз при первом входе в событие)
+//   seal-base:angry-merchant:<json> — {lvl}: уровень мастерства игры в залоге на момент залога
+//   seal-prog:angry-merchant:<json> — {wl, sk}: проиграно фишек на колесе, пропущено карт (с момента залога)
+//   seal-free:angry-merchant:<как>  — залог снят: tasks (задания) | debt (платит процент)
+import { useEffect, useState } from "react";
+import { ИВЕНТЫ, ИГРЫ_МАСТЕРСТВА } from "../config";
+import { уровеньМастерства } from "../game/mastery";
+import { supabase } from "./supabase";
+import { состояние, useИвенты, type ВидНабега } from "./events";
+import type { User } from "../types";
+
+export const ИВЕНТ = "angry-merchant" as const;
+const П = ИВЕНТЫ.торговец;
+const З = П.задания;
+
+const ПРЕФ_ИГРА = `seal:${ИВЕНТ}:`;
+const ПРЕФ_БАЗА = `seal-base:${ИВЕНТ}:`;
+const ПРЕФ_СНЯТ = `seal-free:${ИВЕНТ}:`;
+const ПРЕФ_ПРОГ = `seal-prog:${ИВЕНТ}:`;
+
+export type КакСнят = "tasks" | "debt";
+type База = { lvl: number };
+type Прогресс = { wl: number; sk: number };
+
+export interface Задание {
+  id: "wheel" | "skip" | "duel" | "mastery";
+  цель: number;
+  уровень?: number;       // для «докачать игры»: до какого уровня
+}
+
+// ---------- Что сейчас ----------
+export const идётМесть = () => состояние().текущий?.id === ИВЕНТ;
+export const текущийНабег = (): ВидНабега | null => (идётМесть() ? состояние().набег?.вид ?? null : null);
+export function useНабег(): ВидНабега | null {
+  const с = useИвенты();
+  return с.текущий?.id === ИВЕНТ ? с.набег?.вид ?? null : null;
+}
+
+// ---------- Чтение artifacts ----------
+const найти = (u: Pick<User, "artifacts"> | null | undefined, преф: string) => u?.artifacts?.find((a) => a.startsWith(преф))?.slice(преф.length);
+export const играВЗалоге = (u: Pick<User, "artifacts"> | null | undefined) => найти(u, ПРЕФ_ИГРА) ?? null;
+export const какСнят = (u: Pick<User, "artifacts"> | null | undefined) => (найти(u, ПРЕФ_СНЯТ) as КакСнят | undefined) ?? null;
+function читатьJson<T>(u: Pick<User, "artifacts"> | null | undefined, преф: string): T | null {
+  const s = найти(u, преф);
+  if (!s) return null;
+  try { return JSON.parse(s); } catch { return null; }
+}
+export const базаЗалога = (u: Pick<User, "artifacts"> | null | undefined) => читатьJson<База>(u, ПРЕФ_БАЗА);
+export const прогрессЗалога = (u: Pick<User, "artifacts"> | null | undefined): Прогресс => ({ wl: 0, sk: 0, ...читатьJson<Прогресс>(u, ПРЕФ_ПРОГ) });
+
+/** Игра с самым высоким мастерством (слот не участвует). При равенстве — та, что раньше в списке. */
+export function лучшаяИгра(u: Pick<User, "mastery">): string {
+  let лучшая = ИГРЫ_МАСТЕРСТВА[0], xp = -1;
+  for (const id of ИГРЫ_МАСТЕРСТВА) {
+    const x = u.mastery?.[id]?.xp ?? 0;
+    if (x > xp) { xp = x; лучшая = id; }
+  }
+  return лучшая;
+}
+
+/** Заперта ли игра прямо сейчас (событие идёт, игра в залоге, залог не снят). */
+export function заперта(u: Pick<User, "artifacts"> | null | undefined, игра: string): boolean {
+  return идётМесть() && играВЗалоге(u) === игра && !какСнят(u);
+}
+
+/** Игрок платит процент: событие идёт, выбран «Платить процент» и задания ещё не выполнены. */
+export function наПроценте(u: Pick<User, "artifacts"> | null | undefined): boolean {
+  return идётМесть() && какСнят(u) === "debt";
+}
+
+// ---------- Задания (одинаковые для всех) ----------
+/** Уровень, до которого надо докачать другие игры: уровень игры в залоге на момент залога (не меньше 1). */
+export function уровеньЦели(u: Pick<User, "artifacts" | "mastery"> | null | undefined): number {
+  const игра = играВЗалоге(u);
+  const lvl = базаЗалога(u)?.lvl ?? (игра ? уровеньМастерства(u?.mastery?.[игра]?.xp ?? 0).уровень : 1);
+  return Math.max(1, lvl);
+}
+export function заданияИгрока(u: Pick<User, "artifacts" | "mastery">): Задание[] {
+  return [
+    { id: "wheel", цель: З.проигратьВКолесе },
+    { id: "skip", цель: З.пропуститьКарт },
+    { id: "duel", цель: З.соперниковДуэли },
+    { id: "mastery", цель: З.игрДокачать, уровень: уровеньЦели(u) },
+  ];
+}
+/** Сколько других игр уже на уровне цели или выше. */
+export function игрДокачано(u: Pick<User, "artifacts" | "mastery">): number {
+  const игра = играВЗалоге(u), цель = уровеньЦели(u);
+  return ИГРЫ_МАСТЕРСТВА.filter((g) => g !== игра && уровеньМастерства(u.mastery?.[g]?.xp ?? 0).уровень >= цель).length;
+}
+
+/** Сколько разных игроков вызвано на дуэль со ставкой от ставкаДуэли после начала события. */
+export async function соперниковСНачала(id: number, начало: number): Promise<number> {
+  const { data, error } = await supabase.from("duels").select("target_id, bet").eq("challenger_id", id)
+    .gte("created_at", new Date(начало).toISOString()).gte("bet", З.ставкаДуэли);
+  if (error) throw error;
+  return new Set((data ?? []).map((d: any) => d.target_id)).size;
+}
+
+/** Считать ли сейчас прогресс заданий (событие идёт, залог есть и не отработан). */
+function считаем(u: Pick<User, "artifacts"> | null | undefined) {
+  return идётМесть() && !!играВЗалоге(u) && какСнят(u) !== "tasks";
+}
+/**
+ * Добавка к прогрессу заданий для второго аргумента change (функция от игрока): wl — проиграно фишек на колесе,
+ * sk — пропущено карт. Если считать не нужно — undefined (change вызывается как обычно).
+ */
+export function добавитьПрогресс(u: Pick<User, "artifacts"> | null | undefined, поле: keyof Прогресс, n: number) {
+  if (n <= 0 || !считаем(u)) return undefined;
+  return (x: User) => {
+    const п = прогрессЗалога(x);
+    п[поле] += n;
+    return { artifacts: [...(x.artifacts ?? []).filter((a) => !a.startsWith(ПРЕФ_ПРОГ)), ПРЕФ_ПРОГ + JSON.stringify(п)] };
+  };
+}
+
+// ---------- Процент торговцу ----------
+type Доход = { chips?: number; tickets?: number; hearts?: number };
+const КЛЮЧ_ОТДАНО = `100hp_event_debt_${ИВЕНТ}`;
+let текущийИгрок: Pick<User, "artifacts"> | null = null;
+/** UserContext сообщает, кто сейчас играет (чтобы доля бралась без передачи игрока в каждую игру). */
+export function запомнитьИгрокаДляДоли(u: Pick<User, "artifacts"> | null) { текущийИгрок = u; }
+
+export function отданоТорговцу(): Required<Доход> {
+  try { return { chips: 0, tickets: 0, hearts: 0, ...JSON.parse(localStorage.getItem(КЛЮЧ_ОТДАНО) || "{}") }; } catch { return { chips: 0, tickets: 0, hearts: 0 }; }
+}
+
+/**
+ * Выигрыш с учётом «долговой расписки»: если игрок сидит на проценте, торговец забирает свою долю
+ * (процентДолга из config) от каждого положительного начисления. Возвращает то, что достанется игроку.
+ * Вызывать там, где игра начисляет выигрыш (слот, колесо, мини-игры).
+ */
+export function послеДолга<T extends Доход>(доход: T): T {
+  if (!наПроценте(текущийИгрок)) return доход;
+  const р = { ...доход };
+  const взято: Required<Доход> = { chips: 0, tickets: 0, hearts: 0 };
+  for (const к of ["chips", "tickets", "hearts"] as const) {
+    const x = доход[к] ?? 0;
+    if (x <= 0) continue;
+    // дробь — случайным округлением, чтобы с мелких выигрышей торговец тоже брал (в среднем ровно процентДолга)
+    const доля = Math.floor((x * П.процентДолга) / 100 + Math.random());
+    if (доля > 0) { (р as any)[к] = x - доля; взято[к] = доля; }
+  }
+  if (взято.chips || взято.tickets || взято.hearts) {
+    const всего = отданоТорговцу();
+    for (const к of ["chips", "tickets", "hearts"] as const) всего[к] += взято[к];
+    try { localStorage.setItem(КЛЮЧ_ОТДАНО, JSON.stringify(всего)); } catch {}
+    window.dispatchEvent(new CustomEvent("merchant-cut", { detail: взято }));
+  }
+  return р;
+}
+
+// ---------- Выходки торговца (в коде и events.json — «набеги») ----------
+/** Комиссия обмена с учётом выходки «Комиссия 50%»: не ниже комиссияНабега. */
+export function комиссияСНабегом(база: number): number {
+  return текущийНабег() === "commission" ? Math.max(база, П.комиссияНабега) : база;
+}
+/** Выходка «Комиссия 50%»: блэкджек не может снизить комиссию. */
+export const комиссияЗаперта = () => текущийНабег() === "commission";
+/** Выходка «Рекорды не платят»: надбавки за глобальный рекорд нет. */
+export const рекордыОтменены = () => текущийНабег() === "no-records";
+/** Делитель опыта мастерства (выходка «Мастерство втрое медленнее»). */
+export const делительМастерства = () => (текущийНабег() === "mastery-nerf" ? П.делительМастерства : 1);
+/** Цена прокачки и чёрного рынка с учётом выходки «Наценка 15%». */
+export const сНаценкой = (цена: number) => (текущийНабег() === "markup" ? Math.ceil((цена * (100 + П.наценкаПроц)) / 100) : цена);
+/** Множитель веса черепов на колесе (выходка «черепа на колесе»). */
+export const множительЧерепов = () => (текущийНабег() === "wheel-skulls" ? П.черепаНабегаМножитель : 1);
+
+// ---------- Хук залога для окна и списка игр ----------
+export interface СостояниеЗалога {
+  игра: string | null;
+  снят: КакСнят | null;
+  задания: (Задание & { сделано: number })[];
+  всеСделаны: boolean;
+  загрузка: boolean;
+  обновить: () => void;
+}
+
+/**
+ * Следит за залогом: при первом входе в событие выбирает игру и запоминает её уровень,
+ * считает прогресс заданий, а когда все задания выполнены — снимает залог (и рвёт расписку).
+ * change — из useUser.
+ */
+export function useЗалог(user: User | null, change: (d: any, e?: any) => Promise<void>, активен = true): СостояниеЗалога {
+  const { текущий } = useИвенты(5000);
+  const идёт = текущий?.id === ИВЕНТ;
+  const игра = играВЗалоге(user);
+  const снят = какСнят(user);
+  const база = базаЗалога(user);
+  const [дуэли, setДуэли] = useState<number | null>(null);
+  const [метка, setМетка] = useState(0);
+
+  // 1) Первый вход в событие: выбрать игру и запомнить её уровень
+  useEffect(() => {
+    if (!идёт || !user || !активен || (игра && база)) return;
+    change({}, (u: User) => {
+      const a = (u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_ИГРА) && !x.startsWith(ПРЕФ_БАЗА) && !x.startsWith(ПРЕФ_ПРОГ));
+      const и = играВЗалоге(u) ?? лучшаяИгра(u);
+      const б: База = базаЗалога(u) ?? { lvl: уровеньМастерства(u.mastery?.[и]?.xp ?? 0).уровень };
+      return { artifacts: [...a, ПРЕФ_ИГРА + и, ПРЕФ_БАЗА + JSON.stringify(б), ПРЕФ_ПРОГ + JSON.stringify(прогрессЗалога(u))] };
+    }).catch(() => {});
+  }, [идёт, user?.telegram_id, !!игра, !!база, активен]);
+
+  // 2) Дуэли считаются по таблице duels (раз в 20 секунд, пока открыто)
+  useEffect(() => {
+    if (!идёт || !user || !активен || !база || !текущий) return;
+    let отменено = false;
+    const загрузить = () => соперниковСНачала(user.telegram_id, текущий.начало).catch(() => 0).then((n) => { if (!отменено) setДуэли(n); });
+    загрузить();
+    const т = setInterval(загрузить, 20_000);
+    return () => { отменено = true; clearInterval(т); };
+  }, [идёт, user?.telegram_id, !!база, активен, метка]);
+
+  const п = прогрессЗалога(user);
+  const задания = user && игра ? заданияИгрока(user).map((з) => {
+    const сделано = з.id === "wheel" ? п.wl : з.id === "skip" ? п.sk : з.id === "duel" ? дуэли ?? 0 : игрДокачано(user);
+    return { ...з, сделано: Math.min(з.цель, сделано) };
+  }) : [];
+  const всеСделаны = задания.length > 0 && дуэли !== null && задания.every((з) => з.сделано >= з.цель);
+
+  // 3) Все задания выполнены — залог снят «заданиями» (расписка рвётся)
+  useEffect(() => {
+    if (!идёт || !всеСделаны || снят === "tasks" || !user) return;
+    change({}, (u: User) => ({ artifacts: [...(u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_СНЯТ)), ПРЕФ_СНЯТ + "tasks"] })).catch(() => {});
+  }, [идёт, всеСделаны, снят]);
+
+  return { игра, снят, задания, всеСделаны, загрузка: дуэли === null && !!база, обновить: () => setМетка((м) => м + 1) };
+}
+
+/** «Платить процент»: игра открывается сразу, торговец берёт долю выигрышей до конца события. */
+export function платитьПроцент(change: (d: any, e?: any) => Promise<void>) {
+  return change({}, (u: User) => ({
+    artifacts: [...(u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_СНЯТ)), ПРЕФ_СНЯТ + "debt"],
+  }));
+}

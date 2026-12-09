@@ -7,6 +7,7 @@ import { стат } from "../lib/stats";
 import { звук } from "../lib/sound";
 import { useNoSwipes } from "../lib/useNoSwipes";
 import { useUser } from "../store/UserContext";
+import { послеДолга } from "../lib/merchant"; // «Месть торговца»: доля с выигрыша, если игрок на проценте
 import { бонусЗарплатыПроц } from "../game/effects";
 import { useMastery, сБонусом } from "../lib/useMastery";
 import { спиральныйПереход } from "../lib/spiralTransition";
@@ -276,12 +277,12 @@ export default function Match3() {
     let предупреждение: string | undefined;
     try {
       начислитьМастерство(награда.итого);
-      await изменить({ chips: награда.итого }, н > рекорд ? { best_match3: н } : {});
+      await изменить(послеДолга({ chips: награда.итого }), н > рекорд ? { best_match3: н } : {});
     } catch (e: any) {
       if (н > рекорд && String(e?.message).includes("best_match3")) {
         try {
           начислитьМастерство(награда.итого);
-          await изменить({ chips: награда.итого });
+          await изменить(послеДолга({ chips: награда.итого }));
           предупреждение = Т.предупреждения.match3;
         } catch { сохранилось = false; }
       } else { сохранилось = false; }

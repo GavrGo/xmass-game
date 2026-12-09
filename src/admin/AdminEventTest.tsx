@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { РАСПИСАНИЕ, тестИвента, задатьТест, type IdИвента } from "../lib/events";
+import { РАСПИСАНИЕ, тестИвента, задатьТест, ВИДЫ_НАБЕГОВ, type IdИвента, type ВидНабега } from "../lib/events";
 import { Т } from "../texts";
+import { useUser } from "../store/UserContext";
 
 const ТТ = Т.ивенты.тест;
 
 // Админка, вкладка «Рассылка»: включить ивент только на этом устройстве, чтобы посмотреть оформление.
 export default function ТестИвентов() {
+  const { change } = useUser();
+  // Залог хранится в профиле (artifacts): сбросить, чтобы снова увидеть печать и окно «Залог»
+  const сброситьЗалог = () => change({}, (u: any) => ({ artifacts: (u.artifacts ?? []).filter((a: string) => !/^seal(-base|-free)?:angry-merchant:/.test(a)) })).catch(() => {});
   const [тест, setТест] = useState(тестИвента());
-  const задать = (id: IdИвента | null, режим?: "анонс" | "идёт" | "итог") => { задатьТест(id, режим); setТест(тестИвента()); };
+  const задать = (id: IdИвента | null, режим?: "анонс" | "идёт" | "итог", набег?: ВидНабега) => { задатьТест(id, режим, набег); setТест(тестИвента()); };
   const дата = (мс: number) => new Date(мс).toLocaleString("ru-RU", { timeZone: "Europe/Moscow", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   return (
     <div className="card mt-4 p-3">
@@ -27,6 +31,19 @@ export default function ТестИвентов() {
                 </button>
               ))}
             </div>
+            {и.набеги.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {ВИДЫ_НАБЕГОВ.map((в) => (
+                  <button key={в} onClick={() => задать(и.id, "идёт", в)}
+                    className={`rounded-lg px-2 py-1 text-[11px] font-bold ${тест?.id === и.id && тест.набег === в ? "bg-red-600 text-white" : "bg-white/10 text-white/70"}`}>
+                    ⚔️ {Т.ивенты.набеги[в]}
+                  </button>
+                ))}
+              </div>
+            )}
+            {и.id === "angry-merchant" && (
+              <button onClick={() => { сброситьЗалог(); }} className="mt-2 w-full rounded-lg bg-white/10 py-1.5 text-[11px] font-bold text-white/70">{ТТ.сброситьЗалог}</button>
+            )}
           </div>
         ))}
       </div>

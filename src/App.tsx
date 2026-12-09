@@ -23,6 +23,8 @@ import { загрузитьСписокФайлов, useПредзагрузка
 import { звук } from "./lib/sound";
 import { запуститьУчётВремени } from "./lib/stats";
 import { обработатьПросроченные } from "./api/duels";
+import { ЗапертаяИгра, ДоляТорговца } from "./components/MerchantSeal";
+import { запомнитьИгрокаДляДоли } from "./lib/merchant";
 
 const Центр = ({ children }: { children: React.ReactNode }) => (
   <div className="flex h-screen items-center justify-center p-6 text-center">{children}</div>
@@ -40,6 +42,7 @@ function Game() {
   }, []);
 
   const игрокЕсть = !!user;
+  useEffect(() => { запомнитьИгрокаДляДоли(user); }, [user]); // «Месть торговца»: доля с выигрышей
   useEffect(() => {
     if (!игрокЕсть) return;
     забытьКодДоступа();
@@ -58,14 +61,16 @@ function Game() {
   if (!user) return <Onboarding />; // новый игрок → онбординг
 
   return (
+    <>
+    <ДоляТорговца />
     <Routes>
-      {/* Игры на весь экран, без нижнего меню */}
-      <Route path="/games/ksuha-run" element={<KsuhaRun />} />
-      <Route path="/games/puzzle" element={<Puzzle />} />
-      <Route path="/games/match3" element={<Match3 />} />
-      <Route path="/games/jira" element={<JiraFight />} />
-      <Route path="/games/babka" element={<Babka />} />
-      <Route path="/games/drift-boss" element={<DriftBoss />} />
+      {/* Игры на весь экран, без нижнего меню. ЗапертаяИгра — игра в залоге у торговца (ивент «Месть торговца») */}
+      <Route path="/games/ksuha-run" element={<ЗапертаяИгра игра="ksuha"><KsuhaRun /></ЗапертаяИгра>} />
+      <Route path="/games/puzzle" element={<ЗапертаяИгра игра="puzzle"><Puzzle /></ЗапертаяИгра>} />
+      <Route path="/games/match3" element={<ЗапертаяИгра игра="match3"><Match3 /></ЗапертаяИгра>} />
+      <Route path="/games/jira" element={<ЗапертаяИгра игра="jira"><JiraFight /></ЗапертаяИгра>} />
+      <Route path="/games/babka" element={<ЗапертаяИгра игра="babka"><Babka /></ЗапертаяИгра>} />
+      <Route path="/games/drift-boss" element={<ЗапертаяИгра игра="drift"><DriftBoss /></ЗапертаяИгра>} />
       <Route path="/blackjack" element={<Blackjack />} />
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
@@ -76,6 +81,7 @@ function Game() {
       </Route>
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
+    </>
   );
 }
 

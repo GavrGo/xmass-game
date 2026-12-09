@@ -7,9 +7,12 @@ import { шансБесплатнойКрутки, бонусВремениСе�
 import { звук } from "../lib/sound";
 import { Т } from "../texts";
 import { журнал } from "../lib/activity";
+import { сНаценкой, useНабег } from "../lib/merchant";
+import { ЦенаСНаценкой } from "../components/MerchantSeal";
 
 export default function Upgrades() {
   const { user, change } = useUser();
+  useНабег(); // «Месть торговца»: наценка на прокачку
   const [занят, setЗанят] = useState(false);
   const [ошибка, setОшибка] = useState("");
   if (!user) return null;
@@ -17,7 +20,7 @@ export default function Upgrades() {
   const купить = async (ключ: КлючПрокачки) => {
     const колонка = КОЛОНКА_УРОВНЯ[ключ];
     const уровень = user[колонка];
-    const цена = ценаСледующегоУровня(ключ, уровень);
+    const цена = сНаценкой(ценаСледующегоУровня(ключ, уровень));
     if (занят || уровень >= ПРОКАЧКИ[ключ].максУровень || user.chips < цена) return;
     setЗанят(true);
     setОшибка("");
@@ -53,7 +56,7 @@ export default function Upgrades() {
           const ур = user[КОЛОНКА_УРОВНЯ[ключ]];
           const макс = ур >= п.максУровень;
           const цена = ценаСледующегоУровня(ключ, ур);
-          const хватает = user.chips >= цена;
+          const хватает = user.chips >= сНаценкой(цена);
           return (
             <div key={ключ} className="card flex items-center gap-3 p-3.5">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface2 text-3xl">
@@ -79,7 +82,7 @@ export default function Upgrades() {
                   className="btn btn-primary flex shrink-0 items-center gap-1.5 !rounded-xl !px-3 !py-2 text-sm"
                 >
                   <Иконка имя="фишки" размер={16} />
-                  {цена}
+                  <ЦенаСНаценкой цена={цена} />
                 </button>
               )}
             </div>

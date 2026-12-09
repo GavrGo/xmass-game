@@ -5,7 +5,8 @@ import расписание from "../events.json";
 import { ИВЕНТЫ } from "../config";
 
 export type IdИвента = "golden-slot" | "angry-merchant" | "fair" | "bounty";
-export type ВидНабега = "exchange-closed" | "wheel-skulls" | "commission";
+export type ВидНабега = "exchange-closed" | "wheel-skulls" | "commission" | "no-records" | "mastery-nerf" | "markup";
+export const ВИДЫ_НАБЕГОВ: ВидНабега[] = ["exchange-closed", "commission", "wheel-skulls", "no-records", "mastery-nerf", "markup"];
 export interface Набег { id: string; вид: ВидНабега; начало: number; конец: number }
 export interface Ивент { id: IdИвента; враг: boolean; анонс: number; начало: number; конец: number; набеги: Набег[] }
 
@@ -31,16 +32,20 @@ export async function синхронизироватьВремя() {
 
 // ---------- Тестовый режим для админа: ивент «как будто идёт» или «в анонсе» прямо сейчас ----------
 const КЛЮЧ_ТЕСТА = "100hp_event_test";
-type Тест = { id: IdИвента; режим: "анонс" | "идёт" | "итог"; с: number };
+type Тест = { id: IdИвента; режим: "анонс" | "идёт" | "итог"; с: number; набег?: ВидНабега };
 function прочитатьТест(): Тест | null {
   try { return JSON.parse(localStorage.getItem(КЛЮЧ_ТЕСТА) || "null"); } catch { return null; }
 }
 export function тестИвента(): Тест | null { return прочитатьТест(); }
-export function задатьТест(id: IdИвента | null, режим: Тест["режим"] = "идёт") {
+export function задатьТест(id: IdИвента | null, режим: Тест["режим"] = "идёт", набег?: ВидНабега) {
   try {
     if (!id) localStorage.removeItem(КЛЮЧ_ТЕСТА);
     else {
-      localStorage.setItem(КЛЮЧ_ТЕСТА, JSON.stringify({ id, режим, с: сейчас() }));
+      // набег в тесте: ивент идёт, и набег этого вида начался только что (окно ивента не показываем заново)
+      const прошлый = прочитатьТест();
+      const с = набег && прошлый?.id === id && прошлый.режим === "идёт" ? прошлый.с : сейчас();
+      localStorage.setItem(КЛЮЧ_ТЕСТА, JSON.stringify({ id, режим, с, набег, сНабега: сейчас() }));
+      if (набег) { уведомить(); return; }
       // сбрасываем «уже видел», чтобы окно показалось снова (итоги показываются тем, кто видел старт)
       if (режим === "итог") localStorage.setItem(ключ("seen", id), "1");
       else localStorage.removeItem(ключ("seen", id));
@@ -59,6 +64,10 @@ function расписаниеСТестом(): Ивент[] {
     if (тест.режим === "анонс") return { ...и, анонс: тест.с - 1000, начало: тест.с + 3 * 3600_000, конец: тест.с + 3 * 3600_000 + длит };
     if (тест.режим === "итог") return { ...и, анонс: тест.с - 2 * длит, начало: тест.с - длит - 1000, конец: тест.с - 1000 };
     const сдвинуть = тест.с - 1000 - и.начало;
+    if (тест.набег) {
+      const сН = (тест as any).сНабега ?? тест.с;
+      return { ...и, анонс: и.анонс + сдвинуть, начало: тест.с - 1000, конец: тест.с - 1000 + длит, набеги: [{ id: "test", вид: тест.набег, начало: сН - 1000, конец: сН + 3 * 3600_000 }] };
+    }
     return { ...и, анонс: и.анонс + сдвинуть, начало: тест.с - 1000, конец: тест.с - 1000 + длит, набеги: и.набеги.map((н) => ({ ...н, начало: н.начало + сдвинуть, конец: н.конец + сдвинуть })) };
   });
 }

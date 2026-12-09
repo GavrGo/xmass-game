@@ -528,6 +528,61 @@ html, body { overflow-x: hidden; }
 .event-bar-raid { background: linear-gradient(90deg, #7a0a00, #3a0000); border-color: #ff4a3a; color: #fff; animation: event-raid 1s ease-in-out infinite; }
 @keyframes event-raid { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,40,20,0); } 50% { box-shadow: 0 0 18px 2px rgba(255,40,20,.7); } }
 
+/* Бегущая строка: не влезает — плавно туда и обратно, с паузами по краям */
+.marquee { display: block; overflow: hidden; white-space: nowrap; }
+.marquee-text { display: inline-block; }
+.marquee-on { -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 10px), transparent); }
+.marquee-on .marquee-text { animation: marquee var(--dur, 5s) ease-in-out infinite alternate; }
+@keyframes marquee { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--dx)); } }
+
+/* Выходка торговца: плашка-«проклятая карта» — рамка как у карты, глитч, зловещая аура */
+.curse-bar { padding: 5px 12px 5px 8px; color: #ffd9dc; isolation: isolate;
+  background: radial-gradient(120% 140% at 0% 50%, rgba(160,0,40,.55), transparent 60%), linear-gradient(100deg, #1c0409, #2d0812 45%, #12030a);
+  border: 1px solid rgba(255,46,80,.65); outline: 1px solid rgba(255,120,140,.22); outline-offset: -4px;
+  animation: curse-aura 2.6s ease-in-out infinite; }
+.curse-bar::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px); animation: curse-scan 6s linear infinite; }
+.curse-bar::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(180deg, transparent 38%, rgba(255,0,70,.35) 38% 44%, transparent 44% 61%, rgba(0,220,255,.22) 61% 64%, transparent 64%);
+  opacity: 0; animation: curse-glitch 3.7s steps(1) infinite; }
+@keyframes curse-aura { 0%, 100% { box-shadow: 0 0 10px rgba(255,20,60,.35), 0 0 26px rgba(120,0,40,.35), inset 0 0 14px rgba(90,0,25,.7); } 50% { box-shadow: 0 0 16px rgba(255,20,60,.6), 0 0 38px rgba(150,0,50,.5), inset 0 0 20px rgba(130,0,35,.8); } }
+@keyframes curse-scan { to { background-position: 0 60px; } }
+@keyframes curse-glitch { 0%, 100% { opacity: 0; transform: none; } 71% { opacity: 1; transform: translateX(-6px); } 72% { opacity: .7; transform: translateX(5px) scaleY(1.3); } 73% { opacity: 0; } 88% { opacity: .8; transform: translateX(3px); } 89% { opacity: 0; } }
+.curse-sigil { font-size: 18px; line-height: 1; filter: drop-shadow(0 0 6px rgba(255,30,60,.9)); animation: curse-sigil 2.6s ease-in-out infinite; }
+@keyframes curse-sigil { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.12) rotate(-6deg); } 52% { transform: scale(1.05) rotate(4deg); opacity: .7; } 54% { opacity: 1; } }
+.curse-label { display: block; font-size: 8.5px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; line-height: 1.1; color: rgba(255,120,140,.75); }
+.curse-title { font-size: 13.5px; font-weight: 900; line-height: 1.25; color: #fff; }
+.curse-title .marquee-text { text-shadow: 0 0 8px rgba(255,40,80,.6); animation-name: marquee, curse-rgb; animation-duration: var(--dur, 5s), 3.7s; animation-timing-function: ease-in-out, steps(1); animation-direction: alternate, normal; animation-iteration-count: infinite, infinite; }
+.curse-title:not(.marquee-on) .marquee-text { animation: curse-rgb 3.7s steps(1) infinite; }
+@keyframes curse-rgb { 0%, 100% { text-shadow: 0 0 8px rgba(255,40,80,.6); } 71% { text-shadow: -2px 0 rgba(255,0,70,.9), 2px 0 rgba(0,230,255,.8); } 73% { text-shadow: 0 0 8px rgba(255,40,80,.6); } 88% { text-shadow: 1px 0 rgba(255,0,70,.9), -1px 0 rgba(0,230,255,.7); } 89% { text-shadow: 0 0 8px rgba(255,40,80,.6); } }
+.curse-timer { font-size: 12px; font-weight: 800; color: #ff9aa6; }
+/* Наценка торговца: старая цена мелкая и зачёркнута «от руки», под ней новая */
+.price-old { position: relative; display: inline-block; padding: 0 1px; opacity: .65; }
+.price-old::after { content: ""; position: absolute; left: -2px; right: -2px; top: 15%; bottom: 5%; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2040%2010%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M1%207.2%20C7%206.1%2011%205.2%2017%204.9%20S29%203.6%2039%202.4%22%20fill%3D%22none%22%20stroke%3D%22%23ff4d4d%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M3%207.9%20C12%206.4%2024%204.6%2037.5%203.3%22%20fill%3D%22none%22%20stroke%3D%22%23ff4d4d%22%20stroke-width%3D%22.7%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.7%22/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.price-up { margin-top: 1px; }
+/* Перечёркнутый бонус за рекорд в выходку «Рекорды не платят» */
+/* «Рекорды не платят»: плашка +20% сломана пополам и не блестит, блок рекорда погас и в цепях */
+.record-broken { background: none !important; border-color: transparent !important; box-shadow: none !important; }
+.record-half { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: inherit;
+  background: linear-gradient(110deg, #6b4a12, #8a6a22 40%, #5c3f0e); color: #2a1a05; border: 1px solid #7a6531;
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.35), 0 3px 6px rgba(0,0,0,.5); filter: saturate(.55) brightness(.8); }
+.record-half-l { clip-path: polygon(0 0, 53% 0, 46% 28%, 56% 52%, 45% 76%, 52% 100%, 0 100%); transform: translate(-4px, 2px) rotate(-8deg); }
+.record-half-r { clip-path: polygon(53% 0, 100% 0, 100% 100%, 52% 100%, 45% 76%, 56% 52%, 46% 28%); transform: translate(5px, -1px) rotate(7deg); }
+.record-dead { filter: grayscale(.9) brightness(.6); }
+.record-dead-text { filter: grayscale(1); opacity: .45; }
+.record-chains .seal-chain { height: 14px; margin-top: -7px; background-size: 22px 14px; }
+.record-chains .seal-chain-a { transform: rotate(14deg); }
+.record-chains .seal-chain-b { transform: rotate(-14deg); }
+
+/* «Мастерство втрое медленнее»: полоска мастерства зловещая — кровавая, тускнеет, по ней ползут тени назад, красная аура */
+.mastery-cursed { position: relative; box-shadow: 0 0 0 1px rgba(255,40,60,.65), 0 0 10px rgba(255,20,50,.55); animation: curse-aura 2.6s ease-in-out infinite; }
+.mastery-cursed > div { background: linear-gradient(90deg, #3a000c, #9e0c26 60%, #ff3b55) !important; animation: mastery-drain 2.2s ease-in-out infinite; }
+.mastery-cursed::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(115deg, transparent 0 7px, rgba(0,0,0,.5) 7px 10px); animation: mastery-crawl 1.4s linear infinite; }
+@keyframes mastery-drain { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(.55); } 90% { opacity: 1; } 91% { opacity: .45; } 92% { opacity: 1; } }
+@keyframes mastery-crawl { from { background-position: 0 0; } to { background-position: -40px 0; } }
+
 /* Окно ивента */
 .event-backdrop { animation: event-fade .25s ease-out both; }
 @keyframes event-fade { from { opacity: 0; } }
@@ -597,6 +652,70 @@ html, body { overflow-x: hidden; }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 60px)) scale(.8) rotateY(var(--rot)); }
 }
 
+/* ============ МЕСТЬ ТОРГОВЦА (src/lib/merchant.ts, MerchantSeal.tsx) ============ */
+/* Карточка игры в залоге: серая, цепи крест-накрест, сургучная печать */
+.seal-card { box-shadow: inset 0 0 0 1px rgba(255,74,58,.35); }
+.seal-card img, .seal-card > :not(:first-child) { filter: grayscale(1) brightness(.7); }
+.seal-overlay { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.seal-chain { position: absolute; left: -25%; right: -25%; top: 50%; height: 16px; margin-top: -8px;
+  /* звено цепи (SVG): кольцо «плашмя» + звено «ребром», повторяется по линии */
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2226%22%20height%3D%2216%22%20viewBox%3D%220%200%2026%2016%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23f4f4f8%22/%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23a9a9b4%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234a4a54%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cellipse%20cx%3D%228%22%20cy%3D%228%22%20rx%3D%227.2%22%20ry%3D%225.4%22%20fill%3D%22none%22%20stroke%3D%22%2324242a%22%20stroke-width%3D%223.6%22/%3E%3Cellipse%20cx%3D%228%22%20cy%3D%228%22%20rx%3D%227.2%22%20ry%3D%225.4%22%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-width%3D%222.4%22/%3E%3Crect%20x%3D%2212%22%20y%3D%226%22%20width%3D%2215%22%20height%3D%224%22%20rx%3D%222%22%20fill%3D%22url%28%23g%29%22%20stroke%3D%22%2324242a%22%20stroke-width%3D%22.8%22/%3E%3C/svg%3E") 0 0 / 26px 16px repeat-x;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.85)); }
+.seal-chain-a { transform: rotate(38deg); }
+.seal-chain-b { transform: rotate(-38deg); }
+.seal-wax { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; transform: translate(-50%, -50%); border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  background: radial-gradient(circle at 35% 30%, #ff6a55, #b3140a 55%, #6e0703); box-shadow: 0 3px 8px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.4), inset 0 2px 3px rgba(255,180,160,.4);
+  display: flex; align-items: center; justify-content: center; }
+.seal-wax span { font-size: 22px; font-weight: 900; color: #6e0703; text-shadow: 0 1px 0 rgba(255,150,130,.5); }
+/* Снятие: цепи разлетаются, печать трескается и падает */
+.seal-broken .seal-chain-a { animation: seal-chain-a .7s cubic-bezier(.3,0,.8,.4) forwards; }
+.seal-broken .seal-chain-b { animation: seal-chain-b .7s cubic-bezier(.3,0,.8,.4) forwards; }
+@keyframes seal-chain-a { to { transform: rotate(60deg) translate(40%, 80px); opacity: 0; } }
+@keyframes seal-chain-b { to { transform: rotate(-60deg) translate(-40%, 80px); opacity: 0; } }
+.seal-broken .seal-wax { animation: seal-wax 1s ease-in forwards; }
+@keyframes seal-wax { 0% { transform: translate(-50%, -50%) scale(1); } 20% { transform: translate(-50%, -50%) scale(1.25) rotate(-8deg); filter: brightness(1.6); } 100% { transform: translate(-50%, 120%) scale(.6) rotate(40deg); opacity: 0; } }
+.seal-spark { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: #ffd27a; box-shadow: 0 0 8px 2px #ff8a3a; animation: seal-spark .7s ease-out forwards; }
+@keyframes seal-spark { 0% { transform: translate(-50%, -50%); opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))); opacity: 0; } }
+.seal-freed { position: relative; height: 110px; overflow: hidden; border-radius: 14px; }
+.seal-tag { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 6; margin: 0 auto; width: max-content; border-radius: 6px; padding: 2px 8px; font-size: 10px; font-weight: 900; letter-spacing: .12em; color: #fff; background: #b3140a; box-shadow: 0 2px 6px rgba(0,0,0,.6); transform: rotate(-4deg); }
+
+/* Окно «Залог» */
+.seal-modal { border-radius: 24px 24px 0 0; background: linear-gradient(180deg, #2a0f0c, #160a09 40%); border: 1px solid rgba(255,74,58,.45); box-shadow: 0 0 40px rgba(255,40,20,.25); animation: seal-up .45s cubic-bezier(.2,1.2,.4,1) both; }
+@media (min-width: 640px) { .seal-modal { border-radius: 24px; } }
+@keyframes seal-up { from { transform: translateY(40%); opacity: 0; } }
+.seal-merchant { filter: drop-shadow(0 0 14px rgba(255,40,20,.5)); animation: seal-merchant 3s ease-in-out infinite; }
+@keyframes seal-merchant { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.seal-bubble { position: relative; border-radius: 14px 14px 14px 4px; background: rgba(255,255,255,.08); padding: 8px 10px; font-size: 13px; line-height: 1.3; color: #ffd9d2; }
+.seal-btn { border-radius: 12px; padding: 10px; font-weight: 800; font-size: 14px; }
+.seal-btn:disabled { opacity: .45; }
+.seal-btn-pay { color: #2a1a00; background: linear-gradient(180deg, #FFE27A, #F5B400); box-shadow: 0 3px 0 #a26f00; }
+.seal-btn-debt { color: #fff; background: linear-gradient(180deg, #ff6a55, #b3140a); box-shadow: 0 3px 0 #6e0d00; }
+.seal-btn:not(:disabled):active { transform: translateY(2px); box-shadow: none; }
+.seal-task-done { opacity: .5; }
+.seal-task-done .seal-task-text { text-decoration: line-through; text-decoration-color: rgba(255,255,255,.5); color: rgba(255,255,255,.6); }
+.seal-debt-note { border-radius: 12px; border: 1px dashed rgba(255,90,70,.6); padding: 8px; text-align: center; font-size: 13px; font-weight: 700; color: #ff9b8a; }
+
+/* «−N торговцу» */
+.merchant-cut { display: flex; align-items: center; gap: 8px; border-radius: 999px; padding: 4px 12px 4px 6px; font-size: 14px; font-weight: 800; color: #ffb3a8; background: rgba(40,0,0,.85); border: 1px solid rgba(255,74,58,.5); box-shadow: 0 4px 14px rgba(0,0,0,.5); animation: merchant-cut 2.2s ease-in-out both; }
+@keyframes merchant-cut { 0% { opacity: 0; transform: translateY(14px) scale(.9); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; transform: translateY(-4px); } 100% { opacity: 0; transform: translateY(-24px); } }
+
+/* Набеги */
+.raid-flash { background: radial-gradient(circle at 50% 40%, rgba(255,40,20,.55), rgba(120,0,0,.35) 60%, rgba(60,0,0,.2)); animation: raid-flash .9s ease-out forwards; }
+@keyframes raid-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+.raid-vignette { box-shadow: inset 0 0 90px rgba(255,20,0,.45); animation: event-atmo-glow 1.6s ease-in-out infinite; }
+.raid-tag { border-radius: 10px; padding: 5px 14px; font-size: 12px; font-weight: 900; color: #fff; background: linear-gradient(100deg, #1c0409, #2d0812 45%, #12030a); border: 1px solid rgba(255,46,80,.65); outline: 1px solid rgba(255,120,140,.22); outline-offset: -4px; animation: curse-aura 2.6s ease-in-out infinite; }
+.raid-shutters { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: #201a1a; animation: raid-shutters .6s cubic-bezier(.5,0,.6,1.4) both; }
+/* Гаражная дверь: тёмные ламели чуть светлее фона, у каждой блик сверху и тень снизу, по низу — ручка-планка */
+.raid-shutters-slats { position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, transparent calc(100% - 14px), #3a3030 calc(100% - 14px), #2a2222 calc(100% - 4px), #151010 calc(100% - 4px)),
+    repeating-linear-gradient(180deg, #3b3232 0 1px, #2c2525 1px 13px, #231d1d 13px 16px, #120e0e 16px 18px); }
+@keyframes raid-shutters { from { transform: translateY(-100%); } }
+.raid-commission { display: inline-block; font-weight: 900; color: #ff5a45; animation: raid-commission .5s ease-in-out infinite; }
+@keyframes raid-commission { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-1px) rotate(-2deg); } 75% { transform: translateX(1px) rotate(2deg); } }
+.event-banner-merchant { position: absolute; left: 50%; bottom: 0; height: 92%; width: auto; transform: translateX(-50%); filter: drop-shadow(0 0 24px rgba(255,40,20,.7)) saturate(1.1); animation: event-merchant-in .8s cubic-bezier(.2,1,.3,1) both; }
+@keyframes event-merchant-in { from { opacity: 0; transform: translate(-50%, 14%) scale(.92); filter: brightness(0) drop-shadow(0 0 24px rgba(255,40,20,.7)); } }
+
 @media (prefers-reduced-motion: reduce) {
   .bcard-holo, .bcard-foil, .bcard-shine, .bcard-twinkle, .bcard-smoke, .bcard-eye, .bcard-float, .boost-swirl, .bcard-проклятый, .bcard-aura, .bcard-scan, .bcard-ember, .bcard-glitch { animation: none !important; }
   /* Дуэль и колесо: без полётов, тряски и частиц — элементы сразу на своих местах */
@@ -606,6 +725,8 @@ html, body { overflow-x: hidden; }
   /* Ивенты: без бегущих бликов, частиц и тряски */
   [class*="event-"], .golden-notch::after, .golden-halo, .golden-shine, .golden-badge, .golden-num { animation: none !important; }
   .event-dust, .golden-coin, .golden-ring, .event-flash, .golden-shine { display: none !important; }
+  [class*="seal-"], [class*="raid-"], .merchant-cut, .event-banner-merchant, .curse-bar, .curse-bar::after, .curse-sigil, .curse-title .marquee-text, .mastery-cursed, .mastery-cursed > div, .mastery-cursed::after { animation: none !important; }
+  .seal-spark, .raid-flash { display: none !important; }
 }
 
 /* Экранная клавиатура открыта (src/lib/keyboard.ts): нижнее меню не лезет поверх поля ввода */

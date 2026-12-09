@@ -9,6 +9,7 @@ import { звук } from "../lib/sound";
 import { стат } from "../lib/stats";
 import { useNoSwipes } from "../lib/useNoSwipes";
 import { useUser } from "../store/UserContext";
+import { послеДолга } from "../lib/merchant"; // «Месть торговца»: доля с выигрыша, если игрок на проценте
 import { useMastery, сБонусом } from "../lib/useMastery";
 import { ДЖИРА_ФАЙТ as К } from "../config";
 import { getGlobalRecord, Рекорд } from "../api/users";
@@ -113,7 +114,7 @@ export default function JiraFight() {
       const { change: изменить } = свежее.current;
       try {
         начислитьМастерство(сумма);
-        await изменить({ chips: сумма }, extra);
+        await изменить(послеДолга({ chips: сумма }), extra);
         сессия.current.фишек += сумма;
         сессия.current.сырых += базовая;
         setФишекСессии(сессия.current.фишек);
@@ -122,7 +123,7 @@ export default function JiraFight() {
         if (Object.keys(extra).length && String(e?.message).includes("best_jira_level")) {
           try {
             начислитьМастерство(сумма);
-            await изменить({ chips: сумма });
+            await изменить(послеДолга({ chips: сумма }));
             сессия.current.фишек += сумма;
         сессия.current.сырых += базовая;
             setФишекСессии(сессия.current.фишек);

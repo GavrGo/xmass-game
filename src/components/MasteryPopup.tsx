@@ -7,6 +7,7 @@ import { бонусНаУровне, подсказкаТребования } fr
 import type { Мастерство } from "../lib/useMastery";
 import type { Навык } from "../game/skills";
 import { ИконкаНавыка } from "./Icon";
+import { useКлассМастерства } from "./MerchantSeal";
 
 interface Props {
   название: string;
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export default function MasteryPopup({ название, инфо, держатель, навыки, onClose }: Props) {
+  const классМастерства = useКлассМастерства(); // «Месть торговца»: мастерство замедлено
   // Уровней много (150) — при открытии прокручиваем список к текущему уровню.
   const текущаяСтрока = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
@@ -41,7 +43,7 @@ export default function MasteryPopup({ название, инфо, держат�
             <span>Ур. {инфо.уровень} из {МАСТЕРСТВО.максУровень}</span>
             <span className="tabular-nums">+{инфо.процент}%</span>
           </div>
-          <div className="mb-4 h-2.5 overflow-hidden rounded-full bg-black/40 ring-1 ring-white/10">
+          <div className={`mb-4 h-2.5 overflow-hidden rounded-full bg-black/40 ring-1 ring-white/10 ${классМастерства}`}>
             <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 transition-[width] duration-500" style={{ width: `${Math.round(инфо.прогресс * 100)}%` }} />
           </div>
           <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto pr-1 text-left text-xs">

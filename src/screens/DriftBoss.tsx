@@ -5,6 +5,7 @@ import GameMenu from "../components/GameMenu";
 import GameResult from "../components/GameResult";
 import ExitButton from "../components/ExitButton";
 import { useUser } from "../store/UserContext";
+import { послеДолга } from "../lib/merchant"; // «Месть торговца»: доля с выигрыша, если игрок на проценте
 import { useMastery, сБонусом } from "../lib/useMastery";
 import { useNoSwipes } from "../lib/useNoSwipes";
 import { стат } from "../lib/stats";
@@ -1227,12 +1228,12 @@ export default function DriftBoss() {
     try {
       начислитьМастерство(награда.итого);
       const записьРекорда = рекорд.значение !== null ? { best_drift_boss: рекорд.значение } : {};
-      if (награда.итого > 0 || новыйРекорд) await изменить({ chips: награда.итого }, записьРекорда);
+      if (награда.итого > 0 || новыйРекорд) await изменить(послеДолга({ chips: награда.итого }), записьРекорда);
       setИтог((x) => (x ? { ...x, сохранение: "готово" } : x));
     } catch (e: any) {
       if (новыйРекорд && String(e?.message).includes("best_drift_boss")) {
         try {
-          await изменить({ chips: награда.итого });
+          await изменить(послеДолга({ chips: награда.итого }));
           setИтог((x) => (x ? { ...x, сохранение: "готово", предупреждение: Т.предупреждения.дрифт } : x));
         } catch (e2: any) {
           setИтог((x) => (x ? { ...x, сохранение: "ошибка", текстОшибки: e2?.message } : x));

@@ -7,13 +7,42 @@ import Эм from "../components/Emoji";
 import { инфоМастерства } from "../game/mastery";
 import LockIcon from "../components/LockIcon";
 import { useRecordHolders } from "../lib/useMastery";
+import { useState, useEffect, useRef } from "react";
+import { useЗалог, заперта, useНабег } from "../lib/merchant";
+import { ПлашкаРекорда, useКлассМастерства } from "../components/MerchantSeal";
+import { useИвенты } from "../lib/events";
+import { Печать, ОкноЗалога } from "../components/MerchantSeal";
+import { трясти } from "../lib/juice";
+import { хаптик } from "../lib/haptic";
 
 // Список мини-игр: сетка карточек в 2 колонки (по макету).
 // Обложка: public/assets/ui/game-<id>.png. Нет файла — большой эмодзи.
 // Чтобы добавить новую игру — добавьте ещё один объект в список ниже.
 export default function MiniGames() {
-  const { user } = useUser();
+  const { user, change } = useUser();
   const держатели = useRecordHolders();
+  // «Месть торговца»: игра в залоге — цепи и печать, тап открывает окно «Залог»
+  useИвенты(5000);
+  const залог = useЗалог(user, change);
+  const рекордыСняты = useНабег() === "no-records";
+  const классМастерства = useКлассМастерства();
+  const [окно, setОкно] = useState(false);
+  const [разбить, setРазбить] = useState<string | null>(null);
+  const карточки = useRef<Record<string, HTMLElement | null>>({});
+  const былаЗаперта = useRef<string | null>(null);
+  const запертаИгра = user && залог.игра && заперта(user, залог.игра) ? залог.игра : null;
+  const ждётРазбития = useRef<string | null>(null);
+  useEffect(() => {
+    // залог только что сняли (в окне или заданиями) — цепи лопаются на карточке (когда окно закрыто, чтобы было видно)
+    if (былаЗаперта.current && !запертаИгра) ждётРазбития.current = былаЗаперта.current;
+    былаЗаперта.current = запертаИгра;
+    if (!окно && ждётРазбития.current) {
+      const id = ждётРазбития.current; ждётРазбития.current = null;
+      setРазбить(id);
+      setTimeout(() => { трясти(карточки.current[id], 7, 380); хаптик("heavy"); }, 120);
+      setTimeout(() => setРазбить(null), 1300);
+    }
+  }, [запертаИгра, окно]);
   if (!user) return null;
 
   const игры = [
@@ -31,21 +60,24 @@ export default function MiniGames() {
       <p className="mb-4 text-sm text-muted">{Т.списокИгр.подзаголовок}</p>
       <div className="grid grid-cols-2 gap-3">
         {игры.map((и) => { const инф = инфоМастерства(и.id, user.mastery); return (
-          <Link key={и.id} to={и.путь} className="card flex flex-col p-2.5 active:brightness-125">
+          <Link key={и.id} to={и.путь} ref={(el) => { карточки.current[и.id] = el; }}
+            onClick={(e) => { if (запертаИгра === и.id) { e.preventDefault(); трясти(карточки.current[и.id], 6, 300); хаптик("heavy"); setTimeout(() => setОкно(true), 260); } }}
+            className={`card flex flex-col p-2.5 active:brightness-125 ${запертаИгра === и.id ? "seal-card" : ""}`}>
             <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-surface2 text-6xl">
               <Картинка
                 путь={`${АССЕТЫ.папки.ui}game-${и.id}.png`}
                 fallback={<span>{и.эмодзи}</span>}
                 className="h-full w-full object-cover"
               />
-              {держатели.has(и.id) && (<><span className="record-shimmer absolute right-1.5 top-1.5 rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</span>
+              {(запертаИгра === и.id || разбить === и.id) && <Печать разбита={разбить === и.id} />}
+              {держатели.has(и.id) && (<><ПлашкаРекорда className="absolute right-1.5 top-1.5 rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</ПлашкаРекорда>
                 </>)}
             </div>
             <div className="mt-2 text-sm font-bold">{и.название}</div>
             <div className="line-clamp-2 text-[11px] leading-snug text-muted"><Эм>{и.описание}</Эм></div>
-            <div className="mt-1 text-[11px] font-semibold text-brand-yellow">{и.рекорд}</div>
+            <div className={`mt-1 text-[11px] font-semibold text-brand-yellow ${рекордыСняты ? "record-dead-text" : ""}`}>{и.рекорд}</div>
             <div className="mt-1.5 flex items-center gap-1.5">
-              <div className={`relative h-3 flex-1 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${инф.заблокирован ? "opacity-40 grayscale" : ""}`}>
+              <div className={`relative h-3 flex-1 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${инф.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
                 <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-cyan-300" style={{ width: `${инф.прогресс * 100}%` }} />
               </div>
               {инф.заблокирован && <LockIcon className="h-3.5 w-3.5 shrink-0 text-orange-300" />}
@@ -54,6 +86,7 @@ export default function MiniGames() {
           </Link>
         ); })}
       </div>
+      {окно && <ОкноЗалога onЗакрыть={() => setОкно(false)} />}
     </div>
   );
 }

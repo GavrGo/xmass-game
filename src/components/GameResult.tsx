@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useGlobalRecord } from "../lib/useGlobalRecord";
 import { Иконка } from "./Icon";
 import Модалка from "./Modal";
+import { useКлассМастерства } from "./MerchantSeal";
 
 interface Кнопка { подпись: string; onClick: () => void; disabled?: boolean }
 
@@ -60,6 +61,7 @@ function ШкалаМастерства({ срез }: { срез: Срез }) {
     кадр = requestAnimationFrame(шаг);
     return () => cancelAnimationFrame(кадр);
   }, [срез]);
+  const классМастерства = useКлассМастерства(); // «Месть торговца»: мастерство замедлено
   const старт = срез.перевести(срез.от);
   const вид = срез.перевести(xp);
   const поднялся = вид.уровень > старт.уровень;
@@ -72,7 +74,7 @@ function ШкалаМастерства({ срез }: { срез: Срез }) {
       <div className="mb-1.5 flex items-baseline justify-between text-sm">
         <span className="font-bold">Мастерство · Ур. {вид.уровень}</span>
       </div>
-      <div className="relative h-3 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10">
+      <div className={`relative h-3 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${классМастерства}`}>
         <div className="absolute inset-y-0 left-0 bg-gradient-to-r from-sky-600 to-sky-400" style={{ width: `${база * 100}%` }} />
         <div
           className="absolute inset-y-0 bg-gradient-to-r from-sky-200 to-cyan-100 shadow-[0_0_8px_rgba(186,230,253,0.7)]"

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { ОБМЕН, МАГАЗИН_ОБМЕННИКА, ОНБОРДИНГ, АССЕТЫ } from "../config";
 import { комиссияОбменаПроц, курсОбменаФишек } from "../game/effects";
+import { useНабег, комиссияСНабегом } from "../lib/merchant";
 import { посчитатьОбмен, Направление } from "../game/exchange";
 import { прочитатьКрутки, записатьКрутки } from "../game/emoji";
 import AvatarSpinModal from "../components/AvatarSpinModal";
@@ -29,9 +30,13 @@ export default function Exchange() {
   const [крутки, setКрутки] = useState(() => прочитатьКрутки(telegramId));
   const [окноАватара, setОкноАватара] = useState(false);
 
+  // Набеги торговца («Месть торговца»): обменник закрыт или грабительская комиссия
+  const набег = useНабег();
   if (!user) return null;
 
-  const комиссия = комиссияОбменаПроц(user);
+  const базоваяКомиссия = комиссияОбменаПроц(user);
+  const комиссия = комиссияСНабегом(базоваяКомиссия);
+  const закрыто = набег === "exchange-closed";
   const курс = курсОбменаФишек(user);
   const количество = Math.max(0, Math.floor(Number(ввод) || 0));
   const { получите, спишется } = посчитатьОбмен(ОБМЕН.билетыВФишки ? направление : "chipsToTickets", количество, комиссия, курс);
@@ -40,15 +45,16 @@ export default function Exchange() {
   const фишкиВБилеты = направление === "chipsToTickets" || !ОБМЕН.билетыВФишки;
   const баланс = фишкиВБилеты ? user.chips : user.tickets;
   const хватает = количество <= баланс;
-  const можно = !занят && получите >= 1 && хватает;
+  const можно = !занят && получите >= 1 && хватает && !закрыто;
   const ТО = Т.обмен;
 
   const подтвердить = async () => {
     if (!можно) return;
     setЗанят(true);
     try {
-      const новаяКомиссия = Math.min(ОБМЕН.максимальнаяКомиссияПроцентов, комиссия + ОБМЕН.шагКомиссииПослеОбменаПроцентов);
-      const выросла = новаяКомиссия > комиссия;
+      // рост комиссии считается от обычной (набег не «залипает» в профиле игрока)
+      const новаяКомиссия = Math.min(ОБМЕН.максимальнаяКомиссияПроцентов, базоваяКомиссия + ОБМЕН.шагКомиссииПослеОбменаПроцентов);
+      const выросла = новаяКомиссия > базоваяКомиссия;
       await change(
         фишкиВБилеты
           ? { chips: -спишется, tickets: получите }
@@ -135,7 +141,17 @@ export default function Exchange() {
       <p className="mb-4 mt-2 px-6 text-center text-[11px] leading-snug text-muted">{Т.блэкджек.подпись}</p>
 
       {/* Панель обмена */}
-      <div className="card p-4">
+      <div className="card relative overflow-hidden p-4">
+        {закрыто && (
+          <div className="raid-shutters">
+            <div className="raid-shutters-slats" />
+            <div className="relative z-10 px-6 text-center">
+              <div className="text-3xl">🔒</div>
+              <div className="mt-1 text-lg font-black text-white">{Т.ивенты.торговец.обменЗакрыт}</div>
+              <div className="mt-1 text-xs text-white/70">{Т.ивенты.торговец.обменЗакрытТекст}</div>
+            </div>
+          </div>
+        )}
         <h3 className="mb-3 text-center text-lg font-bold">{ТО.заголовок}</h3>
 
         <div className="rounded-2xl bg-surface2 p-3">
@@ -179,7 +195,10 @@ export default function Exchange() {
 
         <div className="mt-3 space-y-0.5 text-center text-xs text-muted">
           <div><Эм>{ТО.курс(курс)}</Эм></div>
-          <div>{ТО.комиссия(комиссия)} · {ТО.спишется}: {спишется}</div>
+          <div>
+            <span className={набег === "commission" ? "raid-commission" : ""}>{ТО.комиссия(комиссия)}</span> · {ТО.спишется}: {спишется}
+          </div>
+          {набег === "commission" && <div className="font-bold text-red-400">{Т.ивенты.торговец.комиссияНабег}</div>}
         </div>
 
         {!хватает && <p className="mt-2 text-center text-sm text-red-400">{ТО.нехватаетСредств}</p>}

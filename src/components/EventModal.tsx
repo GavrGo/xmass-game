@@ -3,7 +3,9 @@ import { useИвенты, выгода, type Ивент, type IdИвента } f
 import { естьФайл, useАссеты } from "../lib/assets";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { трясти, меньшеДвижения } from "../lib/juice";
-import { Иконка } from "./Icon";
+import { Иконка, Картинка } from "./Icon";
+import { АССЕТЫ } from "../config";
+import { отданоТорговцу } from "../lib/merchant";
 import { Т } from "../texts";
 import { времяДо } from "./EventBar";
 
@@ -39,7 +41,11 @@ function Баннер({ ивент }: { ивент: Ивент }) {
       ) : (
         <>
           <div className="event-banner-rays" />
-          <div className="event-banner-emoji">{ТИ.значки[ивент.id]}</div>
+          {ивент.id === "angry-merchant" ? (
+            <Картинка путь={АССЕТЫ.папки.персонажи + АССЕТЫ.персонажи.обменБлэкджек} fallback={<div className="event-banner-emoji">{ТИ.значки[ивент.id]}</div>} className="event-banner-merchant" />
+          ) : (
+            <div className="event-banner-emoji">{ТИ.значки[ивент.id]}</div>
+          )}
         </>
       )}
       {ивент.враг && <div className="event-banner-glitch" />}
@@ -64,6 +70,10 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
   }, []);
 
   const в = итог ? выгода(ивент.id) : null;
+  // «Месть торговца»: сколько отдано по расписке и сколько набегов пережито
+  const отдано = итог && ивент.id === "angry-merchant" ? отданоТорговцу() : null;
+  const строкиОтдано = отдано ? ([["chips", "фишки"], ["tickets", "билеты"], ["hearts", "хэпэшки"]] as const).filter(([к]) => отдано[к] > 0) : [];
+  const набегов = итог && ивент.id === "angry-merchant" ? ивент.набеги.filter((н) => н.начало < сейчас).length : 0;
   const строкиВыгоды = в ? ([["chips", "фишки"], ["tickets", "билеты"], ["hearts", "хэпэшки"]] as const).filter(([к]) => в[к] > 0) : [];
 
   return (
@@ -79,6 +89,17 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
             {итог ? (
               <>
                 <p className="mt-2 text-sm text-white/80">{ТИ.итоги[ивент.id]}</p>
+                {набегов > 0 && <p className="mt-1 text-xs text-white/60">{Т.ивенты.торговец.итогНабеги(набегов)}</p>}
+                {строкиОтдано.length > 0 && (
+                  <div className="mt-3">
+                    <div className="text-xs text-white/60">{Т.ивенты.торговец.отдано}</div>
+                    <div className="mt-1 flex items-center justify-center gap-4">
+                      {строкиОтдано.map(([к, иконка]) => (
+                        <span key={к} className="flex items-center gap-1 text-xl font-black text-red-300">−{отдано![к]}<Иконка имя={иконка} размер={22} /></span>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {строкиВыгоды.length > 0 && (
                   <div className="mt-3">
                     <div className="text-xs text-white/60">{ТИ.принёсСверху}</div>

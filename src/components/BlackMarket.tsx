@@ -10,12 +10,15 @@ import { естьАртефакт, КЛЮЧИ_АРТЕФАКТОВ } from "../ga
 import type { КлючАртефакта } from "../game/artifacts";
 import { Иконка, Картинка } from "./Icon";
 import Искры from "./Sparks";
+import { сНаценкой, useНабег } from "../lib/merchant";
+import { ЦенаСНаценкой } from "./MerchantSeal";
 
 const ТЧ = Т.чёрныйРынок;
 
 /** Мистическая вкладка в самом низу магазина: артефакты за хэпэшки, покупаются один раз. */
 export default function ЧёрныйРынок() {
   const { user, change } = useUser();
+  useНабег(); // «Месть торговца»: наценка на товары
   const [открыт, setОткрыт] = useState(false);
   const [занят, setЗанят] = useState(false);
   const [ошибка, setОшибка] = useState("");
@@ -24,7 +27,7 @@ export default function ЧёрныйРынок() {
   if (!user) return null;
 
   const купить = async (ключ: КлючАртефакта) => {
-    const цена = ЧЁРНЫЙ_РЫНОК.артефакты[ключ].цена;
+    const цена = сНаценкой(ЧЁРНЫЙ_РЫНОК.артефакты[ключ].цена);
     if (занят || естьАртефакт(user, ключ) || user.hearts < цена) return;
     setЗанят(true);
     setОшибка("");
@@ -43,7 +46,7 @@ export default function ЧёрныйРынок() {
   const картыРынка = Object.keys(ЧЁРНЫЙ_РЫНОК.карты) as ИдБуста[];
   const куплены = купленныеКарты(user.artifacts);
   const купитьКарту = async (id: ИдБуста) => {
-    const цена = ЧЁРНЫЙ_РЫНОК.карты[id]?.цена ?? Infinity;
+    const цена = сНаценкой(ЧЁРНЫЙ_РЫНОК.карты[id]?.цена ?? Infinity);
     if (занят || куплены.includes(id) || user.hearts < цена) return;
     setЗанят(true);
     setОшибка("");
@@ -96,11 +99,11 @@ export default function ЧёрныйРынок() {
                 ) : (
                   <button
                     onClick={() => купить(ключ)}
-                    disabled={занят || user.hearts < цена}
+                    disabled={занят || user.hearts < сНаценкой(цена)}
                     className="btn bm-buy flex shrink-0 items-center gap-1.5 !rounded-xl !px-3 !py-2 text-sm disabled:opacity-35 disabled:saturate-0 disabled:shadow-none"
                   >
                     <Иконка имя="хэпэшки" размер={16} />
-                    {цена}
+                    <ЦенаСНаценкой цена={цена} />
                   </button>
                 )}
               </div>
@@ -128,11 +131,11 @@ export default function ЧёрныйРынок() {
                 ) : (
                   <button
                     onClick={() => купитьКарту(id)}
-                    disabled={занят || user.hearts < цена}
+                    disabled={занят || user.hearts < сНаценкой(цена)}
                     className="btn bm-buy flex shrink-0 items-center gap-1.5 !rounded-xl !px-3 !py-2 text-sm disabled:opacity-35 disabled:saturate-0 disabled:shadow-none"
                   >
                     <Иконка имя="хэпэшки" размер={16} />
-                    {цена}
+                    <ЦенаСНаценкой цена={цена} />
                   </button>
                 )}
               </div>

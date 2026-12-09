@@ -3,6 +3,7 @@ import { useUser } from "../store/UserContext";
 import { МАСТЕРСТВО } from "../config";
 import { инфоМастерства, type Требование } from "../game/mastery";
 import { getGlobalRecord, type КолонкаРекорда } from "../api/users";
+import { useНабег, делительМастерства } from "./merchant";
 
 export interface Мастерство { уровень: number; прогресс: number; процент: number; рекордПроц: number; заблокирован: boolean; следующее: Требование }
 
@@ -57,7 +58,9 @@ export function useMastery(игра: string) {
   const держатели = useRecordHolders();
 
   const инфо = инфоМастерства(игра, user?.mastery);
-  const рекордЕсть = держатели.has(игра);
+  // «Месть торговца», выходка «Рекорды не платят»: надбавки за рекорд нет
+  const набег = useНабег();
+  const рекордЕсть = держатели.has(игра) && набег !== "no-records";
   const бонус = инфо.бонус + (рекордЕсть ? МАСТЕРСТВО.рекордБонус : 0);
   const мастерство: Мастерство = {
     уровень: инфо.уровень,
@@ -93,7 +96,8 @@ export function useMastery(игра: string) {
       забег.current = { старт: (userRef.current?.mastery?.[игра]?.xp ?? 0) + очки.current, накоплено: 0 };
     },
     начислить: (фишки: number) => {
-      const n = Math.floor(фишки / МАСТЕРСТВО.фишекНаОчко);
+      // выходка «Мастерство втрое медленнее» делит опыт
+      const n = Math.floor(фишки / МАСТЕРСТВО.фишекНаОчко / делительМастерства());
       очки.current += n;
       забег.current.накоплено += n;
     },

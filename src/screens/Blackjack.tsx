@@ -10,6 +10,7 @@ import { хаптик, хаптикУведомление } from "../lib/haptic"
 import { стат } from "../lib/stats";
 import { getSafeTop } from "../lib/telegram";
 import { комиссияОбменаПроц } from "../game/effects";
+import { комиссияЗаперта, комиссияСНабегом, useНабег } from "../lib/merchant";
 import { новаяКолода, очки, блэкджек, торговецБерёт, исход } from "../game/blackjack";
 import type { Карта, Исход } from "../game/blackjack";
 import PlayingCard, { CardBack } from "../components/PlayingCard";
@@ -91,6 +92,7 @@ export default function Blackjack() {
   const рИ = useRef<Карта[]>([]);
   const рТ = useRef<Карта[]>([]);
   const комиссияRef = useRef(комиссия);
+  useНабег(); // перерисовать, когда начинается или кончается выходка торговца
   const раундАктивен = useRef(false);
   const patchRef = useRef(patch);
   patchRef.current = patch;
@@ -135,6 +137,8 @@ export default function Blackjack() {
   };
 
   const сдвинутьКомиссию = (сдвиг: number) => {
+    // «Месть торговца», выходка «Комиссия 50%»: снизить комиссию блэкджеком нельзя
+    if (сдвиг < 0 && комиссияЗаперта()) return;
     const было = комиссияRef.current;
     const стало = Math.min(ОБМЕН.максимальнаяКомиссияПроцентов, Math.max(ОБМЕН.минимальнаяКомиссияПроцентов, было + сдвиг));
     if (стало === было) return;
@@ -265,7 +269,7 @@ export default function Blackjack() {
       <div style={{ height: отступ }} />
 
       <div className="relative z-10">
-        <MerchantStage процент={комиссия} высота={высотаСцены} выступ={выступ} дельта={дельта} картинка="обменБлэкджек">
+        <MerchantStage процент={комиссияСНабегом(комиссия)} высота={высотаСцены} выступ={выступ} дельта={дельта} картинка="обменБлэкджек">
           <button onClick={() => { звук.sfx("клик"); navigate("/exchange"); }}
             className="absolute right-3.5 top-3 z-30 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white/90 backdrop-blur">
             {ТБ.назад}

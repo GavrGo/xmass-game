@@ -8,6 +8,7 @@ import ExitButton from "../components/ExitButton";
 import { звук } from "../lib/sound";
 import { стат } from "../lib/stats";
 import { useUser } from "../store/UserContext";
+import { послеДолга } from "../lib/merchant"; // «Месть торговца»: доля с выигрыша, если игрок на проценте
 import { useMastery, сБонусом } from "../lib/useMastery";
 import { БАБКА_КРАШ as К, КлючПерсонажа } from "../config";
 import { Рекорд } from "../api/users";
@@ -99,13 +100,13 @@ export default function Babka() {
 
     try {
       начислитьМастерство(награда.итого);
-      if (награда.итого > 0 || новыйРекорд) await изменить({ chips: награда.итого }, новыйРекорд ? { best_babka_crash: n } : {});
+      if (награда.итого > 0 || новыйРекорд) await изменить(послеДолга({ chips: награда.итого }), новыйРекорд ? { best_babka_crash: n } : {});
       setИтог((x) => (x ? { ...x, сохранение: "готово" } : x));
     } catch (e: any) {
       if (новыйРекорд && String(e?.message).includes("best_babka_crash")) {
         try {
           начислитьМастерство(награда.итого);
-          await изменить({ chips: награда.итого });
+          await изменить(послеДолга({ chips: награда.итого }));
           setИтог((x) => (x ? { ...x, сохранение: "готово", предупреждение: Т.предупреждения.бабка } : x));
         } catch (e2: any) {
           setИтог((x) => (x ? { ...x, сохранение: "ошибка", текстОшибки: e2.message } : x));

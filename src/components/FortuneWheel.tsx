@@ -13,6 +13,7 @@ import { звук } from "../lib/sound";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { меньшеДвижения, трясти, хаптикСерия, useСчётчик } from "../lib/juice";
 import Fireworks from "./Fireworks";
+import { послеДолга, useНабег, множительЧерепов, добавитьПрогресс } from "../lib/merchant";
 import { собратьСектора, выбратьСектор, новыйПоворот, выплата, уголДиска, границПройдено, секторПриУгле } from "../game/wheel";
 import { журнал } from "../lib/activity";
 import ПолеЧисла from "./NumberInput";
@@ -152,7 +153,10 @@ export default function КолесоФортуны({ onЗакрыть }: { onЗ�
   const счёт = useСчётчик(доС, { от: отС, мс: (результат?.множитель ?? 0) >= 10 ? 1500 : 800, задержка: 120 });
 
   const сX10 = естьАртефакт(user, "x10");
-  const секторы = useMemo(() => собратьСектора(валюта, сX10), [валюта, сX10]);
+  // Набег «черепа на колесе» («Месть торговца»): черепа тяжелее (шире)
+  const набег = useНабег();
+  const черепа = набег === "wheel-skulls" ? множительЧерепов() : 1;
+  const секторы = useMemo(() => собратьСектора(валюта, сX10, черепа), [валюта, сX10, черепа]);
   if (!user) return null;
 
   const баланс = заморозка ?? { chips: user.chips, tickets: user.tickets, hearts: user.hearts };
@@ -254,8 +258,11 @@ export default function КолесоФортуны({ onЗакрыть }: { onЗ�
 
     try {
       const дельта: Изменение = {};
-      дельта[валюта] = итог;
-      await Promise.all([change(дельта), пауза(КОЛЕСО.вращение.секунд * 1000 + 250)]);
+      // «Месть торговца»: с чистого выигрыша торговец забирает долю, если игрок сел на процент
+      дельта[валюта] = итог > 0 ? (послеДолга({ [валюта]: итог } as Record<string, number>)[валюта] ?? итог) : итог;
+      // «Месть торговца»: проигранные на колесе фишки идут в задание залога
+      const прогресс = валюта === "chips" && итог < 0 ? добавитьПрогресс(user, "wl", -итог) : undefined;
+      await Promise.all([change(дельта, прогресс), пауза(КОЛЕСО.вращение.секунд * 1000 + 250)]);
       if (!живо.current) return;
       setНерв(false);
       if (шлейфRef.current) шлейфRef.current.style.opacity = "0";
@@ -346,6 +353,12 @@ export default function КолесоФортуны({ onЗакрыть }: { onЗ�
         <div key={`к1-${праздник!.ключ}`} className="wheel-rays wheel-rays-win pointer-events-none absolute left-1/2 top-0" style={{ ["--c" as any]: ур === 5 ? "rgba(255,215,90,0.5)" : `rgba(${r},${g},${b},0.38)` }} />
       )}
       <div className="wheel-vignette pointer-events-none absolute inset-0" />
+      {/* Набег торговца: красная пульсирующая виньетка и плашка сверху */}
+      {черепа > 1 && (
+        <>
+          <div className="raid-vignette pointer-events-none absolute inset-0 z-[6]" />
+        </>
+      )}
       {/* Свечение за колесом и искры для сердечек */}
       <div
         className="pointer-events-none absolute inset-0 transition-opacity duration-500"
@@ -449,6 +462,7 @@ export default function КолесоФортуны({ onЗакрыть }: { onЗ�
         </div>
 
         {/* Выбор валюты */}
+        {черепа > 1 && <div className="raid-tag mt-2">{Т.ивенты.торговец.черепаНабег}</div>}
         <p className="mt-2 text-lg font-bold">{ТК.наЧтоИграем}</p>
         <div className="mt-2 flex gap-3">
           {ВАЛЮТЫ.map((в) => (

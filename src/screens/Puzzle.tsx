@@ -8,6 +8,7 @@ import { звук } from "../lib/sound";
 import { стат } from "../lib/stats";
 import { useNoSwipes } from "../lib/useNoSwipes";
 import { useUser } from "../store/UserContext";
+import { послеДолга } from "../lib/merchant"; // «Месть торговца»: доля с выигрыша, если игрок на проценте
 import { useMastery, сБонусом } from "../lib/useMastery";
 import { ПЯТНАШКИ } from "../config";
 import { бонусВремениСек } from "../game/effects";
@@ -103,14 +104,14 @@ export default function Puzzle() {
     try {
       if (награда.итого > 0 || победа) {
         начислитьМастерство(награда.итого);
-        await изменить({ chips: награда.итого, ...(победа ? { puzzles_solved: 1 } : {}) });
+        await изменить({ ...послеДолга({ chips: награда.итого }), ...(победа ? { puzzles_solved: 1 } : {}) });
       }
     } catch (e: any) {
       if (победа && String(e?.message).includes("puzzles_solved")) {
         // В базе нет колонки счётчика — хотя бы зачисляем фишки
         try {
           начислитьМастерство(награда.итого);
-          await изменить({ chips: награда.итого });
+          await изменить(послеДолга({ chips: награда.итого }));
           предупреждение = Т.предупреждения.puzzle;
         } catch (e2: any) { сохранение = "ошибка"; текстОшибки = e2.message; }
       } else { сохранение = "ошибка"; текстОшибки = e?.message; }
