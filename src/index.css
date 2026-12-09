@@ -98,24 +98,106 @@ html, body { overflow-x: hidden; }
 .reward-pop { animation: reward-pop 1.6s ease-out forwards; }
 
 /* ---------- Дуэли ---------- */
-@keyframes duel-count { 0% { opacity: 1; transform: scale(2.4); } 70% { opacity: .7; } 100% { opacity: 0; transform: scale(.4); } }
-.duel-count { animation: duel-count 1s ease-in forwards; }
+@keyframes duel-count { 0% { opacity: 0; transform: scale(2.8); } 19% { opacity: 1; transform: scale(.94); } 27% { transform: scale(1.04); } 34% { transform: scale(1); } 78% { opacity: 1; transform: scale(.94); } 100% { opacity: 0; transform: scale(.7); } }
+.duel-count { animation: duel-count .9s cubic-bezier(.3,0,.4,1) forwards; }
 @keyframes duel-win { 0% { opacity: 0; transform: scale(.4); filter: brightness(3); } 40% { opacity: 1; transform: scale(1.25); filter: brightness(2); } 100% { opacity: 1; transform: scale(1); filter: brightness(1); } }
-.duel-win { animation: duel-win .9s ease-out both; text-shadow: 0 0 22px rgba(255,200,60,.95), 0 0 50px rgba(255,160,0,.7); }
+.duel-win { animation: duel-win .9s ease-out .6s both; text-shadow: 0 0 22px rgba(255,200,60,.95), 0 0 50px rgba(255,160,0,.7); }
 @keyframes duel-particle { 0% { transform: translate(0,0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
 .duel-particle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle, #fff6c2, #ffc933 60%, #ff9d00); box-shadow: 0 0 8px 2px rgba(255,200,60,.9); animation: duel-particle 1.5s ease-out var(--delay) both; }
-@keyframes duel-drop { from { opacity: 0; transform: translateY(-140px); } to { opacity: 1; transform: translateY(0); } }
-.duel-drop { animation: duel-drop .8s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes duel-drop { 0% { opacity: 0; transform: translateY(-160px); } 55% { opacity: 1; transform: translateY(0); } 70% { transform: translateY(-18px); } 84% { transform: translateY(0); } 92% { transform: translateY(-5px); } 100% { opacity: 1; transform: translateY(0); } }
+.duel-drop { animation: duel-drop .9s cubic-bezier(.45,0,.75,.6) .62s both; }
 @keyframes duel-red { from { opacity: 0; } to { opacity: 1; } }
-.duel-red { background: linear-gradient(to bottom, rgba(220,30,50,.4), transparent 75%); animation: duel-red 1.2s ease-out both; }
+.duel-red { background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(200,20,40,.55) 100%), linear-gradient(to bottom, rgba(220,30,50,.35), transparent 70%); animation: duel-red 1s ease-out .42s both; }
 @keyframes duel-flash { 0% { opacity: .95; } 100% { opacity: 0; } }
 .duel-flash { animation: duel-flash .9s ease-out both; }
 @keyframes duel-pop { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
-.duel-pop { animation: duel-pop .5s ease-out .15s both; }
+.duel-pop { animation: duel-pop .5s cubic-bezier(.2,.9,.3,1.4) .62s both; }
 @keyframes duel-reply-glow { 0%,100% { box-shadow: 0 0 6px 1px rgba(255,40,40,.7), 0 0 14px 2px rgba(255,60,30,.4); } 50% { box-shadow: 0 0 12px 3px rgba(255,60,40,1), 0 0 26px 6px rgba(255,90,30,.6); } }
 .btn-duel-reply { animation: duel-reply-glow 1.2s ease-in-out infinite; }
 @keyframes duel-spark { 0% { transform: translate(0,0) scale(1); opacity: 1; } 100% { transform: translate(var(--sx), -22px) scale(.2); opacity: 0; } }
 .duel-spark { position: absolute; bottom: 60%; width: 3px; height: 3px; border-radius: 50%; background: #ffb347; box-shadow: 0 0 4px 1px rgba(255,140,40,.9); animation: duel-spark 1.1s ease-out infinite; pointer-events: none; }
+
+/* Окно вызова: появление, арена, жесты, ставка, бросок перчатки */
+@keyframes duel-backdrop { from { opacity: 0; } to { opacity: 1; } }
+.duel-backdrop { animation: duel-backdrop .25s ease-out both; }
+.duel-backdrop-out { animation: duel-backdrop .3s ease-in reverse both; }
+@keyframes duel-sheet-in { 0% { opacity: 0; transform: translateY(90px) scale(.92); } 60% { opacity: 1; transform: translateY(-8px) scale(1.01); } 80% { transform: translateY(3px); } 100% { opacity: 1; transform: none; } }
+.duel-sheet-in { animation: duel-sheet-in .5s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes duel-slam { 0% { opacity: 0; transform: translateY(-120px) scale(1.15) rotate(-3deg); } 70% { opacity: 1; transform: translateY(4px) scale(.98) rotate(.5deg); } 100% { opacity: 1; transform: none; } }
+.duel-slam { animation: duel-slam .36s cubic-bezier(.55,0,.85,.4) both; }
+@keyframes duel-sheet-out { to { opacity: 0; transform: translateY(26px) scale(.88); } }
+.duel-sheet-out { animation: duel-sheet-out .3s ease-in both; }
+.duel-alarm::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px rgba(255,90,60,.95), 0 0 26px 4px rgba(255,50,30,.7); animation: duel-alarm 1s ease-in-out infinite; }
+@keyframes duel-alarm { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes duel-in-l { from { opacity: 0; transform: translateX(-70px); } to { opacity: 1; transform: none; } }
+@keyframes duel-in-r { from { opacity: 0; transform: translateX(70px); } to { opacity: 1; transform: none; } }
+.duel-in-l { animation: duel-in-l .45s cubic-bezier(.2,.9,.3,1.25) .08s both; }
+.duel-in-r { animation: duel-in-r .45s cubic-bezier(.2,.9,.3,1.25) .08s both; }
+@keyframes duel-vs { 0% { opacity: 0; transform: scale(2.6) rotate(-12deg); } 60% { opacity: 1; transform: scale(.9); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes duel-vs-pulse { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+.duel-vs { width: 52px; text-align: center; background: linear-gradient(180deg, #fff3b0, #ffb300 55%, #ff5a1f); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 6px rgba(255,140,30,.7)); animation: duel-vs .45s cubic-bezier(.3,0,.4,1) .3s both, duel-vs-pulse 1.4s ease-in-out .8s infinite; }
+@keyframes duel-hit { 0% { transform: scale(1); } 25% { transform: scale(1.3) rotate(-10deg); box-shadow: 0 0 0 4px rgba(255,120,60,.9), 0 0 30px 8px rgba(255,60,30,.8); } 100% { transform: scale(1); } }
+.duel-hit { animation: duel-hit .5s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes duel-swap { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.duel-swap { animation: duel-swap .28s ease-out both; }
+@keyframes duel-pick-in { from { opacity: 0; transform: translateY(16px) scale(.8); } to { opacity: 1; transform: none; } }
+.duel-pick-in { animation: duel-pick-in .35s cubic-bezier(.2,.9,.3,1.3) both; }
+@keyframes duel-pick-on { 0% { transform: scale(1); } 35% { transform: translateY(-10px) scale(1.18) rotate(-6deg); } 65% { transform: translateY(2px) scale(1.04) rotate(2deg); } 100% { transform: translateY(-3px) scale(1.08); } }
+.duel-pick-on { animation: duel-pick-on .38s cubic-bezier(.2,.9,.3,1) both !important; box-shadow: 0 0 0 1px rgba(255,208,0,.6), 0 0 18px rgba(255,200,40,.55), inset 0 0 14px rgba(255,220,100,.25); }
+.opacity-45 { opacity: .45; }
+@keyframes duel-allin { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.duel-allin::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 14px 3px rgba(255,90,20,.85), inset 0 0 10px rgba(255,120,40,.5); animation: duel-allin .7s ease-in-out infinite; }
+@keyframes duel-ready { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,210,60,0); } 50% { box-shadow: 0 0 18px 2px rgba(255,210,60,.55); } }
+.duel-ready { animation: duel-ready 1.3s ease-in-out infinite; }
+@keyframes duel-throw {
+  0%   { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); }
+  40%  { transform: translate(calc(-50% + var(--dx) * .4), calc(-50% + var(--dy) * .4 - 50px)) scale(1.7) rotate(-30deg); }
+  100% { opacity: 1; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.6) rotate(25deg); }
+}
+.duel-throw { animation: duel-throw .44s cubic-bezier(.45,0,.9,.55) forwards; filter: drop-shadow(0 0 10px rgba(255,190,60,.9)); }
+@keyframes duel-impact-ring { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.2); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(2.6); } }
+.duel-impact-ring { position: absolute; left: 0; top: 0; width: 70px; height: 70px; border-radius: 50%; border: 3px solid var(--c); box-shadow: 0 0 16px var(--c); opacity: 0; animation: duel-impact-ring .55s ease-out var(--d, 0s) both; }
+@keyframes duel-spark-burst { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.2); } }
+.duel-spark-burst { position: absolute; left: 0; top: 0; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px var(--c); opacity: 0; animation: duel-spark-burst .6s cubic-bezier(.1,.7,.3,1) var(--d, 0s) both; }
+
+/* Отсчёт */
+.duel-vignette { background: radial-gradient(ellipse at center, transparent 30%, rgba(190,20,30,.75) 100%); }
+@keyframes duel-count-ring { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 18% { opacity: .9; transform: translate(-50%, -50%) scale(.6); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(2.4); } }
+.duel-count-ring { position: absolute; left: 50%; top: 50%; width: 180px; height: 180px; border-radius: 50%; border: 4px solid var(--c); box-shadow: 0 0 24px var(--c), inset 0 0 24px var(--c); animation: duel-count-ring .8s ease-out .12s both; }
+@keyframes duel-fight { 0% { opacity: 0; transform: scale(3) rotate(-8deg); } 35% { opacity: 1; transform: scale(.9) rotate(-4deg); } 55% { transform: scale(1.08) rotate(-4deg); } 100% { opacity: 1; transform: scale(1) rotate(-4deg); } }
+.duel-fight { animation: duel-fight .5s cubic-bezier(.3,0,.4,1) both; text-shadow: 0 0 24px rgba(255,180,40,.95), 0 0 60px rgba(255,90,20,.7); }
+
+/* Вскрытие и результат */
+@keyframes duel-fly-l { 0% { opacity: 0; transform: translateX(-60vw) rotate(-30deg); } 75% { opacity: 1; transform: translateX(38px) rotate(8deg); } 100% { opacity: 1; transform: none; } }
+@keyframes duel-fly-r { 0% { opacity: 0; transform: translateX(60vw) rotate(30deg); } 75% { opacity: 1; transform: translateX(-38px) rotate(-8deg); } 100% { opacity: 1; transform: none; } }
+.duel-fly-l { animation: duel-fly-l .56s cubic-bezier(.5,0,.9,.5) both; }
+.duel-fly-r { animation: duel-fly-r .56s cubic-bezier(.5,0,.9,.5) both; }
+@keyframes duel-champ { 0% { transform: scale(1); } 40% { transform: scale(1.45) rotate(-6deg); } 100% { transform: scale(1.25); } }
+.duel-champ { animation: duel-champ .6s cubic-bezier(.2,.9,.3,1.3) .48s both; filter: drop-shadow(0 0 12px rgba(255,210,60,.9)); }
+@keyframes duel-knock-l { to { opacity: .35; transform: translate(-26px, 16px) rotate(-55deg) scale(.8); filter: grayscale(1); } }
+@keyframes duel-knock-r { to { opacity: .35; transform: translate(26px, 16px) rotate(55deg) scale(.8); filter: grayscale(1); } }
+.duel-knock-l { animation: duel-knock-l .5s cubic-bezier(.2,.8,.3,1) .44s both; }
+.duel-knock-r { animation: duel-knock-r .5s cubic-bezier(.2,.8,.3,1) .44s both; }
+@keyframes duel-recoil-l { 0% { transform: none; } 40% { transform: translateX(-18px) rotate(-12deg); } 100% { transform: none; } }
+@keyframes duel-recoil-r { 0% { transform: none; } 40% { transform: translateX(18px) rotate(12deg); } 100% { transform: none; } }
+.duel-recoil-l { animation: duel-recoil-l .5s ease-out .42s both; }
+.duel-recoil-r { animation: duel-recoil-r .5s ease-out .42s both; }
+@keyframes duel-impact-flash { 0%, 74% { opacity: 0; } 76% { opacity: .55; } 100% { opacity: 0; } }
+.duel-impact-flash { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.9), rgba(255,255,255,0) 55%); animation: duel-impact-flash .95s ease-out both; }
+@keyframes duel-after { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.duel-after { animation: duel-after .4s ease-out .95s both; }
+@keyframes duel-rays-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes duel-rays-in { from { opacity: 0; } to { opacity: .55; } }
+.duel-rays { width: 160vmax; height: 160vmax; transform: translate(-50%, -50%); background: repeating-conic-gradient(rgba(255,210,80,.28) 0deg 9deg, transparent 9deg 24deg); -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 45%); mask-image: radial-gradient(circle, #000 0%, transparent 45%); opacity: 0; animation: duel-rays-in .6s ease-out .5s forwards, duel-rays-spin 22s linear infinite; will-change: transform; }
+.duel-glow-in { animation: duel-rays-in .6s ease-out .45s both; }
+@keyframes duel-amount-win { 0%, 100% { text-shadow: 0 0 14px rgba(255,200,60,.6); } 50% { text-shadow: 0 0 26px rgba(255,210,60,1), 0 0 50px rgba(255,150,0,.6); } }
+.duel-amount-win { animation: duel-amount-win 1.2s ease-in-out 1s infinite; }
+@keyframes duel-hourglass { 0%, 40% { transform: rotate(0); } 50%, 90% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
+.duel-hourglass { display: inline-block; animation: duel-hourglass 2.4s ease-in-out infinite; }
+@keyframes duel-toast-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px) rotate(-1deg); } 40% { transform: translateX(5px) rotate(1deg); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+.duel-toast-call { animation: duel-toast-in .42s cubic-bezier(.2,.9,.3,1.2) both, duel-toast-shake .45s ease-out .42s; }
+@keyframes duel-glove { 0%, 100% { transform: none; } 30% { transform: translateX(6px) rotate(-18deg) scale(1.25); } 55% { transform: translateX(-2px) rotate(4deg); } }
+.duel-glove { display: inline-block; animation: duel-glove .5s ease-out .4s 2; }
 
 @keyframes duel-badge-glow { 0%,100% { box-shadow: 0 0 6px 2px rgba(255,50,40,.8), 0 0 14px 4px rgba(255,90,30,.5); transform: scale(1); } 50% { box-shadow: 0 0 12px 4px rgba(255,60,40,1), 0 0 26px 8px rgba(255,100,30,.7); transform: scale(1.12); } }
 .duel-badge { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 9999px; padding: 0 6px; background: radial-gradient(circle at 35% 30%, #ff6b5a, #e01b2f 70%); border: 2px solid #fff; color: #fff; font-weight: 900; line-height: 1; animation: duel-badge-glow 1.3s ease-in-out infinite; }
@@ -149,10 +231,59 @@ html, body { overflow-x: hidden; }
 .wheel-gold-glow { animation: wheel-gold-glow 1.6s ease-in-out infinite; }
 @keyframes wheel-gold-spark { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 5% { opacity: 1; } 24% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
 .wheel-gold-spark { opacity: 0; animation: wheel-gold-spark var(--dur) ease-out var(--delay) infinite; }
+/* Искры джекпота живут на вращающемся диске: пока колесо крутится, прячем их, иначе они летят по кругу вместе с ним */
+.wheel-spinning .wheel-gold-spark { visibility: hidden; }
 @keyframes wheel-gold-pill { 0%, 100% { box-shadow: 0 0 6px rgba(255,200,58,.35); } 50% { box-shadow: 0 0 14px rgba(255,200,58,.8); } }
 .wheel-gold-pill { animation: wheel-gold-pill 1.8s ease-in-out infinite; }
 @keyframes wheel-bubble { 0% { opacity: 0; transform: translateY(6px) scale(.9); } 12% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 .wheel-bubble { animation: wheel-bubble 3.2s ease-out forwards; }
+
+/* Колесо: сцена, вращение, остановка, выигрыши по силе, череп */
+@keyframes wheel-rays-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.wheel-rays { width: 230vmax; height: 230vmax; transform: translate(-50%, -50%); background: repeating-conic-gradient(var(--c) 0deg 7deg, transparent 7deg 22deg); -webkit-mask-image: radial-gradient(circle, #000 4%, transparent 38%); mask-image: radial-gradient(circle, #000 4%, transparent 38%); animation: wheel-rays-spin 70s linear infinite; will-change: transform; }
+@keyframes wheel-rays-win { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: .55; } }
+.wheel-rays-win { animation: wheel-rays-spin 16s linear infinite, wheel-rays-win 2.4s ease-out both; }
+.wheel-vignette { background: radial-gradient(ellipse 85% 75% at 50% 35%, transparent 55%, rgba(0,0,0,.65) 100%); }
+.wheel-streak { border-radius: 50%; background: repeating-conic-gradient(rgba(255,255,255,.0) 0deg 10deg, rgba(255,255,255,.32) 13deg, rgba(255,255,255,0) 22deg); -webkit-mask-image: radial-gradient(circle, transparent 60%, #000 72%, #000 98%, transparent 100%); mask-image: radial-gradient(circle, transparent 60%, #000 72%, #000 98%, transparent 100%); transition: opacity .12s linear; }
+@keyframes wheel-streak { to { transform: rotate(360deg); } }
+.wheel-streak-on { animation: wheel-streak .35s linear infinite; will-change: transform, opacity; }
+@keyframes wheel-win-sector { 0% { opacity: 0; } 12% { opacity: .65; } 26% { opacity: .1; } 40% { opacity: .55; } 54% { opacity: .1; } 68% { opacity: .45; } 100% { opacity: .14; } }
+.wheel-win-sector { animation: wheel-win-sector 1.4s ease-out both; }
+@keyframes wheel-dead { 0%, 52% { opacity: .04; } 56% { opacity: var(--max); } 62% { opacity: .04; } 72% { opacity: var(--max); } 78%, 100% { opacity: .04; } }
+.wheel-dead .wheel-bulb-lit, .wheel-dead .wheel-bulb-halo { animation: wheel-dead 1.3s steps(1) both !important; }
+@keyframes wheel-rain-once { 0% { transform: translateY(-6vh); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(105vh); opacity: 0; } }
+.wheel-rain-once { animation: wheel-rain-once var(--dur) linear var(--delay) both; }
+@keyframes wheel-skull-flash { 0% { opacity: 0; } 10% { opacity: 1; } 100% { opacity: 0; } }
+.wheel-skull-flash { background: radial-gradient(ellipse at 50% 40%, transparent 30%, rgba(210,20,40,.7) 100%); animation: wheel-skull-flash 1.1s ease-out both; }
+.wheel-soft-flash { background: radial-gradient(circle at 50% 30%, var(--c), transparent 60%); animation: wheel-skull-flash 1s ease-out both; opacity: 0; mix-blend-mode: screen; }
+@keyframes wheel-jackpot-burst { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
+.wheel-jackpot-burst { z-index: 4; background: radial-gradient(circle at 50% 40%, rgba(255,250,220,.95), rgba(255,200,50,.7) 30%, rgba(255,150,0,.25) 60%, transparent 80%); animation: wheel-jackpot-burst 1.6s ease-out both; }
+@keyframes wheel-jackpot-text { 0% { opacity: 0; transform: scale(3) rotate(-6deg); } 14% { opacity: 1; transform: scale(.92) rotate(-4deg); } 22% { transform: scale(1.06) rotate(-4deg); } 30% { transform: scale(1) rotate(-4deg); } 80% { opacity: 1; transform: scale(1.04) rotate(-4deg); } 100% { opacity: 0; transform: scale(1.3) rotate(-4deg); } }
+.wheel-jackpot-text { background: linear-gradient(180deg, #fffbe0, #ffd54a 45%, #ff9a00); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 14px rgba(255,190,40,.9)) drop-shadow(0 4px 0 rgba(120,60,0,.8)); animation: wheel-jackpot-text 3.2s cubic-bezier(.3,0,.4,1) both; }
+@keyframes wheel-glitch {
+  0%   { opacity: 0; }
+  8%   { opacity: .9; clip-path: inset(62% 0 30% 0); transform: translateX(-4%); }
+  16%  { opacity: .8; clip-path: inset(74% 0 14% 0); transform: translateX(5%); }
+  24%  { opacity: .9; clip-path: inset(55% 0 38% 0); transform: translateX(-2%); }
+  32%  { opacity: 0; }
+  44%  { opacity: .7; clip-path: inset(80% 0 8% 0); transform: translateX(3%); }
+  52%, 100% { opacity: 0; }
+}
+.wheel-glitch { background: linear-gradient(90deg, rgba(255,0,50,.55), rgba(255,60,60,.25) 40%, rgba(0,220,255,.3) 60%, rgba(255,0,50,.5)); opacity: 0; animation: wheel-glitch .9s steps(1) both; }
+@keyframes wheel-skull-clack { 0% { transform: scale(1); } 15% { transform: scale(1.35, .8) rotate(-8deg); } 30% { transform: scale(.9, 1.2) rotate(6deg); } 45% { transform: scale(1.2, .85) rotate(-4deg); } 60% { transform: scale(.95, 1.08); } 100% { transform: none; } }
+.wheel-skull-clack { display: inline-block; animation: wheel-skull-clack .7s ease-out both; }
+@keyframes wheel-coin { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(0); } 10% { opacity: 1; } 45% { transform: translate(calc(-50% + var(--dx) * .7), calc(-50% + var(--dy))) scale(1) rotate(calc(var(--rot) * .5)); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 260px)) scale(.8) rotate(var(--rot)); } }
+.wheel-coin { position: absolute; left: 0; top: 0; opacity: 0; animation: wheel-coin 1.3s cubic-bezier(.2,.6,.5,1) var(--d) both; }
+@keyframes wheel-result-in { 0% { opacity: 0; transform: scale(.7); } 60% { opacity: 1; transform: scale(1.1); } 100% { opacity: 1; transform: none; } }
+.wheel-result-in { display: inline-block; animation: wheel-result-in .4s cubic-bezier(.2,.9,.3,1.3) both; }
+@keyframes wheel-result-big { 0% { opacity: 0; transform: scale(.5); } 50% { opacity: 1; transform: scale(1.3); } 100% { opacity: 1; transform: scale(1.12); } }
+.wheel-result-big { display: inline-block; animation: wheel-result-big .55s cubic-bezier(.2,.9,.3,1.3) both; text-shadow: 0 0 16px rgba(255,200,60,.85); }
+@keyframes wheel-burnt { 0% { opacity: 0; transform: translateY(-10px); color: #fff; } 25% { opacity: 1; transform: translateY(2px); color: #ff8a70; } 40% { transform: translateX(-3px); } 55% { transform: translateX(3px); } 70% { transform: none; } 100% { opacity: 1; } }
+.wheel-burnt { display: inline-block; animation: wheel-burnt .7s ease-out both; }
+@keyframes wheel-ash { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), -46px); } }
+@keyframes wheel-hist-in { 0% { opacity: 0; transform: translateX(10px) scale(.3); } 60% { opacity: 1; transform: scale(1.2); } 100% { transform: none; } }
+.wheel-hist-in { animation: wheel-hist-in .4s cubic-bezier(.2,.9,.3,1.3) both; }
+.wheel-ash { position: absolute; top: 55%; border-radius: 50%; background: #8a8a92; box-shadow: 0 0 3px rgba(255,90,60,.6); opacity: 0; animation: wheel-ash var(--dur) ease-out var(--d) both; }
 
 /* ---------- Чёрный рынок ---------- */
 @keyframes bm-aura { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
@@ -380,6 +511,10 @@ html, body { overflow-x: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .bcard-holo, .bcard-foil, .bcard-shine, .bcard-twinkle, .bcard-smoke, .bcard-eye, .bcard-float, .boost-swirl, .bcard-проклятый, .bcard-aura, .bcard-scan, .bcard-ember, .bcard-glitch { animation: none !important; }
+  /* Дуэль и колесо: без полётов, тряски и частиц — элементы сразу на своих местах */
+  [class*="duel-"], .wheel-rays, .wheel-streak, .wheel-win-sector, .wheel-skull-clack, .wheel-result-in, .wheel-result-big, .wheel-burnt, .wheel-jackpot-text, .wheel-hist-in { animation: none !important; }
+  .duel-particle, .duel-spark-burst, .duel-impact-ring, .duel-count-ring, .duel-throw, .duel-alarm::after, .duel-allin::after, .duel-impact-flash, .duel-flash,
+  .wheel-coin, .wheel-ash, .wheel-glitch, .wheel-rain-once, .wheel-skull-flash, .wheel-soft-flash, .wheel-jackpot-burst, .wheel-streak { display: none !important; }
 }
 
 /* Экранная клавиатура открыта (src/lib/keyboard.ts): нижнее меню не лезет поверх поля ввода */

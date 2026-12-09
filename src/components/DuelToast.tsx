@@ -36,10 +36,10 @@ export default function ДуэльнаяПлашка() {
         key={текущая.ключ}
         onClick={нажали}
         aria-label={Т.уведомленияДуэлей.скрыть}
-        className="duel-toast pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl px-4 py-3 text-left text-white"
+        className={`${текущая.вид === "вызвали" ? "duel-toast-call" : "duel-toast"} pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl px-4 py-3 text-left text-white`}
         style={{ background: с.фон, border: `1px solid ${с.рамка}`, boxShadow: `0 8px 28px rgba(0,0,0,.55), 0 0 22px ${с.свет}` }}
       >
-        <span className="text-3xl leading-none">{с.эмодзи}</span>
+        <span className={`text-3xl leading-none ${текущая.вид === "вызвали" ? "duel-glove" : ""}`}>{с.эмодзи}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-extrabold leading-tight">{текущая.заголовок}</span>
           <span className="mt-0.5 block text-xs leading-snug text-white/80">{текущая.текст}</span>

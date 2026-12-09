@@ -206,7 +206,7 @@ export default function Leaderboard() {
                     disabled={!!исходящая}
                     className="btn btn-secondary shrink-0 !rounded-lg !px-2.5 !py-1.5 text-xs"
                   >
-                    {исходящая ? Т.дуэль.ждём : Т.дуэль.кнопка}
+                    {исходящая ? <><span className="duel-hourglass mr-1">⏳</span>{Т.дуэль.ждём}</> : Т.дуэль.кнопка}
                   </button>
                 );
               })()}

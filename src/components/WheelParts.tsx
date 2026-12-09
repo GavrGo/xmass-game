@@ -46,9 +46,18 @@ const Замок = ({ размер }: { размер: number }) => (
  * Колесо целиком: неподвижная рамка с мигающими лампочками, вращающийся диск, блик, втулка и указатель.
  * Размер задаёт родитель (квадратный контейнер); указательRef — элемент, который родитель «щёлкает» при проходе границ секторов.
  */
-export function Колесо({ секторы, поворот, идёт, секунд, указательRef, дискRef, хабЦвет, хабТекст }: {
-  секторы: Сектор[]; поворот: number; идёт: boolean; секунд: number;
+export function Колесо({ секторы, поворот, идёт, указательRef, дискRef, шлейфRef, хабЦвет, хабТекст, подсвет, победный, победныйКлюч = 0, мёртв = false }: {
+  секторы: Сектор[]; поворот: number; идёт: boolean;
   указательRef: RefObject<HTMLDivElement>; дискRef: RefObject<HTMLDivElement>; хабЦвет: string; хабТекст: ReactNode;
+  /** шлейф скорости поверх диска: прозрачность задаёт родитель каждый кадр */
+  шлейфRef?: RefObject<HTMLDivElement>;
+  /** сектор под стрелкой во время вращения — подсвечивается */
+  подсвет?: Сектор | null;
+  /** сектор, на котором остановилось колесо — вспыхивает */
+  победный?: Сектор | null;
+  победныйКлюч?: number;
+  /** череп: лампочки гаснут и мигают */
+  мёртв?: boolean;
 }) {
   const id = useId().replace(/:/g, "");
   const лампочки = useMemo(
@@ -73,7 +82,7 @@ export function Колесо({ секторы, поворот, идёт, сек�
   );
 
   return (
-    <div className={`absolute inset-0 ${идёт ? "wheel-spinning" : ""}`}>
+    <div className={`absolute inset-0 ${идёт ? "wheel-spinning" : ""} ${мёртв ? "wheel-dead" : ""}`}>
       {/* Рамка */}
       <svg viewBox="0 0 200 200" className="absolute inset-0 h-full w-full" style={{ filter: "drop-shadow(0 10px 16px rgba(0,0,0,.6))" }}>
         <defs>
@@ -106,10 +115,7 @@ export function Колесо({ секторы, поворот, идёт, сек�
       <div
         ref={дискRef}
         className="absolute inset-0"
-        style={{
-          transform: `rotate(${поворот}deg)`,
-          transition: идёт ? `transform ${секунд}s cubic-bezier(0.12, 0.72, 0.1, 1)` : "none",
-        }}
+        style={{ transform: `rotate(${поворот}deg)`, willChange: идёт ? "transform" : undefined }}
       >
         <svg viewBox="0 0 200 200" className="h-full w-full" style={{ overflow: "visible" }}>
           <defs>
@@ -134,6 +140,8 @@ export function Колесо({ секторы, поворот, идёт, сек�
               <path key={i} d={путьСектора(с.от, с.до, R)} fill={заливка} stroke="#0F0F11" strokeWidth={с.золотой ? 0.4 : 0.8} />
             );
           })}
+          {подсвет && <path d={путьСектора(подсвет.от, подсвет.до, R)} fill="#fff" opacity=".2" />}
+          {победный && <path key={победныйКлюч} d={путьСектора(победный.от, победный.до, R)} fill="#fff" className="wheel-win-sector" />}
           <circle cx="100" cy="100" r={R} fill={`url(#${id}-shade)`} pointerEvents="none" />
           {золотой && (
             <g>
@@ -150,6 +158,9 @@ export function Колесо({ секторы, поворот, идёт, сек�
           )}
         </svg>
       </div>
+
+      {/* Шлейф скорости: светлые полосы по кольцу, видны только на большой скорости */}
+      {шлейфRef && <div ref={шлейфRef} className={`wheel-streak pointer-events-none absolute ${идёт ? "wheel-streak-on" : ""}`} style={{ inset: "6%", opacity: 0 }} />}
 
       {/* Блик и втулка (не вращаются) */}
       <svg viewBox="0 0 200 200" className="pointer-events-none absolute inset-0 h-full w-full">
