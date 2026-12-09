@@ -21,7 +21,9 @@ UI = os.path.join(КОРЕНЬ, "public", "assets", "ui")
 ВЫХОД = os.path.join(КОРЕНЬ, "public", "assets", "events")
 
 ПАРЫ = [  # (золотой исходник, оригинал, имя результата, есть проём экрана)
-    ("Gold slot.png", "slot-machine.png", "slot-machine-gold.png", True),
+    # корпус поправлен вручную в Фотошопе (верх и проём совпадают) — копируется как есть, без деформации:
+    # деформация «жевала» края. Режим True (подгонка с проёмом) оставлен на случай новой генерации.
+    ("Gold slot.png", "slot-machine.png", "slot-machine-gold.png", "копия"),
     ("gold_Button_base.png", "button-base.png", "button-base-gold.png", False),
     ("gold_Button_base_foreground.png", "button-front.png", "button-front-gold.png", False),
     ("gold_button.png", "button-red.png", "button-gold.png", False),
@@ -272,6 +274,12 @@ if __name__ == "__main__":
             print("нет файла:", исх)
             continue
         print(исх, "→", имя)
+        if есть_проём == "копия":
+            import shutil
+            shutil.copyfile(путь, os.path.join(ВЫХОД, имя))
+            g, o = загрузить(путь), загрузить(os.path.join(UI, ориг))
+            print(f"  скопирован как есть, несовпадение контура: {расхождение(g, o):.2f}%")
+            continue
         g, o = подогнать(путь, os.path.join(UI, ориг), есть_проём)
         print(f"  несовпадение контура: {расхождение(g, o):.2f}%")
         Image.fromarray((np.clip(g, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(ВЫХОД, имя), optimize=True)

@@ -656,8 +656,8 @@ export default function Home() {
         )}
         {/* Золотой слот: «чёлка» сверху экрана автомата */}
         {золотой && (
-          <div className="golden-notch pointer-events-none" style={{ position: "absolute", left: X(A.экран.x + A.экран.w / 2), top: Y(A.экран.y) - S(2), zIndex: 34, transform: "translateX(-50%)", fontSize: S(22), height: S(40), padding: `0 ${S(26)}px`, borderRadius: `0 0 ${S(22)}px ${S(22)}px` }}>
-            ×{множительСлота()} {Т.ивенты.золото}
+          <div className="golden-notch pointer-events-none" style={{ position: "absolute", left: X(A.экран.x + A.экран.w / 2), top: Y(A.экран.y) - S(2), zIndex: 34, transform: "translateX(-50%)", fontSize: S(28), height: S(42), padding: `0 ${S(30)}px`, borderRadius: `0 0 ${S(22)}px ${S(22)}px` }}>
+            {Т.ивенты.множитель(множительСлота())}
           </div>
         )}
         {/* Тёплый свет на барабанах */}
