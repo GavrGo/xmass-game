@@ -12,7 +12,7 @@
 - `Preloader.tsx`, `Onboarding.tsx`, `Home.tsx` — старт и главный экран. Онбординг начинается с ввода кода доступа (`ОНБОРДИНГ.кодДоступа` в `src/config.ts`, без учёта регистра; после верного кода флаг в localStorage). На главном — слот: ставки x1–x250 (большие открываются от баланса, `СЛОТ.открытиеСтавок`), подсказка ставки, кольцо бустов и выбор карт.
 - `MiniGames.tsx` — список мини-игр.
 - `Match3.tsx` — три в ряд. Правила и числа берутся из `src/config.ts` (`ТРИ_В_РЯД`), прогресс этапов — `MatchProgress.tsx`. `src/game/match3.ts` в экран не импортируется, проверять перед правкой.
-- `KsuhaRun.tsx` — бег Ksuha Run (логика в `src/game/ksuhaRun.ts`).
+- `KsuhaRun.tsx` — бег Ksuha Run (логика в `src/game/ksuhaRun.ts`). Кадры героев — `public/assets/ksuha/`: бег `ksuha-run-1…6`, `man-run-1…6`; позы `*-jump-1/2/3` (взлёт, верх, снижение), `*-dash`, `ksuha-hit`/`ksuha-fall` (удар, лежит), `man-grab`/`man-stop` (хватает, отдышка). Наборы и поправки масштаба поз — `КАДРЫ_КСЮХИ`/`КАДРЫ_МЭНА`, выбор позы — `позаГероини`/`позаПреследователя`; кадры выравниваются по корпусу (`центрКорпуса` в `src/lib/spriteBox.ts`). Исходники поз и промпты — `design/ksuha-run-poses/` (не деплоится).
 - `Babka.tsx` — игра Бабка (логика в `src/game/babka.ts`).
 - `DriftBoss.tsx` — Drift Boss (логика в `src/game/driftBoss.ts`).
 - `Puzzle.tsx` — пазл (логика в `src/game/puzzle.ts`, картинки в `puzzleImages.ts`).
@@ -47,11 +47,11 @@
 - `src/store/UserContext.tsx` — состояние пользователя и синхронизация между устройствами: на экране «версия из базы + ещё не подтверждённые изменения»; `change(прибавить, записать, мастерство)` уходит в базу через RPC `user_apply` (база прибавляет к своему значению). Без миграции 020 — старый способ записи.
 - `src/lib/` — хуки и утилиты: `useMastery.ts`, `useGlobalRecord.ts`, `useDuelNotices.ts`, `useIncomingDuels.ts`, `useNoSwipes.ts`, `useFinalFreeze.ts`, `sound.ts`, `haptic.ts`, `telegram.ts`, `format.ts`, `stats.ts`, `activity.ts`, `slotStorage.ts` (запасные копии фриспинов, блокировки, опыта слота и бустов в памяти телефона — только если в базе нет колонок; сброс при регистрации), `assets.ts`, `spriteBox.ts`, `spiralTransition.ts`, `final.ts`.
 - `api/broadcast.js`, `api/notify.js` — серверные функции Vercel (уведомления в Telegram через бота).
-- `migrations/` — миграции `002`–`021`, `supabase.sql` — базовая схема. `013` — таблица `record_notices` и триггеры смены глобального рекорда. `014` — `best_drift_boss`, `015` — `plays_drift`, `019` — таблица `activity_log` (живая лента админки), счётчики `chips_earned`/`chips_spent`/`tickets_earned`/`hearts_won`/`hearts_lost`/`max_chips_win` в `user_stats` и триггеры записи дуэлей и рекордов в ленту. `020` — колонки `free_spins`, `slot_lock_until`, `mastery` и функция `user_apply` (атомарные изменения игрока, рекорды только растут). `021` — колонка `slot_boosts` (кольцо и карты-усилители слота; пишется вместе со спином через `user_apply`).
+- `migrations/` — миграции `002`–`022`, `supabase.sql` — базовая схема. `013` — таблица `record_notices` и триггеры смены глобального рекорда. `014` — `best_drift_boss`, `015` — `plays_drift`, `019` — таблица `activity_log` (живая лента админки), счётчики `chips_earned`/`chips_spent`/`tickets_earned`/`hearts_won`/`hearts_lost`/`max_chips_win` в `user_stats` и триггеры записи дуэлей и рекордов в ленту. `020` — колонки `free_spins`, `slot_lock_until`, `mastery` и функция `user_apply` (атомарные изменения игрока, рекорды только растут). `021` — колонка `slot_boosts` (кольцо и карты-усилители слота; пишется вместе со спином через `user_apply`). `022` — лента хранит 3 дня / до 300 000 строк (было 5000) и индексы для выборки за период.
 - `src/api/records.ts`, `src/components/RecordToast.tsx` — уведомления о смене глобального рекорда (Telegram + всплывашка при входе в игру).
 
 ### Админка
-- `src/admin/` — `AdminPage.tsx`, `AdminStats.tsx`, `AdminBroadcast.tsx`, `AdminFeed.tsx` (вкладка «Лента»: живая лента событий), `EventLine.tsx` (одна строка ленты, названия и цвета видов событий).
+- `src/admin/` — `AdminPage.tsx`, `AdminStats.tsx`, `AdminBroadcast.tsx`, `AdminFeed.tsx` (вкладка «Лента»: живая лента событий и выборка за 1 час / 6 часов / сутки / конкретный день — `загрузитьПериод` в `src/lib/activity.ts`), `EventLine.tsx` (одна строка ленты, названия и цвета видов событий).
 
 ### Ресурсы
 - `public/` — картинки и статика (в т.ч. `public/match3/`).

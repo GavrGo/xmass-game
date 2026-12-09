@@ -11,6 +11,8 @@ import { Т } from "../texts";
 
 const КЛЮЧ_КОДА = "xmass_access_ok";
 const кодУжеВведён = () => { try { return localStorage.getItem(КЛЮЧ_КОДА) === "1"; } catch { return false; } };
+/** Игрок уже зарегистрирован — флаг кода больше не нужен (удалят профиль — код спросят снова). */
+export const забытьКодДоступа = () => { try { localStorage.removeItem(КЛЮЧ_КОДА); } catch {} };
 
 // Онбординг по макетам: код доступа → приветствие → имя → выбор аватара (красные «шторки» поверх тёмного фона).
 export default function Onboarding() {
@@ -63,6 +65,7 @@ export default function Onboarding() {
     setСохраняем(true);
     try {
       await register(ник.trim(), эмодзи);
+      забытьКодДоступа(); // если профиль удалят, на этом телефоне код спросят снова
     } catch (e: any) {
       setОшибка(e.message ?? Т.онбординг.аватар.ошибкаСохранения);
       setСохраняем(false);

@@ -41,7 +41,6 @@ export default function Leaderboard() {
   const [ошибка, setОшибка] = useState("");
   const [загрузка, setЗагрузка] = useState(true);
   const [осталось, setОсталось] = useState(ФИНАЛ - Date.now());
-  const таймер = useRef<ReturnType<typeof setTimeout>>();
   const [победитель, setПобедитель] = useState<Победитель | null>(null);
   const [дуэли, setДуэли] = useState<Дуэль[]>([]);
   const [окно, setОкно] = useState<РежимДуэли | null>(null);
@@ -89,14 +88,13 @@ export default function Leaderboard() {
       .channel("duels-board")
       .on("postgres_changes", { event: "*", schema: "public", table: "duels" }, () => загрузитьДуэли())
       .subscribe();
-    const ch = supabase
-      .channel("leaderboard")
-      .on("postgres_changes", { event: "*", schema: "public", table: "users" }, () => {
-        clearTimeout(таймер.current);
-        таймер.current = setTimeout(загрузить, 400);
-      })
-      .subscribe();
-    return () => { clearTimeout(таймер.current); supabase.removeChannel(ch); supabase.removeChannel(chD); };
+    // Список обновляем опросом раз в несколько секунд, а не живой подпиской на таблицу users:
+    // подписка присылала полную строку игрока на каждый спин каждого игрока — это много трафика.
+    // Пока приложение свёрнуто, не опрашиваем; вернулись — сразу обновляем.
+    const опрос = setInterval(() => { if (document.visibilityState === "visible") загрузить(); }, ЛИДЕРБОРД.обновлятьСекунд * 1000);
+    const приВозврате = () => { if (document.visibilityState === "visible") загрузить(); };
+    document.addEventListener("visibilitychange", приВозврате);
+    return () => { clearInterval(опрос); document.removeEventListener("visibilitychange", приВозврате); supabase.removeChannel(chD); };
   }, []);
 
   useEffect(() => {

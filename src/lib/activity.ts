@@ -143,6 +143,32 @@ export async function загрузитьЛенту(сколько = 120): Promis
   return (data ?? []) as ЗаписьЛенты[];
 }
 
+/**
+ * События за период (свежие сверху). Supabase отдаёт максимум 1000 строк за запрос,
+ * поэтому грузим страницами по 1000 — до «максимум». Вид события фильтрует база (есть индекс).
+ */
+export const МАКС_ЗА_ПЕРИОД = 20000;
+export async function загрузитьПериод(
+  от: Date, до: Date, вид?: string, приСтранице?: (сколько: number) => void,
+): Promise<{ записи: ЗаписьЛенты[]; обрезано: boolean }> {
+  const СТРАНИЦА = 1000;
+  const записи: ЗаписьЛенты[] = [];
+  for (let с = 0; с < МАКС_ЗА_ПЕРИОД; с += СТРАНИЦА) {
+    let q = supabase
+      .from("activity_log")
+      .select("*")
+      .gte("created_at", от.toISOString())
+      .lt("created_at", до.toISOString());
+    if (вид) q = q.eq("kind", вид);
+    const { data, error } = await q.order("id", { ascending: false }).range(с, с + СТРАНИЦА - 1);
+    if (error) throw error;
+    записи.push(...((data ?? []) as ЗаписьЛенты[]));
+    приСтранице?.(записи.length);
+    if (!data || data.length < СТРАНИЦА) return { записи, обрезано: false };
+  }
+  return { записи, обрезано: true };
+}
+
 /** Подписка на новые события. Возвращает функцию отписки. */
 export function слушатьЛенту(приСобытии: (з: ЗаписьЛенты) => void): () => void {
   const канал = supabase
