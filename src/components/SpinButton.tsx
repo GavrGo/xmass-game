@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { АВТОМАТ, АССЕТЫ, СЛОТ } from "../config";
 import { Картинка } from "./Icon";
-import { естьФайл, useАссеты } from "../lib/assets";
+import { естьФайл, useАссеты, картинкаUI } from "../lib/assets";
 import { звук } from "../lib/sound";
 
 // Кнопка Spin из трёх частей (по макету):
@@ -11,11 +11,17 @@ import { звук } from "../lib/sound";
 //   3) передняя металлическая рамка (стоит на месте, поверх красной — красная «заезжает» под неё).
 // e — масштаб: сколько пикселей экрана в одной единице рисунка.
 export default function КнопкаСпин({
-  e, подпись, приглушена, залипла = false, onНажатие, onДолгоеНажатие,
-}: { e: number; подпись: ReactNode; приглушена: boolean; залипла?: boolean; onНажатие: () => void; onДолгоеНажатие?: () => void }) {
+  e, подпись, приглушена, залипла = false, золото = false, onНажатие, onДолгоеНажатие,
+}: { e: number; подпись: ReactNode; приглушена: boolean; залипла?: boolean; золото?: boolean; onНажатие: () => void; onДолгоеНажатие?: () => void }) {
   useАссеты();
   const К = АВТОМАТ.кнопка;
   const есть_выкл = естьФайл(АССЕТЫ.папки.ui + АССЕТЫ.ui.кнопкаКраснаяВыкл) === true;
+  // Золотой слот: золотые слои, если лежат в папке; иначе обычные + золотая тонировка
+  const основание = картинкаUI("кнопкаОснование", золото);
+  const красная = картинкаUI("кнопкаКрасная", золото);
+  const краснаяВыкл = картинкаUI("кнопкаКраснаяВыкл", золото);
+  const рамка = картинкаUI("кнопкаРамка", золото);
+  const тон = (к: { золото: boolean }) => (золото && !к.золото ? "golden-tint" : "");
   const ПУТЬ = АССЕТЫ.папки.ui;
   const [нажата, setНажата] = useState(false);
   const началоНажатия = useRef(0);
@@ -58,7 +64,7 @@ export default function КнопкаСпин({
     >
       {/* 1. Задняя рамка */}
       <div style={{ ...место(К.основание), zIndex: 1 }}>
-        <Картинка путь={ПУТЬ + АССЕТЫ.ui.кнопкаОснование} fallback={<div className="h-full w-full rounded-3xl bg-slate-600" />} className="h-full w-full" />
+        <Картинка путь={основание.путь} fallback={<div className="h-full w-full rounded-3xl bg-slate-600" />} className={`h-full w-full ${тон(основание)}`} />
       </div>
 
       {/* 2. Красная часть: двигается вниз под переднюю рамку */}
@@ -76,11 +82,21 @@ export default function КнопкаСпин({
           willChange: "transform",
         }}
       >
-        <Картинка путь={ПУТЬ + АССЕТЫ.ui.кнопкаКрасная} fallback={<div className="h-full w-full rounded-3xl bg-red-600" />} className="h-full w-full" />
+        <Картинка
+          путь={красная.путь}
+          fallback={<div className="h-full w-full rounded-3xl bg-red-600" />}
+          className={`h-full w-full ${тон(красная)}`}
+        />
+        {/* Золотой слот: бегущий блик по кнопке */}
+        {золото && (
+          <div className="golden-shine-mask pointer-events-none absolute inset-0" style={{ WebkitMaskImage: `url(/${ПУТЬ + АССЕТЫ.ui.кнопкаКрасная})`, maskImage: `url(/${ПУТЬ + АССЕТЫ.ui.кнопкаКрасная})` }}>
+            <div className="golden-shine" />
+          </div>
+        )}
         {/* Погасшая красная часть: плавно проявляется поверх обычной (через opacity), когда крутить нельзя */}
         {есть_выкл && (
           <div className="absolute inset-0" style={{ opacity: приглушена ? 1 : 0, transition: `opacity ${СЛОТ.кнопка.затуханиеМс}ms ease` }}>
-            <Картинка путь={ПУТЬ + АССЕТЫ.ui.кнопкаКраснаяВыкл} fallback={null} className="h-full w-full" />
+            <Картинка путь={краснаяВыкл.путь} fallback={null} className={`h-full w-full ${тон(краснаяВыкл)}`} />
           </div>
         )}
         <div
@@ -93,7 +109,7 @@ export default function КнопкаСпин({
 
       {/* 3. Передняя рамка */}
       <div style={{ ...место(К.рамка), zIndex: 3, pointerEvents: "none" }}>
-        <Картинка путь={ПУТЬ + АССЕТЫ.ui.кнопкаРамка} fallback={null} className="h-full w-full" />
+        <Картинка путь={рамка.путь} fallback={null} className={`h-full w-full ${тон(рамка)}`} />
       </div>
     </button>
   );

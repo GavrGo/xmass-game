@@ -1,0 +1,122 @@
+import { useEffect, useMemo, useRef } from "react";
+import { useИвенты, выгода, type Ивент, type IdИвента } from "../lib/events";
+import { естьФайл, useАссеты } from "../lib/assets";
+import { хаптик, хаптикУведомление } from "../lib/haptic";
+import { трясти, меньшеДвижения } from "../lib/juice";
+import { Иконка } from "./Icon";
+import { Т } from "../texts";
+import { времяДо } from "./EventBar";
+
+const ТИ = Т.ивенты;
+export const путьБаннера = (id: IdИвента) => `assets/events/banner-${id}.jpg`;
+
+/** Искры, разлетающиеся из центра баннера при появлении окна. */
+function ВзрывИскр({ цвет }: { цвет: string }) {
+  const искры = useMemo(() => Array.from({ length: 22 }, (_, i) => {
+    const угол = (i / 22) * Math.PI * 2 + Math.random() * 0.3;
+    const р = 80 + Math.random() * 90;
+    return { dx: Math.cos(угол) * р, dy: Math.sin(угол) * р, d: 0.18 + Math.random() * 0.12 };
+  }), []);
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-1/2">
+      <span className="duel-impact-ring" style={{ ["--c" as any]: цвет, ["--d" as any]: ".15s", width: 120, height: 120 }} />
+      {искры.map((и, i) => (
+        <span key={i} className="duel-spark-burst" style={{ ["--dx" as any]: `${и.dx}px`, ["--dy" as any]: `${и.dy}px`, ["--c" as any]: цвет, ["--d" as any]: `${и.d}s` }} />
+      ))}
+    </div>
+  );
+}
+
+/** Баннер: картинка из public/assets/events/, а пока её нет — нарисованная кодом заставка. */
+function Баннер({ ивент }: { ивент: Ивент }) {
+  useАссеты();
+  const путь = путьБаннера(ивент.id);
+  const есть = естьФайл(путь) === true;
+  return (
+    <div className={`event-banner event-banner-${ивент.id}`}>
+      {есть ? (
+        <img src={"/" + путь} alt="" className="h-full w-full object-cover" draggable={false} />
+      ) : (
+        <>
+          <div className="event-banner-rays" />
+          <div className="event-banner-emoji">{ТИ.значки[ивент.id]}</div>
+        </>
+      )}
+      {ивент.враг && <div className="event-banner-glitch" />}
+      <div className="event-banner-fade" />
+    </div>
+  );
+}
+
+/** Окно ивента: при старте (один раз), по тапу на плашку и с итогами после конца. */
+export default function ОкноИвента({ ивент, итог, onЗакрыть }: { ивент: Ивент; итог: boolean; onЗакрыть: () => void }) {
+  const { сейчас } = useИвенты();
+  const сцена = useRef<HTMLDivElement>(null);
+  const цвет = ивент.враг ? "#ff4a3a" : ивент.id === "fair" ? "#7CFFB2" : "#FFD54A";
+
+  useEffect(() => {
+    const т = setTimeout(() => {
+      трясти(сцена.current, итог ? 4 : 10, 420);
+      хаптик("heavy");
+      хаптикУведомление(ивент.враг && !итог ? "warning" : "success");
+    }, меньшеДвижения() ? 0 : 260);
+    return () => clearTimeout(т);
+  }, []);
+
+  const в = итог ? выгода(ивент.id) : null;
+  const строкиВыгоды = в ? ([["chips", "фишки"], ["tickets", "билеты"], ["hearts", "хэпэшки"]] as const).filter(([к]) => в[к] > 0) : [];
+
+  return (
+    <div className="event-backdrop fixed inset-0 z-[95] flex items-center justify-center overflow-y-auto bg-black/80 p-4">
+      <div ref={сцена} className="w-full max-w-sm">
+        <div className={`event-modal event-modal-${ивент.id} ${ивент.враг ? "event-modal-enemy" : ""} relative overflow-hidden`}>
+          <Баннер ивент={ивент} />
+          {!итог && <ВзрывИскр цвет={цвет} />}
+          <div className="event-flash pointer-events-none absolute inset-0" />
+          <div className="relative px-5 pb-5 pt-3 text-center">
+            <div className="event-kicker">{итог ? ТИ.итогЗаголовок : ТИ.начался}</div>
+            <h2 className="event-title mt-1">{ТИ.названия[ивент.id]}</h2>
+            {итог ? (
+              <>
+                <p className="mt-2 text-sm text-white/80">{ТИ.итоги[ивент.id]}</p>
+                {строкиВыгоды.length > 0 && (
+                  <div className="mt-3">
+                    <div className="text-xs text-white/60">{ТИ.принёсСверху}</div>
+                    <div className="mt-1 flex items-center justify-center gap-4">
+                      {строкиВыгоды.map(([к, иконка]) => (
+                        <span key={к} className="event-gain flex items-center gap-1 text-2xl font-black">+{в![к]}<Иконка имя={иконка} размер={24} /></span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                {ТИ.описания[ивент.id].map((строка, i) => (
+                  <p key={i} className={`text-sm ${i === 0 ? "mt-2 text-white/90" : "mt-1 text-white/60"}`}>{строка}</p>
+                ))}
+                <div className="event-timer mt-3">{ТИ.доКонца}: <b className="tabular-nums">{времяДо(ивент.конец - сейчас)}</b></div>
+              </>
+            )}
+            <button onClick={onЗакрыть} className="event-ok mt-4 w-full">{ТИ.понятно}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Атмосфера идущего ивента поверх всех экранов: частицы в цвет ивента (не мешают нажатиям). */
+export function АтмосфераИвента({ id }: { id: IdИвента }) {
+  const частицы = useMemo(() => Array.from({ length: 18 }, () => ({
+    left: Math.random() * 100, size: 2 + Math.random() * 3, dur: 7 + Math.random() * 7, delay: -Math.random() * 14, sway: (Math.random() * 2 - 1) * 30,
+  })), []);
+  return (
+    <div className={`event-atmo event-atmo-${id} pointer-events-none fixed inset-0 z-[30] overflow-hidden`}>
+      <div className="event-atmo-glow" />
+      {частицы.map((ч, i) => (
+        <span key={i} className="event-dust" style={{ left: `${ч.left}%`, width: ч.size, height: ч.size, ["--dur" as any]: `${ч.dur}s`, ["--delay" as any]: `${ч.delay}s`, ["--sway" as any]: `${ч.sway}px` }} />
+      ))}
+    </div>
+  );
+}

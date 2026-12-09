@@ -18,7 +18,7 @@ import { ОПЫТ_СЛОТА } from "../config";
 import SlotXpBar from "../components/SlotXpBar";
 import { естьАртефакт } from "../game/artifacts";
 import { шансБесплатнойКрутки } from "../game/effects";
-import { естьФайл, useАссеты } from "../lib/assets";
+import { естьФайл, useАссеты, картинкаUI } from "../lib/assets";
 import { звук } from "../lib/sound";
 import { хаптик, хаптикВыбор } from "../lib/haptic";
 import { Т } from "../texts";
@@ -26,6 +26,8 @@ import { стат } from "../lib/stats";
 import { useIncomingDuels } from "../lib/useIncomingDuels";
 import { журнал } from "../lib/activity";
 import { ключБлока, ключФриспинов, ключОпытаСлота, ключБустов } from "../lib/slotStorage";
+import { useИвенты, множительСлота, добавитьВыгоду } from "../lib/events";
+import { ЗолотоеЧисло, ЗолотойВзрыв } from "../components/GoldenSlot";
 
 type Эффект = { вид: "конфетти"; эмодзи: string; id: string } | { вид: "взрыв" } | null;
 
@@ -152,7 +154,17 @@ export default function Home() {
   const прогонRef = useRef(0);
   const крутитьRef = useRef<(платно?: boolean, жив?: () => boolean) => Promise<void>>();
   const занято = useRef(false);
-  const [плавающие, setПлавающие] = useState<{ id: number; имя: "фишки" | "билеты" | "хэпэшки"; n: number; смещение: number; текст?: string }[]>([]);
+  const [плавающие, setПлавающие] = useState<{ id: number; имя: "фишки" | "билеты" | "хэпэшки"; n: number; смещение: number; текст?: string; база?: number }[]>([]);
+  // Золотой слот (ивент): золотое оформление, +50% к выплатам, золотые взрывы на выигрыше
+  const ивенты = useИвенты();
+  const золотой = ивенты.текущий?.id === "golden-slot";
+  // Золотые картинки грузим заранее (пока идёт таймер), чтобы при старте ивента ничего не мигало
+  const скороЗолото = золотой || ивенты.следующий?.id === "golden-slot";
+  useEffect(() => {
+    if (!скороЗолото) return;
+    Object.values(АССЕТЫ.золотойСлот).forEach((ф) => { const i = new Image(); i.src = "/" + АССЕТЫ.папки.ивенты + ф; });
+  }, [скороЗолото]);
+  const [золотойВзрыв, setЗолотойВзрыв] = useState<{ ключ: number; сила: number } | null>(null);
   const счётПлавающих = useRef(0);
 
   // Ширина экрана → масштаб автомата (e = сколько пикселей в одной «единице рисунка»)
@@ -195,6 +207,7 @@ export default function Home() {
   const Y = (y: number) => y * e;
   const S = (n: number) => n * e;
   const ПУТЬ = АССЕТЫ.папки.ui;
+  const корпус = картинкаUI("автомат", золотой); // в Золотой слот — золотой корпус (нет файла — тонировка кодом)
 
   const осталосьБлок = Math.max(0, Math.ceil((заблокированоДо - сейчас) / 1000));
   const заблокирован = осталосьБлок > 0;
@@ -219,11 +232,12 @@ export default function Home() {
   const можноКрутить = !идёт && !заблокирован && (бесплатная || хватаетБилетов);
 
   // Короткая всплывающая награда: «+10» + значок валюты (вспышка, парит вверх, плавно гаснет)
-  const показатьНаграду = (н: { chips: number; tickets: number; hearts: number }) => {
-    const список: { имя: "фишки" | "билеты" | "хэпэшки"; n: number }[] = [];
-    if (н.chips > 0) список.push({ имя: "фишки", n: н.chips });
-    if (н.tickets > 0) список.push({ имя: "билеты", n: н.tickets });
-    if (н.hearts > 0) список.push({ имя: "хэпэшки", n: н.hearts });
+  const показатьНаграду = (н: { chips: number; tickets: number; hearts: number }, надбавка?: { chips: number; tickets: number; hearts: number }) => {
+    const список: { имя: "фишки" | "билеты" | "хэпэшки"; n: number; база?: number }[] = [];
+    const база = (к: "chips" | "tickets" | "hearts") => (надбавка && надбавка[к] > 0 ? н[к] - надбавка[к] : undefined);
+    if (н.chips > 0) список.push({ имя: "фишки", n: н.chips, база: база("chips") });
+    if (н.tickets > 0) список.push({ имя: "билеты", n: н.tickets, база: база("tickets") });
+    if (н.hearts > 0) список.push({ имя: "хэпэшки", n: н.hearts, база: база("hearts") });
     const новые = список.map((х, i) => ({ id: ++счётПлавающих.current, ...х, смещение: (i - (список.length - 1) / 2) * S(190) }));
     setПлавающие((п) => [...п, ...новые]);
     // Если несколько наград — показываем с задержкой 0.5с между ними
@@ -310,6 +324,15 @@ export default function Home() {
     const изКопилки = итог.тройка && !бомба ? выплатаКопилки(бустыДо) : 0;
     const копилкаИтог = изКопилки > 0 ? Math.max(1, Math.floor(изКопилки * м + Math.random())) : 0;
     итог.награда.hearts = Math.floor((итог.награда.hearts ?? 0) * м + Math.random());
+    // Золотой слот: все выплаты ×1.5 (дробь — случайным округлением, в среднем ровно ×1.5)
+    const золото = множительСлота();
+    const надбавка = { chips: 0, tickets: 0, hearts: 0 };
+    if (золото > 1) {
+      for (const к of ["chips", "tickets", "hearts"] as const) {
+        const x = итог.награда[к] ?? 0;
+        if (x > 0) { const н = Math.floor(x * золото + Math.random()); надбавка[к] = н - x; итог.награда[к] = н; }
+      }
+    }
     const былоHeart = (итог.награда.hearts ?? 0) > 0;
     // Карты тратят длительность, кольцо набирает очки; 💣💣💣 сжигает одну карту
     const { новое: бустыПосле, сгорела, взрыв, эвакуатор, утешение } = послеСпина(бустыДо, {
@@ -373,6 +396,10 @@ export default function Home() {
         })(),
       ]);
       отпустить();
+      if (надбавка.chips || надбавка.tickets || надбавка.hearts) {
+        добавитьВыгоду("golden-slot", надбавка);
+        setЗолотойВзрыв({ ключ: Date.now(), сила: итог.тройка ? 2 : 1 });
+      }
       if (сработали.length) {
         полка.current?.сработали(сработали.filter((id) => !(id === "reroll" && итог.перекручен !== undefined)), [
           { id: "consolation", имя: "хэпэшки", n: утешение },
@@ -429,7 +456,7 @@ export default function Home() {
         setПлавающие((п) => [...п, { id, имя: "билеты" as const, n: 0, смещение: 0, текст: "FREE SPIN" }]);
         setTimeout(() => setПлавающие((п) => п.filter((х) => х.id !== id)), 1800);
       }
-      показатьНаграду(итог.награда);
+      показатьНаграду(итог.награда, надбавка);
     } catch (er: any) {
       if (бесплатная && !фриВБазе) setФриЛокально((n) => n + мн); // возвращаем столько же фриспинов (в базе — откатится само)
       if (!бустыВБазе) setБустыЛокально(бустыДо);
@@ -611,13 +638,30 @@ export default function Home() {
           <SlotReels символы={барабаны} соседи={соседи} крутятся={крутятся} e={e} />
         </div>
 
-        {/* Корпус автомата */}
+        {/* Золотой слот: тёплый ореол за автоматом */}
+        {золотой && <div className="golden-halo pointer-events-none" style={{ position: "absolute", left: X(0) - S(60), top: -S(40), width: S(A.ширинаКорпуса + 120), height: S(A.высотаСцены * 0.75), zIndex: 1 }} />}
+
+        {/* Корпус автомата (в Золотой слот — золотой ассет, а пока его нет — золотая тонировка) */}
         <Картинка
-          путь={ПУТЬ + АССЕТЫ.ui.автомат}
+          путь={корпус.путь}
           fallback={<div className="absolute inset-x-2 top-2 rounded-[32px] border border-white/10 bg-[#181920]" style={{ height: S(A.высотаСцены), zIndex: 20 }} />}
-          className="pointer-events-none"
+          className={`pointer-events-none ${золотой && !корпус.золото ? "golden-tint" : ""}`}
           style={{ position: "absolute", left: X(0), top: 0, width: S(A.ширинаКорпуса), maxWidth: "none", zIndex: 20 }}
         />
+        {/* Золотой блик, пробегающий по корпусу */}
+        {золотой && (
+          <div className="golden-shine-mask pointer-events-none" style={{ position: "absolute", left: X(0), top: 0, width: S(A.ширинаКорпуса), height: S(A.ширинаКорпуса * 1552 / 888), zIndex: 21, WebkitMaskImage: `url(/${ПУТЬ + АССЕТЫ.ui.автомат})`, maskImage: `url(/${ПУТЬ + АССЕТЫ.ui.автомат})` }}>
+            <div className="golden-shine" />
+          </div>
+        )}
+        {/* Золотой слот: «чёлка» сверху экрана автомата */}
+        {золотой && (
+          <div className="golden-notch pointer-events-none" style={{ position: "absolute", left: X(A.экран.x + A.экран.w / 2), top: Y(A.экран.y) - S(2), zIndex: 34, transform: "translateX(-50%)", fontSize: S(22), height: S(40), padding: `0 ${S(26)}px`, borderRadius: `0 0 ${S(22)}px ${S(22)}px` }}>
+            ×{множительСлота()} {Т.ивенты.золото}
+          </div>
+        )}
+        {/* Тёплый свет на барабанах */}
+        {золотой && <div className="golden-screen pointer-events-none" style={{ position: "absolute", left: X(A.экран.x), top: Y(A.экран.y), width: S(A.экран.w), height: S(A.экран.h), zIndex: 31, borderRadius: S(30) }} />}
 
         {/* Блик на стекле */}
         <div style={{ position: "absolute", left: X(A.экран.x), top: Y(A.экран.y), width: S(472), height: S(A.экран.h), zIndex: 30, pointerEvents: "none" }}>
@@ -705,6 +749,11 @@ export default function Home() {
             <div className="reward-pop flex items-center gap-1 whitespace-nowrap font-extrabold text-white" style={{ fontSize: S(66), textShadow: "0 2px 8px rgba(0,0,0,0.7)" }}>
               {п.текст ? (
                 <span className="block text-brand-yellow drop-shadow-lg" style={{ marginTop: "3.6em" }}>{п.текст}</span>
+              ) : п.база !== undefined ? (
+                <>
+                  <ЗолотоеЧисло база={п.база} итог={п.n} />
+                  <Иконка имя={п.имя} размер={S(78)} />
+                </>
               ) : (
                 <>
                   {Т.общее.плюс(п.n)}
@@ -715,6 +764,13 @@ export default function Home() {
           </div>
         ))}
 
+        {/* Золотой взрыв монет из экрана на выигрыше */}
+        {золотойВзрыв && (
+          <div className="pointer-events-none" style={{ position: "absolute", left: X(A.экран.x + A.экран.w / 2), top: Y(A.экран.y + A.экран.h / 2), zIndex: 44 }}>
+            <ЗолотойВзрыв key={золотойВзрыв.ключ} сила={золотойВзрыв.сила} размер={S(40)} />
+          </div>
+        )}
+
         {/* Активные карты-усилители: выглядывают из-за левого края рядом с кнопкой */}
         <div style={{ position: "absolute", left: 0, top: Y(A.кнопка.y + 6), zIndex: 41 }}>
           <BoostShelf ref={полка} состояние={бусты} ставка={ставка} карта={S(130)} шаг={S(62)} видно={S(120)} приземлилась={приземлилась} />
@@ -722,10 +778,10 @@ export default function Home() {
 
         {/* Кнопка Spin */}
         <div style={{ position: "absolute", left: X(A.кнопка.x), top: Y(A.кнопка.y), zIndex: 40 }}>
-          <КнопкаСпин e={e} подпись={подписьКнопки} приглушена={!можноКрутить && !идёт} залипла={автоспин} onНажатие={нажатиеКнопки} />
+          <КнопкаСпин e={e} золото={золотой} подпись={подписьКнопки} приглушена={!можноКрутить && !идёт} залипла={автоспин} onНажатие={нажатиеКнопки} />
         </div>
         <div style={{ position: "absolute", left: X(A.автоКнопка.x), top: Y(A.автоКнопка.y), zIndex: 40 }}>
-          <КнопкаАвто e={e} вкл={автоВкл} onНажатие={переключитьАвто} />
+          <КнопкаАвто e={e} золото={золотой} вкл={автоВкл} onНажатие={переключитьАвто} />
         </div>
 
         {/* Место под экран и кнопку */}

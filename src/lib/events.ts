@@ -1,0 +1,142 @@
+// Ивенты: расписание (src/events.json), серверное время, текущее состояние, моды и личные итоги.
+// Числа модов — в src/config.ts (ИВЕНТЫ), тексты — в src/texts.ts (Т.ивенты).
+import { useEffect, useState } from "react";
+import расписание from "../events.json";
+import { ИВЕНТЫ } from "../config";
+
+export type IdИвента = "golden-slot" | "angry-merchant" | "fair" | "bounty";
+export type ВидНабега = "exchange-closed" | "wheel-skulls" | "commission";
+export interface Набег { id: string; вид: ВидНабега; начало: number; конец: number }
+export interface Ивент { id: IdИвента; враг: boolean; анонс: number; начало: number; конец: number; набеги: Набег[] }
+
+const t = (s: string) => Date.parse(s);
+export const РАСПИСАНИЕ: Ивент[] = расписание.ивенты.map((и: any) => ({
+  id: и.id, враг: и.вид === "враг", анонс: t(и.анонс), начало: t(и.начало), конец: t(и.конец),
+  набеги: (и.набеги ?? []).map((н: any) => ({ id: н.id, вид: н.вид, начало: t(н.начало), конец: t(н.конец) })),
+}));
+
+// ---------- Серверное время: сдвиг по заголовку Date ответа сервера (часы телефона могут врать) ----------
+let сдвиг = 0;
+export const сейчас = () => Date.now() + сдвиг;
+export async function синхронизироватьВремя() {
+  try {
+    const t0 = Date.now();
+    const r = await fetch(`/?time=${t0}`, { method: "HEAD", cache: "no-store" });
+    const t1 = Date.now();
+    const d = r.headers.get("date");
+    if (d) сдвиг = Date.parse(d) + 500 - (t0 + t1) / 2; // Date округлён до секунды
+    уведомить();
+  } catch {}
+}
+
+// ---------- Тестовый режим для админа: ивент «как будто идёт» или «в анонсе» прямо сейчас ----------
+const КЛЮЧ_ТЕСТА = "100hp_event_test";
+type Тест = { id: IdИвента; режим: "анонс" | "идёт" | "итог"; с: number };
+function прочитатьТест(): Тест | null {
+  try { return JSON.parse(localStorage.getItem(КЛЮЧ_ТЕСТА) || "null"); } catch { return null; }
+}
+export function тестИвента(): Тест | null { return прочитатьТест(); }
+export function задатьТест(id: IdИвента | null, режим: Тест["режим"] = "идёт") {
+  try {
+    if (!id) localStorage.removeItem(КЛЮЧ_ТЕСТА);
+    else {
+      localStorage.setItem(КЛЮЧ_ТЕСТА, JSON.stringify({ id, режим, с: сейчас() }));
+      // сбрасываем «уже видел», чтобы окно показалось снова (итоги показываются тем, кто видел старт)
+      if (режим === "итог") localStorage.setItem(ключ("seen", id), "1");
+      else localStorage.removeItem(ключ("seen", id));
+      localStorage.removeItem(ключ("summary", id));
+      if (режим !== "итог") localStorage.removeItem(ключ("gain", id));
+    }
+  } catch {}
+  уведомить();
+}
+function расписаниеСТестом(): Ивент[] {
+  const тест = прочитатьТест();
+  if (!тест) return РАСПИСАНИЕ;
+  return РАСПИСАНИЕ.map((и) => {
+    if (и.id !== тест.id) return { ...и, анонс: Infinity, начало: Infinity, конец: Infinity };
+    const длит = и.конец - и.начало;
+    if (тест.режим === "анонс") return { ...и, анонс: тест.с - 1000, начало: тест.с + 3 * 3600_000, конец: тест.с + 3 * 3600_000 + длит };
+    if (тест.режим === "итог") return { ...и, анонс: тест.с - 2 * длит, начало: тест.с - длит - 1000, конец: тест.с - 1000 };
+    const сдвинуть = тест.с - 1000 - и.начало;
+    return { ...и, анонс: и.анонс + сдвинуть, начало: тест.с - 1000, конец: тест.с - 1000 + длит, набеги: и.набеги.map((н) => ({ ...н, начало: н.начало + сдвинуть, конец: н.конец + сдвинуть })) };
+  });
+}
+
+// ---------- Состояние ----------
+export interface СостояниеИвентов {
+  сейчас: number;
+  текущий: Ивент | null;        // идёт прямо сейчас
+  следующий: Ивент | null;      // объявлен (идёт таймер), ещё не начался
+  набег: Набег | null;          // идёт набег торговца
+  прошедший: Ивент | null;      // последний закончившийся (для окна итогов)
+}
+export function состояние(т = сейчас()): СостояниеИвентов {
+  const список = расписаниеСТестом();
+  const текущий = список.find((и) => т >= и.начало && т < и.конец) ?? null;
+  const следующий = текущий ? null : список.filter((и) => т >= и.анонс && т < и.начало).sort((a, b) => a.начало - b.начало)[0] ?? null;
+  const набег = текущий?.набеги.find((н) => т >= н.начало && т < н.конец) ?? null;
+  const прошедший = список.filter((и) => т >= и.конец).sort((a, b) => b.конец - a.конец)[0] ?? null;
+  return { сейчас: т, текущий, следующий, набег, прошедший };
+}
+
+const слушатели = new Set<() => void>();
+function уведомить() { слушатели.forEach((f) => f()); }
+
+/** Состояние ивентов, обновляется раз в тикМс (по умолчанию раз в секунду). */
+export function useИвенты(тикМс = 1000): СостояниеИвентов {
+  const [с, setС] = useState(() => состояние());
+  useEffect(() => {
+    const обновить = () => setС(состояние());
+    слушатели.add(обновить);
+    const т = setInterval(обновить, тикМс);
+    return () => { слушатели.delete(обновить); clearInterval(т); };
+  }, [тикМс]);
+  return с;
+}
+
+// ---------- Моды ----------
+export function идётИвент(id: IdИвента): boolean { return состояние().текущий?.id === id; }
+/** Множитель выплат слота (Золотой слот). */
+export function множительСлота(): number { return идётИвент("golden-slot") ? ИВЕНТЫ.золотойСлот.множительВыплат : 1; }
+
+// ---------- Личное: видел ли окно, итоги ----------
+const ключ = (что: string, id: string) => `100hp_event_${что}_${id}`;
+export function видел(что: "seen" | "summary", id: IdИвента): boolean {
+  try { return localStorage.getItem(ключ(что, id)) === "1"; } catch { return true; }
+}
+export function отметить(что: "seen" | "summary", id: IdИвента) {
+  try { localStorage.setItem(ключ(что, id), "1"); } catch {}
+}
+export type Выгода = { chips: number; tickets: number; hearts: number };
+export function выгода(id: IdИвента): Выгода {
+  try { return { chips: 0, tickets: 0, hearts: 0, ...JSON.parse(localStorage.getItem(ключ("gain", id)) || "{}") }; } catch { return { chips: 0, tickets: 0, hearts: 0 }; }
+}
+export function добавитьВыгоду(id: IdИвента, д: Partial<Выгода>) {
+  const в = выгода(id);
+  for (const k of ["chips", "tickets", "hearts"] as const) в[k] += д[k] ?? 0;
+  try { localStorage.setItem(ключ("gain", id), JSON.stringify(в)); } catch {}
+}
+
+// ---------- Бот: сообщения в Telegram о старте и конце ивентов и набегов ----------
+// Сервер (api/events-tick.js) шлёт каждое событие ровно один раз; игра лишь «будит» его, когда граница прошла.
+const ОКНО_МС = 6 * 3600_000;
+function границыЗа(т: number): string[] {
+  const к: string[] = [];
+  for (const и of РАСПИСАНИЕ) {
+    const п = (ключ: string, когда: number) => { if (когда <= т && т - когда < ОКНО_МС) к.push(ключ); };
+    п(`${и.id}:start`, и.начало); п(`${и.id}:end`, и.конец);
+    for (const н of и.набеги) { п(`${и.id}:${н.id}:start`, н.начало); п(`${и.id}:${н.id}:end`, н.конец); }
+  }
+  return к;
+}
+export async function разбудитьБота() {
+  const ждут = границыЗа(сейчас()).filter((к) => { try { return localStorage.getItem(ключ("tick", к)) !== "1"; } catch { return true; } });
+  if (!ждут.length) return;
+  try {
+    const r = await fetch("/api/events-tick", { method: "POST" });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j?.ok) ждут.forEach((к) => { try { localStorage.setItem(ключ("tick", к), "1"); } catch {} });
+  } catch {}
+}

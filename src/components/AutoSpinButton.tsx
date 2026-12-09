@@ -1,12 +1,11 @@
 import { АВТО_КНОПКА } from "../theme";
-import { АССЕТЫ } from "../config";
 import { Картинка } from "./Icon";
-import { useАссеты } from "../lib/assets";
+import { useАссеты, картинкаUI } from "../lib/assets";
 
-export default function КнопкаАвто({ e, вкл, onНажатие }: { e: number; вкл: boolean; onНажатие: () => void }) {
+export default function КнопкаАвто({ e, вкл, золото = false, onНажатие }: { e: number; вкл: boolean; золото?: boolean; onНажатие: () => void }) {
   useАссеты();
-  const ПУТЬ = АССЕТЫ.папки.ui;
-  const файл = вкл ? АССЕТЫ.ui.автоспинВкл : АССЕТЫ.ui.автоспинВыкл;
+  // Золотой слот: золотая кнопка, если файл лежит в папке ивентов; иначе обычная + тонировка
+  const картинка = картинкаUI(вкл ? "автоспинВкл" : "автоспинВыкл", золото);
   return (
     <button
       onClick={onНажатие}
@@ -16,9 +15,9 @@ export default function КнопкаАвто({ e, вкл, onНажатие }: { 
       style={{ width: 112 * e, height: 112 * e }}
     >
       <Картинка
-        путь={ПУТЬ + файл}
+        путь={картинка.путь}
         fallback={<span className="block h-full w-full rounded-full" style={{ background: вкл ? АВТО_КНОПКА.вкл : АВТО_КНОПКА.выкл }} />}
-        className="h-full w-full"
+        className={`h-full w-full ${золото && !картинка.золото ? "golden-tint" : ""}`}
       />
       <span
         className="pointer-events-none absolute inset-0 flex items-center justify-center font-extrabold text-white"
