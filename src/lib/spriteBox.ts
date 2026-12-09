@@ -40,3 +40,37 @@ export function видимыйПрямоугольник(img: HTMLImageElement |
   const f = видимаяРамка(img);
   return { x: x + f.x * w, y: y + f.y * h, w: f.w * w, h: f.h * h };
 }
+
+const кэшКорпуса = new WeakMap<HTMLImageElement, { x: number; y: number }>();
+
+/**
+ * Опорная точка корпуса в долях размера файла: середина непрозрачных пикселей в полосе
+ * 20–55 % видимой высоты (плечи и туловище). По ней выравниваются кадры анимации,
+ * чтобы корпус стоял на месте, а двигались только руки и ноги.
+ */
+export function центрКорпуса(img: HTMLImageElement | null): { x: number; y: number } {
+  if (!img || !img.complete || img.naturalWidth === 0) return { x: 0.5, y: 0.4 };
+  const готовый = кэшКорпуса.get(img);
+  if (готовый) return готовый;
+  const р = видимаяРамка(img);
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  if (!g) return { x: 0.5, y: 0.4 };
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  const yОт = Math.floor((р.y + р.h * 0.2) * c.height);
+  const yДо = Math.ceil((р.y + р.h * 0.55) * c.height);
+  let сх = 0, су = 0, n = 0;
+  for (let y = yОт; y < yДо; y++) {
+    for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] > 40) { сх += x; су += y; n++; }
+    }
+  }
+  const центр = n
+    ? { x: сх / n / c.width, y: су / n / c.height }
+    : { x: р.x + р.w / 2, y: р.y + р.h * 0.4 };
+  кэшКорпуса.set(img, центр);
+  return центр;
+}
