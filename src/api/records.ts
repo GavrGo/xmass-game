@@ -35,11 +35,16 @@ export async function отметитьРекордыПросмотренными
   if (error) throw error;
 }
 
+/** Отказ Telegram, который сам не пройдёт: игрок не разрешил боту писать или заблокировал его. */
+const НАВСЕГДА = /bot was blocked|chat not found|can't initiate|user is deactivated/i;
+
 /** Разослать в Telegram все неотправленные «твой рекорд побит» за последние дни.
  *  Вызывается после нового рекорда и при каждом заходе в игру — с любого телефона: если отправка
  *  не удалась (бот не настроен на этом адресе, сеть), её дошлёт следующий заход любого игрока.
  *  Запись сначала «занимаем» (tg_sent = true), чтобы два телефона не отправили её дважды;
- *  не получилось отправить — возвращаем tg_sent = false. */
+ *  не получилось отправить — возвращаем tg_sent = false. Telegram отказал навсегда — запись
+ *  остаётся отправленной, а причина пишется в tg_error (миграция 027): её дошлёт сам игрок,
+ *  когда разрешит боту писать (`дослатьМоиРекорды`). */
 export async function отправитьУведомленияОРекордах() {
   const с = new Date(Date.now() - РЕКОРДЫ_ДОСЫЛАТЬ_ДНЕЙ * 86_400_000).toISOString();
   const { data, error } = await supabase
@@ -56,6 +61,7 @@ export async function отправитьУведомленияОРекордах
       .eq("id", запись.id).eq("tg_sent", false).select("id");
     if (занято.error || !занято.data?.length) continue; // уже отправляет другой телефон
     let ок = false;
+    let отказ = "";
     try {
       const r = await fetch("/api/notify", {
         method: "POST",
@@ -70,9 +76,28 @@ export async function отправитьУведомленияОРекордах
       });
       const j = await r.json().catch(() => ({ ok: false }));
       ок = !!j.ok;
-      // Telegram отказал навсегда (игрок не запускал бота или заблокировал его) — не повторяем
-      if (!ок && /bot was blocked|chat not found|can't initiate|user is deactivated/i.test(String(j.error ?? ""))) ок = true;
+      if (!ок && НАВСЕГДА.test(String(j.error ?? ""))) отказ = String(j.error).slice(0, 200);
     } catch {}
-    if (!ок) await supabase.from("record_notices").update({ tg_sent: false }).eq("id", запись.id);
+    if (ок) {
+      await supabase.from("record_notices").update({ tg_error: null }).eq("id", запись.id); // нет колонки — не страшно
+    } else if (отказ) {
+      await supabase.from("record_notices").update({ tg_error: отказ }).eq("id", запись.id);
+    } else {
+      await supabase.from("record_notices").update({ tg_sent: false }).eq("id", запись.id);
+    }
   }
+}
+
+/** Игрок зашёл в игру (или только что разрешил боту писать): его уведомления, которые Telegram
+ *  раньше отклонил, снова ставятся в очередь и отправляются. Не прошло опять — запишется отказ. */
+export async function дослатьМоиРекорды(telegramId: number) {
+  const с = new Date(Date.now() - РЕКОРДЫ_ДОСЫЛАТЬ_ДНЕЙ * 86_400_000).toISOString();
+  const { error } = await supabase
+    .from("record_notices")
+    .update({ tg_sent: false })
+    .eq("old_holder", telegramId)
+    .not("tg_error", "is", null)
+    .gte("created_at", с);
+  if (error) return; // без миграции 027 колонки tg_error нет — досылать нечего
+  await отправитьУведомленияОРекордах();
 }

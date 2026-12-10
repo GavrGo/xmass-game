@@ -17,7 +17,8 @@ import Babka from "./screens/Babka";
 import Blackjack from "./screens/Blackjack";
 import DriftBoss from "./screens/DriftBoss";
 import AdminPage from "./admin/AdminPage";
-import { ПРЕЛОАДЕР } from "./config";
+import { ПРЕЛОАДЕР, РАЗРЕШЕНИЕ_ПИСАТЬ_ПОВТОР_ЧАСОВ } from "./config";
+import { дослатьМоиРекорды } from "./api/records";
 import { Т } from "./texts";
 import { загрузитьСписокФайлов, useПредзагрузкаUI } from "./lib/assets";
 import { звук } from "./lib/sound";
@@ -48,10 +49,24 @@ function Game() {
     забытьКодДоступа();
     запуститьУчётВремени();
     обработатьПросроченные();
-    // Без разрешения бот не может писать игроку в личку (уведомления о дуэлях)
+    // Без разрешения бот не может писать игроку в личку (дуэли, побитые рекорды).
+    // Telegram присылает allows_write_to_pm только когда разрешение есть, поэтому
+    // проверяем «не true», а не «=== false». Отказался — спросим снова не раньше чем через сутки.
     const w = (window as any).Telegram?.WebApp;
-    if (w?.initDataUnsafe?.user?.allows_write_to_pm === false && typeof w.requestWriteAccess === "function") {
-      try { w.requestWriteAccess(); } catch {}
+    const id = w?.initDataUnsafe?.user?.id;
+    const ключ = "write-access-asked";
+    const спрашивали = Number(localStorage.getItem(ключ) || 0);
+    if (
+      w?.initDataUnsafe?.user?.allows_write_to_pm !== true &&
+      typeof w?.requestWriteAccess === "function" &&
+      Date.now() - спрашивали > РАЗРЕШЕНИЕ_ПИСАТЬ_ПОВТОР_ЧАСОВ * 3_600_000
+    ) {
+      try {
+        localStorage.setItem(ключ, String(Date.now()));
+        w.requestWriteAccess((разрешил: boolean) => {
+          if (разрешил && id) дослатьМоиРекорды(Number(id)).catch(() => {});
+        });
+      } catch {}
     }
   }, [игрокЕсть]);
 
