@@ -38,7 +38,7 @@ const мм = (с: number) => `${Math.floor(с / 60)}:${String(с % 60).padStart(
 
 export default function Puzzle() {
   const { user, change, telegramId } = useUser();
-  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство } = useMastery("puzzle");
+  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат } = useMastery("puzzle");
   const navigate = useNavigate();
   useNoSwipes(); // игра управляется только тапами
   const уходы = useУходы("puzzle"); // антифрод: выходы из игры посреди партии
@@ -105,6 +105,7 @@ export default function Puzzle() {
     let сохранение: Итог["сохранение"] = "готово";
     let предупреждение: string | undefined;
     let текстОшибки: string | undefined;
+    if (победа) результат(1); // престиж: опыт — победы
     try {
       if (награда.итого > 0 || победа) {
         начислитьМастерство(награда.итого);

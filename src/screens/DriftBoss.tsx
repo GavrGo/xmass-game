@@ -1157,7 +1157,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
 
 export default function DriftBoss() {
   const { user, change, telegramId } = useUser();
-  const { бонус, мастерство, начатьЗабег, начислить, шкала } = useMastery("drift");
+  const { бонус, мастерство, начатьЗабег, начислить, шкала, результат } = useMastery("drift");
   const navigate = useNavigate();
   useNoSwipes();
 
@@ -1225,6 +1225,7 @@ export default function DriftBoss() {
       безРекорда: !рекорд.вРекордах,
       предупреждение: рекорд.вРекордах ? undefined : `${правила.название} режим: фишки ×${правила.множительНаград}, рекорд не учитывается`,
     });
+    if (рекорд.вРекордах) результат(очки); // престиж: опыт — очки заезда (тренировка не в счёт)
     try {
       начислитьМастерство(награда.итого);
       const записьРекорда = рекорд.значение !== null ? { best_drift_boss: рекорд.значение } : {};

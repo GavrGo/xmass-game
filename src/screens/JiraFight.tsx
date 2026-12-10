@@ -65,7 +65,7 @@ function Всплытие({ children }: { children: ReactNode }) {
 
 export default function JiraFight() {
   const { user, change } = useUser();
-  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство } = useMastery("jira");
+  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат } = useMastery("jira");
   const navigate = useNavigate();
   useNoSwipes(); // игра управляется только тапами
   const уходы = useУходы("jira"); // антифрод: выходы из игры посреди партии
@@ -211,6 +211,7 @@ export default function JiraFight() {
     const новыйРекорд = L > рекордRef.current;
     if (новыйРекорд) рекордRef.current = L;
     сессия.current.уровней = L;
+    результат(1); // престиж: опыт — пройденные уровни
     начислить(наградаЗаУровень, новыйРекорд ? { best_jira_level: L } : {});
     setВыбрана(null);
     звук.sfx("победа");

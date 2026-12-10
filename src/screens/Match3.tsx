@@ -52,7 +52,7 @@ const кадр = () => new Promise<void>((r) => requestAnimationFrame(() => requ
 
 export default function Match3() {
   const { user, change } = useUser();
-  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство } = useMastery("match3");
+  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат } = useMastery("match3");
   const navigate = useNavigate();
   const открытые = new Set(открытыеНавыки("match3", мастерство.уровень).map((н) => н.id));
   useNoSwipes(); // игра управляется только тапами
@@ -289,6 +289,7 @@ export default function Match3() {
     const рекорд = u.best_match3 ?? 0;
     let сохранилось = true;
     let предупреждение: string | undefined;
+    результат(1); // престиж: опыт — пройденные этапы
     try {
       начислитьМастерство(награда.итого);
       await изменить(послеДолга({ chips: награда.итого }), н > рекорд ? { best_match3: н } : {});

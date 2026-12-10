@@ -37,7 +37,7 @@ const число = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1
 
 export default function KsuhaRun() {
   const { user, change } = useUser();
-  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство } = useMastery("ksuha");
+  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат } = useMastery("ksuha");
   const navigate = useNavigate();
   const контейнер = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -108,6 +108,7 @@ export default function KsuhaRun() {
     });
 
     const нужноСохранять = награда.итого > 0 || новыйРекорд;
+    if (!тренировка) результат(n); // престиж: опыт — препятствия (тренировка не в счёт)
     try {
       начислитьМастерство(награда.итого);
       if (нужноСохранять) await изменить(послеДолга({ chips: награда.итого }), новыйРекорд ? { best_ksuha_run: n } : {});

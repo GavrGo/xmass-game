@@ -737,3 +737,23 @@ html, body { overflow-x: hidden; }
 /* Горизонтальная прокрутка без полосы (вкладки админки) */
 .no-scrollbar { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ───────── ПРЕСТИЖ (мастерство после 150-го) ───────── */
+.prestige-track { background: #1a0b2e !important; box-shadow: 0 0 0 1px rgba(216,180,254,.55), 0 0 10px rgba(192,132,252,.45); animation: prestige-glow 2.4s ease-in-out infinite; }
+.prestige-fill {
+  background: linear-gradient(90deg, #7c3aed, #c026d3, #f472b6, #fde68a, #c026d3, #7c3aed);
+  background-size: 300% 100%;
+  animation: prestige-flow 3s linear infinite;
+  box-shadow: 0 0 8px rgba(244,114,182,.8);
+}
+.prestige-gain { background: linear-gradient(90deg, #fef3c7, #fff); box-shadow: 0 0 10px rgba(253,230,138,.9); }
+.prestige-text {
+  background: linear-gradient(90deg, #e9d5ff, #f9a8d4, #fde68a, #e9d5ff);
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: prestige-flow 4s linear infinite;
+}
+.prestige-card { box-shadow: inset 0 0 0 1px rgba(216,180,254,.45), 0 0 18px rgba(168,85,247,.25); background: linear-gradient(160deg, rgba(124,58,237,.18), rgba(236,72,153,.08)) !important; }
+@keyframes prestige-flow { from { background-position: 0% 0; } to { background-position: 300% 0; } }
+@keyframes prestige-glow { 0%,100% { box-shadow: 0 0 0 1px rgba(216,180,254,.5), 0 0 6px rgba(192,132,252,.35); } 50% { box-shadow: 0 0 0 1px rgba(253,230,138,.7), 0 0 14px rgba(236,72,153,.6); } }
+@media (prefers-reduced-motion: reduce) { .prestige-fill, .prestige-text, .prestige-track { animation: none; } }

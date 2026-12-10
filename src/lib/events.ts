@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import расписание from "../events.json";
 import { ИВЕНТЫ } from "../config";
 import { поСиле } from "./economy";
+import { ПРЕСТИЖ } from "../config";
+import { подключитьПрестиж } from "../game/mastery";
 
 export type IdИвента = "golden-slot" | "tax" | "treasury" | "angry-merchant" | "fair" | "bounty";
 export type ВидНабега = "exchange-closed" | "wheel-skulls" | "commission" | "no-records" | "mastery-nerf" | "markup";
@@ -30,6 +32,20 @@ export async function синхронизироватьВремя() {
     уведомить();
   } catch {}
 }
+
+// ---------- Престиж мастерства: открывается после конца события ПРЕСТИЖ.открытиеПосле (или тест админа) ----------
+const КЛЮЧ_ТЕСТА_ПРЕСТИЖА = "100hp_prestige_test";
+export function престижОткрыт(): boolean {
+  try { if (localStorage.getItem(КЛЮЧ_ТЕСТА_ПРЕСТИЖА) === "1") return true; } catch {}
+  const и = РАСПИСАНИЕ.find((x) => x.id === ПРЕСТИЖ.открытиеПосле);
+  return !!и && сейчас() >= и.конец;
+}
+export const тестПрестижа = () => { try { return localStorage.getItem(КЛЮЧ_ТЕСТА_ПРЕСТИЖА) === "1"; } catch { return false; } };
+export function задатьТестПрестижа(вкл: boolean) {
+  try { вкл ? localStorage.setItem(КЛЮЧ_ТЕСТА_ПРЕСТИЖА, "1") : localStorage.removeItem(КЛЮЧ_ТЕСТА_ПРЕСТИЖА); } catch {}
+  уведомить();
+}
+подключитьПрестиж(престижОткрыт);
 
 // ---------- Тестовый режим для админа: ивент «как будто идёт» или «в анонсе» прямо сейчас ----------
 const КЛЮЧ_ТЕСТА = "100hp_event_test";

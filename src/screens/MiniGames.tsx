@@ -77,11 +77,13 @@ export default function MiniGames() {
             <div className="line-clamp-2 text-[11px] leading-snug text-muted"><Эм>{и.описание}</Эм></div>
             <div className={`mt-1 text-[11px] font-semibold text-brand-yellow ${рекордыСняты ? "record-dead-text" : ""}`}>{и.рекорд}</div>
             <div className="mt-1.5 flex items-center gap-1.5">
-              <div className={`relative h-3 flex-1 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${инф.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
-                <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-cyan-300" style={{ width: `${инф.прогресс * 100}%` }} />
+              <div className={`relative h-3 flex-1 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${инф.престиж ? "prestige-track" : ""} ${инф.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
+                <div className={`h-full rounded-full ${инф.престиж ? "prestige-fill" : "bg-gradient-to-r from-sky-400 to-cyan-300"}`} style={{ width: `${(инф.престиж?.прогресс ?? инф.прогресс) * 100}%` }} />
               </div>
               {инф.заблокирован && <LockIcon className="h-3.5 w-3.5 shrink-0 text-orange-300" />}
-              <span className="text-[11px] font-bold">Ур. {инф.уровень}</span>
+              {инф.престиж
+                ? <span className="prestige-text text-[11px] font-black">{Т.престиж.коротко(инф.престиж.уровень)}</span>
+                : <span className="text-[11px] font-bold">Ур. {инф.уровень}</span>}
             </div>
           </Link>
         ); })}

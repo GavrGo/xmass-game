@@ -1,4 +1,5 @@
 import type { КолонкаРекорда } from "../api/users";
+import { Т } from "../texts";
 import type { Мастерство, Срез } from "../lib/useMastery";
 import { подсказкаТребования } from "../game/mastery";
 import { useEffect, useState } from "react";
@@ -48,7 +49,8 @@ function Плитка({ подпись, значение, под }: { подпи
   );
 }
 
-function ШкалаМастерства({ срез }: { срез: Срез }) {
+function ШкалаМастерства({ срез, игра }: { срез: Срез; игра: string }) {
+  const ед = Т.престиж.единицы[игра] ?? "";
   const [xp, setXp] = useState(срез.от);
   useEffect(() => {
     const начало = performance.now();
@@ -64,26 +66,30 @@ function ШкалаМастерства({ срез }: { срез: Срез }) {
   const классМастерства = useКлассМастерства(); // «Месть торговца»: мастерство замедлено
   const старт = срез.перевести(срез.от);
   const вид = срез.перевести(xp);
-  const поднялся = вид.уровень > старт.уровень;
+  const п = вид.престиж; // после 150-го — шкала престижа
+  const поднялся = п ? (п.уровень > (старт.престиж?.уровень ?? 0)) : вид.уровень > старт.уровень;
   const база = поднялся ? 1 : старт.прогресс;
   const заезд = поднялся
     ? { слева: 0, ширина: вид.прогресс }
     : { слева: база, ширина: Math.max(0, вид.прогресс - база) };
   return (
-    <div className="mt-4 rounded-2xl bg-white/5 px-4 py-3 text-left ring-1 ring-white/10">
+    <div className={`mt-4 rounded-2xl bg-white/5 px-4 py-3 text-left ring-1 ring-white/10 ${п ? "prestige-card" : ""}`}>
       <div className="mb-1.5 flex items-baseline justify-between text-sm">
-        <span className="font-bold">Мастерство · Ур. {вид.уровень}</span>
+        {п
+          ? <span className="prestige-text font-black">{Т.престиж.уровень(п.уровень)}</span>
+          : <span className="font-bold">Мастерство · Ур. {вид.уровень}</span>}
+        {п && <span className="text-[11px] font-semibold text-fuchsia-200/80">{п.нужно ? Т.престиж.прогресс(п.накоплено, п.нужно, ед) : Т.престиж.максимум}</span>}
       </div>
-      <div className={`relative h-3 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${классМастерства}`}>
-        <div className="absolute inset-y-0 left-0 bg-gradient-to-r from-sky-600 to-sky-400" style={{ width: `${база * 100}%` }} />
+      <div className={`relative h-3 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${п ? "prestige-track" : ""} ${классМастерства}`}>
+        <div className={`absolute inset-y-0 left-0 ${п ? "prestige-fill" : "bg-gradient-to-r from-sky-600 to-sky-400"}`} style={{ width: `${база * 100}%` }} />
         <div
-          className="absolute inset-y-0 bg-gradient-to-r from-sky-200 to-cyan-100 shadow-[0_0_8px_rgba(186,230,253,0.7)]"
+          className={`absolute inset-y-0 ${п ? "prestige-gain" : "bg-gradient-to-r from-sky-200 to-cyan-100 shadow-[0_0_8px_rgba(186,230,253,0.7)]"}`}
           style={{ left: `${заезд.слева * 100}%`, width: `${заезд.ширина * 100}%` }}
         />
       </div>
       <div className="mt-1.5 flex gap-3 text-[10px] text-white/50">
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-sky-500" />до забега</span>
-        <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-cyan-100" />за забег</span>
+        <span className="inline-flex items-center gap-1"><i className={`h-2 w-2 rounded-full ${п ? "bg-fuchsia-500" : "bg-sky-500"}`} />{Т.престиж.легенда.до}</span>
+        <span className="inline-flex items-center gap-1"><i className={`h-2 w-2 rounded-full ${п ? "bg-amber-100" : "bg-cyan-100"}`} />{Т.престиж.легенда.за}</span>
       </div>
       {вид.заблокирован && <p className="mt-1.5 text-[11px] text-orange-300">{подсказкаТребования(вид.следующее)}</p>}
     </div>
@@ -112,7 +118,7 @@ export default function GameResult({
         {бонусы.map((б) => <Строка key={б.подпись} подпись={б.подпись} значение={б.значение} />)}
       </div>
 
-      {срез && <ШкалаМастерства срез={срез} />}
+      {срез && <ШкалаМастерства срез={срез} игра={мастерство.игра} />}
 
       <div className="mt-4 flex flex-col items-center">
         <span className="text-[11px] uppercase tracking-wider text-white/50">Итого фишек</span>

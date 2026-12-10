@@ -97,6 +97,7 @@ export default function GameMenu({
   // «Месть торговца»: выходки «Рекорды не платят» и «Мастерство втрое медленнее»
   const рекордыСняты = useНабег() === "no-records";
   const классМастерства = useКлассМастерства();
+  const п = мастерство.престиж; // после 150-го — престиж
   const формат = форматРекорда ?? ((n: number) => n.toLocaleString("ru-RU"));
 
   return (
@@ -108,20 +109,27 @@ export default function GameMenu({
       {навыки && навыки.length > 0 && <НавыкиПанель навыки={навыки} мастерство={мастерство} />}
 
       <div className="mt-6 grid w-full max-w-sm gap-3">
-        <div role="button" onClick={() => setПопапОткрыт(true)} className="cursor-pointer rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
+        <div role="button" onClick={() => setПопапОткрыт(true)} className={`cursor-pointer rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 ${п ? "prestige-card" : ""}`}>
           <div className="flex items-end justify-between">
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-white/50">Мастерство</div>
-              <div className="text-xl font-extrabold text-white">Уровень {мастерство.уровень}</div>
+              <div className="text-[11px] uppercase tracking-wider text-white/50">Мастерство{п ? ` · ур. ${мастерство.уровень}` : ""}</div>
+              {п
+                ? <div className="prestige-text text-xl font-black">{Т.престиж.уровень(п.уровень)}</div>
+                : <div className="text-xl font-extrabold text-white">Уровень {мастерство.уровень}</div>}
             </div>
             <div className="text-right">
               <div className="text-[11px] uppercase tracking-wider text-white/50">Бонус</div>
               <div className="text-lg font-extrabold text-amber-300">+{мастерство.процент}%</div>
             </div>
           </div>
-          <div className={`mt-3 h-2 cursor-pointer overflow-hidden rounded-full bg-black/50 ${мастерство.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
-            <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-[width] duration-500" style={{ width: `${Math.round(мастерство.прогресс * 100)}%` }} />
+          <div className={`mt-3 h-2 cursor-pointer overflow-hidden rounded-full bg-black/50 ${п ? "prestige-track" : ""} ${мастерство.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
+            <div className={`h-full rounded-full transition-[width] duration-500 ${п ? "prestige-fill" : "bg-gradient-to-r from-amber-400 to-orange-500"}`} style={{ width: `${Math.round((п?.прогресс ?? мастерство.прогресс) * 100)}%` }} />
           </div>
+          {п && (
+            <p className="mt-2 text-[11px] font-semibold text-fuchsia-200/80">
+              {п.нужно ? Т.престиж.прогресс(п.накоплено, п.нужно, Т.престиж.единицы[мастерство.игра] ?? "") : Т.престиж.максимум}
+            </p>
+          )}
           {классМастерства && <p className="mt-2 text-[11px] font-bold text-red-400">{Т.ивенты.торговец.мастерствоЗамедлено(делительМастерства(), 100 - Math.round(доляБонусаМастерства() * 100))}</p>}
           {мастерство.заблокирован && (
             <p className="mt-2 flex items-start gap-1.5 text-[11px] text-orange-300">
