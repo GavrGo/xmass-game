@@ -223,12 +223,12 @@ export default function KsuhaRun() {
     };
   }, []);
 
-  const [худ, setХуд] = useState({ пройдено: 0, монеты: 0, осталось: 0, лимит: 0 });
+  const [худ, setХуд] = useState({ пройдено: 0, монеты: 0, осталось: 0, лимит: 0, порог: false });
   useEffect(() => {
     const id = setInterval(() => {
       const д = движок.current;
       if (!д || фазаRef.current !== "playing") return;
-      setХуд({ пройдено: д.пройдено, монеты: д.монетСобрано, осталось: Math.ceil(д.осталось), лимит: д.лимит });
+      setХуд({ пройдено: д.пройдено, монеты: д.монетСобрано, осталось: Math.ceil(д.осталось), лимит: д.лимит, порог: д.порогВзят });
     }, 100);
     return () => clearInterval(id);
   }, []);
@@ -247,7 +247,8 @@ export default function KsuhaRun() {
       {фаза === "playing" && (
         <div className="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center text-center" style={{ top: safeTop + 44 }}>
           <div className="text-[11px] font-semibold uppercase tracking-wider text-white/55">Препятствий</div>
-          <div className="text-4xl font-extrabold leading-none text-white drop-shadow">{худ.пройдено}</div>
+          {/* После порога счётчик краснеет: разгон больше не ограничен */}
+          <div className="text-4xl font-extrabold leading-none text-white drop-shadow transition-colors duration-700" style={худ.порог ? { color: "#ff5a3c" } : undefined}>{худ.пройдено}</div>
           <div className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-white">
             <img src="/assets/icons/slot-chip.png" alt="" className="h-5 w-5" style={{ filter: "drop-shadow(0 0 6px rgba(255,255,255,0.9))" }} />
             {худ.монеты}
