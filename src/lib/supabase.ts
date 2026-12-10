@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { Т } from "../texts";
+import { токенСессии } from "./session";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -11,4 +12,14 @@ if (!url || !key) {
   throw new Error(Т.приложение.нетКлючейОшибка);
 }
 
-export const supabase = createClient(url, key);
+// Каждый запрос к базе — с токеном сессии Telegram (антифрод, см. src/lib/session.ts).
+// Сам запрос открытия сессии идёт мимо этого клиента.
+const сТокеном: typeof fetch = async (input, init) => {
+  const токен = await токенСессии();
+  if (!токен) return fetch(input, init);
+  const headers = new Headers(init?.headers);
+  headers.set("x-session", токен);
+  return fetch(input, { ...init, headers });
+};
+
+export const supabase = createClient(url, key, { global: { fetch: сТокеном } });

@@ -176,6 +176,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       } catch (e: any) {
         if (!нетФункцииApply(e)) {
           if (/not_enough/.test(String(e?.message))) throw new Error(Т.ошибки.нехватаетСредств);
+          if (/not_your_profile/.test(String(e?.message))) throw new Error(Т.ошибки.нетСессии);
           throw e;
         }
         безФункции.current = true;

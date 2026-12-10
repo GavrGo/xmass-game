@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
 import Эм from "../components/Emoji";
-import { хаптик } from "../lib/haptic";
+import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { стат } from "../lib/stats";
 import { звук } from "../lib/sound";
 import { useNoSwipes } from "../lib/useNoSwipes";
@@ -27,6 +27,7 @@ import {
   очкиЗаШаг, цельЭтапа, ходовЭтапа, наградаЭтапа, ТЕКСТ_ЭФФЕКТА,
 } from "../game/match3";
 import { журнал } from "../lib/activity";
+import { useУходы } from "../lib/useLeaves";
 
 type Фаза = "menu" | "playing" | "over";
 
@@ -106,6 +107,16 @@ export default function Match3() {
   const свежее = useRef({ user, change });
   свежее.current = { user, change };
 
+  // ---------- Антифрод: таймер хода и уходы из партии ----------
+  const уходы = useУходы("match3");
+  const дедлайн = useRef(0);
+  const [секНаХод, setСекНаХод] = useState(0);
+  const сброситьТаймерХода = () => {
+    if (!К.секундНаХод) return;
+    дедлайн.current = Date.now() + К.секундНаХод * 1000;
+    setСекНаХод(К.секундНаХод);
+  };
+
   // Проверяем, какие картинки из public/match3/ есть (для остальных рисуем эмодзи)
   useEffect(() => {
     let жив = true;
@@ -158,12 +169,14 @@ export default function Match3() {
     setНовые(new Set()); setУдаляются(new Set()); setВыбранная(null);
     начатьЗабег();
     setФаза("playing");
+    сброситьТаймерХода();
   };
 
   const старт = () => {
     стат("plays_match3");
     сессия.current = { пройдено: 0, фишек: 0, сырых: 0 };
     setИтог(null);
+    уходы.начать();
     начатьЭтап(1);
   };
 
@@ -249,6 +262,7 @@ export default function Match3() {
     const личный = Math.max(u.best_match3 ?? 0, пройдено);
     setИтог({ причина, пройдено, фишек: сессия.current.фишек, база: сессия.current.сырых, личный, глобальный: undefined });
     setФаза("over");
+    уходы.закончить({ уровней: пройдено });
     if (причина !== "выход" || сессия.current.фишек > 0) {
       журнал({ вид: "игра", игра: "match3", очки: пройдено, фишки: сессия.current.фишек });
     }
@@ -314,6 +328,7 @@ export default function Match3() {
     занято.current = true;
     setВыбранная(null);
     хаптик("light");
+    const ходовДо = ходыRef.current;
     try {
       let п = поменять(полеRef.current, a, b);
       полеRef.current = п; setПоле(п);
@@ -398,8 +413,29 @@ export default function Match3() {
       else if (ходыRef.current <= 0) await завершить("ходы");
     } finally {
       занято.current = false;
+      if (ходыRef.current < ходовДо) сброситьТаймерХода(); // ход потрачен — новый отсчёт (пустой обмен таймер не сбрасывает)
     }
   };
+
+  // Таймер хода идёт по часам, а не по кадрам: свернул игру — время всё равно уходит.
+  const таймерФ = useRef({ завершить, показатьТост });
+  таймерФ.current = { завершить, показатьТост };
+  useEffect(() => {
+    if (фаза !== "playing" || !К.секундНаХод) return;
+    const т = setInterval(() => {
+      if (занято.current) return;
+      const осталось = дедлайн.current - Date.now();
+      setСекНаХод(Math.max(0, Math.ceil(осталось / 1000)));
+      if (осталось > 0) return;
+      ходыRef.current -= 1;
+      setХоды(ходыRef.current);
+      хаптикУведомление("warning");
+      таймерФ.current.показатьТост(Т.игры.три_в_ряд.времяХодаВышло);
+      if (ходыRef.current <= 0) { дедлайн.current = Infinity; таймерФ.current.завершить("ходы"); }
+      else сброситьТаймерХода();
+    }, 250);
+    return () => clearInterval(т);
+  }, [фаза]);
 
   // ---------- Нажатия по полю (только тапы) ----------
   const индексПоТочке = (x: number, y: number): number => {
@@ -475,7 +511,12 @@ export default function Match3() {
       <div className="mt-3 w-full max-w-md">
         <div className="flex justify-between text-sm text-white/80">
           <span>{ТМ.очки}: <b>{очки}</b> / {цель}</span>
-          <span>{ТМ.ходов}: <b className={ходы <= 3 && фаза === "playing" ? "text-red-400" : ""}>{ходы}</b></span>
+          <span>
+            {ТМ.ходов}: <b className={ходы <= 3 && фаза === "playing" ? "text-red-400" : ""}>{ходы}</b>
+            {К.секундНаХод > 0 && фаза === "playing" && (
+              <span className={`ml-2 tabular-nums ${секНаХод <= 5 ? "font-bold text-red-400" : "text-white/60"}`}>⏱ {секНаХод}</span>
+            )}
+          </span>
         </div>
         <div className="mt-1">
           <ПолосаОчков ref={полосаRef} доля={доля / 100} импульс={импульс} />

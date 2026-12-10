@@ -21,6 +21,7 @@ import {
   сгенерироватьУровень, времяУровня, наградаДжира, доскНаУровне,
 } from "../game/jira";
 import { журнал } from "../lib/activity";
+import { useУходы } from "../lib/useLeaves";
 
 type Фаза = "menu" | "playing" | "ending" | "over";
 
@@ -67,6 +68,7 @@ export default function JiraFight() {
   const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство } = useMastery("jira");
   const navigate = useNavigate();
   useNoSwipes(); // игра управляется только тапами
+  const уходы = useУходы("jira"); // антифрод: выходы из игры посреди партии
 
   const [фаза, setФаза] = useState<Фаза>("menu");
   const [уровень, setУровень] = useState(1);
@@ -155,6 +157,7 @@ export default function JiraFight() {
 
   const старт = () => {
     стат("plays_jira");
+    уходы.начать();
     сессия.current = { уровней: 0, фишек: 0, сырых: 0 };
     setФишекСессии(0);
     предупреждение.current = undefined;
@@ -185,6 +188,7 @@ export default function JiraFight() {
     await очередь.current; // дожидаемся всех зачислений
     setИтог((п) => (п ? { ...п, фишек: сессия.current.фишек } : п));
     // в ленту попадает только настоящий забег (выход из меню не считаем)
+    уходы.закончить({ уровней: сессия.current.уровней });
     if (причина !== "выход" || сессия.current.фишек > 0) {
       журнал({ вид: "игра", игра: "jira", очки: сессия.current.уровней, фишки: сессия.current.фишек });
     }

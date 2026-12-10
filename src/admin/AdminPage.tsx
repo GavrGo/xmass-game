@@ -12,6 +12,7 @@ import { ОПЫТ_СЛОТА, МАСТЕРСТВО } from "../config";
 import СтатистикаАдмина from "./AdminStats";
 import РассылкаАдмина from "./AdminBroadcast";
 import ЛентаАдмина from "./AdminFeed";
+import ЗащитаАдмина from "./AdminSecurity";
 import ТестИвентов from "./AdminEventTest";
 import КарточкаИгрока, { РАЗДЕЛЫ } from "./AdminPlayerCard";
 
@@ -36,7 +37,7 @@ export default function AdminPage() {
   const [дуэли, setДуэли] = useState<СтрокаДуэли[]>([]);
   const [рекорды, setРекорды] = useState<СтрокаРекорда[]>([]);
   const [лента, setЛента] = useState<ЗаписьЛенты[]>([]);
-  const [вкладка, setВкладка] = useState<"игроки" | "статистика" | "лента" | "рассылка">("игроки");
+  const [вкладка, setВкладка] = useState<"игроки" | "статистика" | "лента" | "рассылка" | "защита">("игроки");
   const [банId, setБанId] = useState("");
   const [инструменты, setИнструменты] = useState(false);
 
@@ -186,10 +187,10 @@ export default function AdminPage() {
       </div>
 
       <div className="mb-3 flex items-center gap-2">
-        <div className="grid flex-1 grid-cols-4 gap-1 rounded-2xl bg-surface p-1 ring-1 ring-white/10">
-          {(["игроки", "статистика", "лента", "рассылка"] as const).map((в) => (
+        <div className="grid flex-1 grid-cols-5 gap-1 rounded-2xl bg-surface p-1 ring-1 ring-white/10">
+          {(["игроки", "статистика", "лента", "рассылка", "защита"] as const).map((в) => (
             <button key={в} onClick={() => setВкладка(в)}
-              className={`rounded-xl py-2 text-[13px] font-bold transition-colors ${вкладка === в ? "bg-brand-blue text-white shadow" : "text-white/55 active:bg-white/5"}`}>
+              className={`min-w-0 truncate rounded-xl px-0.5 py-2 text-[12px] font-bold transition-colors ${вкладка === в ? "bg-brand-blue text-white shadow" : "text-white/55 active:bg-white/5"}`}>
               {Т.админка.вкладки[в]}
             </button>
           ))}
@@ -250,6 +251,7 @@ export default function AdminPage() {
       )}
       {вкладка === "лента" && <ЛентаАдмина лента={лента} всего={лента.length} игроки={игроки} />}
       {вкладка === "рассылка" && <><РассылкаАдмина игроки={игроки} /><ТестИвентов /></>}
+      {вкладка === "защита" && <ЗащитаАдмина игроки={игроки} дуэли={дуэли} />}
     </div>
   );
 }

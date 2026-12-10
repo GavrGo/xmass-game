@@ -16,6 +16,7 @@ import { перемешать, сдвинуть, собрана, награда�
 import { выбратьКартинку } from "../game/puzzleImages";
 import { getPuzzleLeader, ЛидерПазлов } from "../api/users";
 import { журнал } from "../lib/activity";
+import { useУходы } from "../lib/useLeaves";
 
 type Фаза = "menu" | "loading" | "playing" | "ending" | "won" | "lost";
 
@@ -40,6 +41,7 @@ export default function Puzzle() {
   const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство } = useMastery("puzzle");
   const navigate = useNavigate();
   useNoSwipes(); // игра управляется только тапами
+  const уходы = useУходы("puzzle"); // антифрод: выходы из игры посреди партии
 
   const [фаза, setФаза] = useState<Фаза>("menu");
   const [режим, setРежим] = useState<Режим>("zen");
@@ -64,6 +66,7 @@ export default function Puzzle() {
   /** Кнопка «Старт»: выбираем картинку, перемешиваем, запускаем таймер. */
   const старт = async () => {
     стат("plays_puzzle");
+    уходы.начать();
     setФаза("loading");
     const src = await выбратьКартинку(прошлаяКартинка.current);
     прошлаяКартинка.current = src;
@@ -96,6 +99,7 @@ export default function Puzzle() {
     const награда = сБонусом(наградаЗаПазл(р, победа, u.salary_level), бонус);
     const секунд = Math.round((Date.now() - началоRef.current) / 1000);
     const всего = (u.puzzles_solved ?? 0) + (победа ? 1 : 0);
+    уходы.закончить({ победа });
     журнал({ вид: "игра", игра: "puzzle", очки: победа ? всего : 0, фишки: награда.итого });
 
     let сохранение: Итог["сохранение"] = "готово";

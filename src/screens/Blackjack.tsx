@@ -17,6 +17,7 @@ import PlayingCard, { CardBack } from "../components/PlayingCard";
 import MerchantStage from "../components/MerchantStage";
 import SpeechBubble from "../components/SpeechBubble";
 import { журнал } from "../lib/activity";
+import { useУходы } from "../lib/useLeaves";
 
 const ТБ = Т.блэкджек;
 const А = БЛЭКДЖЕК.анимации;
@@ -76,6 +77,7 @@ export default function Blackjack() {
   const { user, patch } = useUser();
   const navigate = useNavigate();
 
+  const уходы = useУходы("blackjack"); // антифрод: выходы из игры посреди раздачи
   const [игрок, setИгрок] = useState<Карта[]>([]);
   const [торговец, setТорговец] = useState<Карта[]>([]);
   const [закрыта, setЗакрыта] = useState(true);
@@ -164,6 +166,7 @@ export default function Blackjack() {
     сдвинутьКомиссию(сдвиг);
 
     setИтог({ вид, подпись });
+    уходы.закончить({ исход: вид });
     журнал({ вид: "блэкджек", игра: "blackjack", результат: вид === "push" ? "draw" : вид });
     setФаза("done");
     звук.sfx(вид === "win" ? "блэкджекПобеда" : вид === "lose" ? "блэкджекПроигрыш" : "клик"); // ← итог раунда
@@ -215,6 +218,7 @@ export default function Blackjack() {
     }
     setФаза("dealing");
     стат("plays_blackjack");
+    уходы.начать();
     колода.current = новаяКолода();
     раундАктивен.current = true;
 
