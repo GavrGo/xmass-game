@@ -514,6 +514,8 @@ html, body { overflow-x: hidden; }
 .event-bar { position: relative; z-index: 31; display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 0 16px 8px; padding: 7px 12px; border-radius: 14px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .event-bar-icon { font-size: 16px; line-height: 1; }
 .event-bar-golden-slot { background: linear-gradient(90deg, rgba(120,80,0,.55), rgba(60,40,0,.5)); border-color: rgba(255,213,74,.55); color: #FFE9A8; box-shadow: 0 0 14px rgba(255,190,40,.25); }
+.event-bar-tax { background: linear-gradient(90deg, rgba(20,60,110,.6), rgba(30,30,70,.5)); border-color: rgba(143,211,255,.5); color: #DDF1FF; }
+.event-bar-treasury { background: linear-gradient(90deg, rgba(40,30,110,.6), rgba(110,80,0,.5)); border-color: rgba(255,213,74,.55); color: #FFF1C2; box-shadow: 0 0 14px rgba(255,190,40,.25); }
 .event-bar-fair { background: linear-gradient(90deg, rgba(20,90,50,.55), rgba(110,20,20,.5)); border-color: rgba(124,255,178,.45); color: #D9FFE8; }
 .event-bar-angry-merchant, .event-bar-bounty { background: linear-gradient(90deg, rgba(110,10,10,.6), rgba(40,0,0,.55)); border-color: rgba(255,74,58,.55); color: #FFD0C8; }
 .event-bar-live::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.22) 50%, transparent 70%); transform: translateX(-100%); animation: event-bar-sweep 3.2s ease-in-out infinite; pointer-events: none; }
@@ -731,3 +733,7 @@ html, body { overflow-x: hidden; }
 
 /* Экранная клавиатура открыта (src/lib/keyboard.ts): нижнее меню не лезет поверх поля ввода */
 .kb-open .bottom-nav { display: none; }
+
+/* Горизонтальная прокрутка без полосы (вкладки админки) */
+.no-scrollbar { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

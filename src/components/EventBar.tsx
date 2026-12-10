@@ -3,6 +3,8 @@ import { useИвенты, type Ивент } from "../lib/events";
 import { Т } from "../texts";
 import { числоНабега, пощажён } from "../lib/merchant";
 import { useСила } from "../lib/economy";
+import { useКазна } from "../lib/treasury";
+import { коротко } from "../lib/format";
 
 const ТИ = Т.ивенты;
 
@@ -45,6 +47,7 @@ export function Бегущая({ текст, className = "" }: { текст: str
 export default function ПлашкаИвента({ onОткрыть }: { onОткрыть: (и: Ивент) => void }) {
   const { сейчас, текущий, следующий, набег } = useИвенты();
   useСила(); // личные числа выходок пересчитываются вместе с силой игрока
+  const казна = useКазна();
 
   if (текущий && набег) {
     // Личное: «Обменник закрыт» и «Рекорды не платят» отстающих щадят, у остальных — свои числа
@@ -68,7 +71,10 @@ export default function ПлашкаИвента({ onОткрыть }: { onОт�
     return (
       <button onClick={() => onОткрыть(текущий)} className={`event-bar event-bar-${текущий.id} event-bar-live`}>
         <span className="event-bar-icon">{ТИ.значки[текущий.id]}</span>
-        <span className="min-w-0 flex-1 truncate text-left">{ТИ.названия[текущий.id]}</span>
+        <span className="min-w-0 flex-1 truncate text-left">
+          {ТИ.названия[текущий.id]}
+          {(текущий.id === "tax" || текущий.id === "treasury") && казна.банк !== null && <b className="ml-1.5 tabular-nums">· {коротко(казна.банк)} 🪙</b>}
+        </span>
         <span className="tabular-nums opacity-80">{ТИ.ещё} {времяДо(текущий.конец - сейчас)}</span>
       </button>
     );

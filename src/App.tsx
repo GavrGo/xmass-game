@@ -16,10 +16,12 @@ import JiraFight from "./screens/JiraFight";
 import Babka from "./screens/Babka";
 import Blackjack from "./screens/Blackjack";
 import DriftBoss from "./screens/DriftBoss";
+import Starfall from "./screens/Starfall";
 import AdminPage from "./admin/AdminPage";
 import { ПРЕЛОАДЕР, РАЗРЕШЕНИЕ_ПИСАТЬ_ПОВТОР_ЧАСОВ } from "./config";
 import { дослатьМоиРекорды } from "./api/records";
 import { запуститьСилу } from "./lib/economy";
+import { дослатьНалог } from "./lib/treasury";
 import { Т } from "./texts";
 import { загрузитьСписокФайлов, useПредзагрузкаUI } from "./lib/assets";
 import { звук } from "./lib/sound";
@@ -51,6 +53,7 @@ function Game() {
     запуститьУчётВремени();
     обработатьПросроченные();
     if (user) запуститьСилу(user.telegram_id); // сила в экономике — для личных чисел событий
+    дослатьНалог(); // налог в казну, не ушедший с прошлого раза
     // Без разрешения бот не может писать игроку в личку (дуэли, побитые рекорды).
     // Telegram присылает allows_write_to_pm только когда разрешение есть, поэтому
     // проверяем «не true», а не «=== false». Отказался — спросим снова не раньше чем через сутки.
@@ -88,6 +91,7 @@ function Game() {
       <Route path="/games/jira" element={<ЗапертаяИгра игра="jira"><JiraFight /></ЗапертаяИгра>} />
       <Route path="/games/babka" element={<ЗапертаяИгра игра="babka"><Babka /></ЗапертаяИгра>} />
       <Route path="/games/drift-boss" element={<ЗапертаяИгра игра="drift"><DriftBoss /></ЗапертаяИгра>} />
+      <Route path="/games/starfall" element={<Starfall />} />
       <Route path="/blackjack" element={<Blackjack />} />
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />

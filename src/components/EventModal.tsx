@@ -7,6 +7,8 @@ import { Иконка, Картинка } from "./Icon";
 import { АССЕТЫ, ИВЕНТЫ } from "../config";
 import { отданоТорговцу, процентДолга } from "../lib/merchant";
 import { поСиле } from "../lib/economy";
+import { useКазна, ставкаНалога } from "../lib/treasury";
+import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
 import { времяДо } from "./EventBar";
 
@@ -59,7 +61,7 @@ function Баннер({ ивент }: { ивент: Ивент }) {
 export default function ОкноИвента({ ивент, итог, onЗакрыть }: { ивент: Ивент; итог: boolean; onЗакрыть: () => void }) {
   const { сейчас } = useИвенты();
   const сцена = useRef<HTMLDivElement>(null);
-  const цвет = ивент.враг ? "#ff4a3a" : ивент.id === "fair" ? "#7CFFB2" : "#FFD54A";
+  const цвет = ивент.враг ? "#ff4a3a" : ивент.id === "fair" ? "#7CFFB2" : ивент.id === "tax" ? "#8FD3FF" : "#FFD54A";
 
   useEffect(() => {
     const т = setTimeout(() => {
@@ -73,9 +75,15 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
   // Личные числа события по силе игрока в экономике (отстающим щедрее, лидерам жёстче)
   const личное = итог ? null
     : ивент.id === "golden-slot" ? ТИ.дляВас[ивент.id](Math.round(поСиле(ИВЕНТЫ.золотойСлот.множительВыплат) * 100) / 100)
+    : ивент.id === "tax" ? ТИ.дляВас[ивент.id](ставкаНалога())
     : ивент.id === "angry-merchant" ? ТИ.дляВас[ивент.id](процентДолга())
     : ивент.id === "fair" ? ТИ.дляВас[ивент.id](Math.round(поСиле(ИВЕНТЫ.ярмарка.скидкаПрокачкиПроц)))
     : null;
+  // Рождественская казна: сумма, мой налог и выигрыш
+  const казнаСобытие = ивент.id === "tax" || ивент.id === "treasury";
+  const казна = useКазна();
+  const navigate = useNavigate();
+  const забрано = казна.попытки.reduce((а, п) => а + п.chips, 0);
   const в = итог ? выгода(ивент.id) : null;
   // «Месть торговца»: сколько отдано по расписке и сколько набегов пережито
   const отдано = итог && ивент.id === "angry-merchant" ? отданоТорговцу() : null;
@@ -97,6 +105,8 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
               <>
                 <p className="mt-2 text-sm text-white/80">{ТИ.итоги[ивент.id]}</p>
                 {набегов > 0 && <p className="mt-1 text-xs text-white/60">{Т.ивенты.торговец.итогНабеги(набегов)}</p>}
+                {ивент.id === "tax" && казна.налог > 0 && <p className="mt-2 flex items-center justify-center gap-1 text-sm text-white/80">{ТИ.казна.выЗаплатили} <b>{казна.налог.toLocaleString("ru-RU")}</b><Иконка имя="фишки" размер={16} /></p>}
+                {ивент.id === "treasury" && забрано > 0 && <p className="mt-2 flex items-center justify-center gap-1 text-sm text-white/80">{ТИ.казна.выЗабрали} <b className="text-yellow-300">{забрано.toLocaleString("ru-RU")}</b><Иконка имя="фишки" размер={16} /></p>}
                 {строкиОтдано.length > 0 && (
                   <div className="mt-3">
                     <div className="text-xs text-white/60">{Т.ивенты.торговец.отдано}</div>
@@ -128,6 +138,16 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                     <p className="event-personal mt-2 text-sm font-bold" style={{ color: цвет }}>{личное}</p>
                     <p className="mt-0.5 text-[11px] leading-snug text-white/45">{ТИ.силаПодсказка}</p>
                   </>
+                )}
+                {казнаСобытие && казна.банк !== null && (
+                  <div className="mt-3 rounded-2xl bg-white/5 p-2">
+                    <div className="text-[11px] text-white/55">{ивент.id === "treasury" ? ТИ.казна.наКону : ТИ.казна.вКазне}</div>
+                    <div className="flex items-center justify-center gap-1 text-2xl font-black" style={{ color: цвет }}>{казна.банк.toLocaleString("ru-RU")}<Иконка имя="фишки" размер={22} /></div>
+                    {ивент.id === "tax" && казна.налог > 0 && <div className="text-[11px] text-white/55">{ТИ.казна.выЗаплатили} {казна.налог.toLocaleString("ru-RU")}</div>}
+                  </div>
+                )}
+                {ивент.id === "treasury" && (
+                  <button onClick={() => { onЗакрыть(); navigate("/games/starfall"); }} className="event-ok mt-3 w-full">🌠 {ТИ.казна.вИгру}</button>
                 )}
                 <div className="event-timer mt-3">{ТИ.доКонца}: <b className="tabular-nums">{времяДо(ивент.конец - сейчас)}</b></div>
               </>

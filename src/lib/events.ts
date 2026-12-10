@@ -5,7 +5,7 @@ import расписание from "../events.json";
 import { ИВЕНТЫ } from "../config";
 import { поСиле } from "./economy";
 
-export type IdИвента = "golden-slot" | "angry-merchant" | "fair" | "bounty";
+export type IdИвента = "golden-slot" | "tax" | "treasury" | "angry-merchant" | "fair" | "bounty";
 export type ВидНабега = "exchange-closed" | "wheel-skulls" | "commission" | "no-records" | "mastery-nerf" | "markup";
 export const ВИДЫ_НАБЕГОВ: ВидНабега[] = ["exchange-closed", "commission", "wheel-skulls", "no-records", "mastery-nerf", "markup"];
 export interface Набег { id: string; вид: ВидНабега; начало: number; конец: number }

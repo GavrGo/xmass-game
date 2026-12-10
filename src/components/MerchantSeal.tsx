@@ -155,17 +155,23 @@ export function ЗапертаяИгра({ игра, children }: { игра: str
 
 /** «−N торговцу»: всплывает при каждом выигрыше, пока игрок сидит на проценте. Живёт поверх всех экранов. */
 export function ДоляТорговца() {
-  const [список, setСписок] = useState<{ id: number; ч: { chips: number; tickets: number; hearts: number } }[]>([]);
+  // «доля торговцу» (Месть торговца) и «налог в казну» (Налог на роскошь) — одной всплывашкой
+  const [список, setСписок] = useState<{ id: number; ч: { chips: number; tickets: number; hearts: number }; казна?: boolean; тест?: boolean }[]>([]);
   useEffect(() => {
     let n = 0;
-    const f = (e: Event) => {
-      const ч = (e as CustomEvent).detail;
+    const показать = (x: { ч: { chips: number; tickets: number; hearts: number }; казна?: boolean; тест?: boolean }) => {
       const id = ++n;
-      setСписок((с) => [...с, { id, ч }]);
-      setTimeout(() => setСписок((с) => с.filter((x) => x.id !== id)), 2200);
+      setСписок((с) => [...с, { id, ...x }]);
+      setTimeout(() => setСписок((с) => с.filter((y) => y.id !== id)), 2200);
     };
-    window.addEventListener("merchant-cut", f);
-    return () => window.removeEventListener("merchant-cut", f);
+    const доля = (e: Event) => показать({ ч: (e as CustomEvent).detail });
+    const налог = (e: Event) => {
+      const д = (e as CustomEvent).detail as { налог: number; тест: boolean };
+      показать({ ч: { chips: д.налог, tickets: 0, hearts: 0 }, казна: true, тест: д.тест });
+    };
+    window.addEventListener("merchant-cut", доля);
+    window.addEventListener("treasury-tax", налог);
+    return () => { window.removeEventListener("merchant-cut", доля); window.removeEventListener("treasury-tax", налог); };
   }, []);
   if (!список.length) return null;
   return (
@@ -176,7 +182,8 @@ export function ДоляТорговца() {
           {([["chips", "фишки"], ["tickets", "билеты"], ["hearts", "хэпэшки"]] as const).filter(([к]) => x.ч[к] > 0).map(([к, и]) => (
             <span key={к} className="flex items-center gap-0.5">{ТТ.доля(x.ч[к])}<Иконка имя={и} размер={16} /></span>
           ))}
-          <span className="text-white/70">{ТТ.торговцу}</span>
+          <span className="text-white/70">{x.казна ? Т.ивенты.казна.вКазну : ТТ.торговцу}</span>
+          {x.тест && <span className="text-[10px] text-white/50">({Т.ивенты.казна.тестНалога})</span>}
         </div>
       ))}
     </div>
