@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ПлашкаРекорда, Цепи, useКлассМастерства } from "./MerchantSeal";
-import { useНабег } from "../lib/merchant";
+import { useНабег, делительМастерства, доляБонусаМастерства } from "../lib/merchant";
 import type { КолонкаРекорда } from "../api/users";
 import type { Мастерство } from "../lib/useMastery";
 import { useGlobalRecord } from "../lib/useGlobalRecord";
@@ -122,7 +122,7 @@ export default function GameMenu({
           <div className={`mt-3 h-2 cursor-pointer overflow-hidden rounded-full bg-black/50 ${мастерство.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
             <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-[width] duration-500" style={{ width: `${Math.round(мастерство.прогресс * 100)}%` }} />
           </div>
-          {классМастерства && <p className="mt-2 text-[11px] font-bold text-red-400">{Т.ивенты.торговец.мастерствоЗамедлено}</p>}
+          {классМастерства && <p className="mt-2 text-[11px] font-bold text-red-400">{Т.ивенты.торговец.мастерствоЗамедлено(делительМастерства(), 100 - Math.round(доляБонусаМастерства() * 100))}</p>}
           {мастерство.заблокирован && (
             <p className="mt-2 flex items-start gap-1.5 text-[11px] text-orange-300">
               <LockIcon className="mt-px h-3.5 w-3.5 shrink-0" />

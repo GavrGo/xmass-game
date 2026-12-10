@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useИвенты, type Ивент } from "../lib/events";
 import { Т } from "../texts";
+import { числоНабега, пощажён } from "../lib/merchant";
+import { useСила } from "../lib/economy";
 
 const ТИ = Т.ивенты;
 
@@ -42,15 +44,20 @@ export function Бегущая({ текст, className = "" }: { текст: str
  */
 export default function ПлашкаИвента({ onОткрыть }: { onОткрыть: (и: Ивент) => void }) {
   const { сейчас, текущий, следующий, набег } = useИвенты();
+  useСила(); // личные числа выходок пересчитываются вместе с силой игрока
 
   if (текущий && набег) {
+    // Личное: «Обменник закрыт» и «Рекорды не платят» отстающих щадят, у остальных — свои числа
+    const бинарный = набег.вид === "exchange-closed" || набег.вид === "no-records";
+    const число = числоНабега(набег.вид);
+    const текст = ТИ.набеги[набег.вид] + (бинарный ? (пощажён() ? ТИ.набегПощада : "") : число ? ТИ.набегДляВас(число) : "");
     // Выходка торговца — «проклятая карта»: глитч, зловещая аура; таймер — до смены выходки
     return (
-      <button onClick={() => onОткрыть(текущий)} className="event-bar curse-bar" aria-label={`${ТИ.набегПодпись}: ${ТИ.набеги[набег.вид]}`}>
+      <button onClick={() => onОткрыть(текущий)} className="event-bar curse-bar" aria-label={`${ТИ.набегПодпись}: ${текст}`}>
         <span className="curse-sigil">😈</span>
         <span className="min-w-0 flex-1 text-left">
           <span className="curse-label">{ТИ.набегПодпись}</span>
-          <Бегущая key={набег.вид} текст={ТИ.набеги[набег.вид]} className="curse-title" />
+          <Бегущая key={набег.вид} текст={текст} className="curse-title" />
         </span>
         <span className="curse-timer tabular-nums">{времяДо(набег.конец - сейчас)}</span>
       </button>

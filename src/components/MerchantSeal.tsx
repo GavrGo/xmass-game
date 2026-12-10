@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
-import { useЗалог, заперта, платитьПроцент, сНаценкой, useНабег, ИВЕНТ, type Задание } from "../lib/merchant";
+import { useЗалог, заперта, платитьПроцент, сНаценкой, useНабег, ИВЕНТ, процентДолга, type Задание } from "../lib/merchant";
 import { useИвенты } from "../lib/events";
 import { ИВЕНТЫ, АССЕТЫ } from "../config";
 import { Т } from "../texts";
@@ -107,7 +107,7 @@ export function ОкноЗалога({ onЗакрыть, onСнят }: { onЗа�
               <div className="seal-freed">
                 <Печать разбита />
               </div>
-              {снят === "debt" && <div className="seal-debt-note">{ТТ.расписка(П.процентДолга)}<div className="mt-0.5 text-[11px] font-normal text-white/55">{ТТ.распискаДо}</div></div>}
+              {снят === "debt" && <div className="seal-debt-note">{ТТ.расписка(процентДолга())}<div className="mt-0.5 text-[11px] font-normal text-white/55">{ТТ.распискаДо}</div></div>}
             </>
           ) : (
             <>
@@ -124,12 +124,12 @@ export function ОкноЗалога({ onЗакрыть, onСнят }: { onЗа�
                 <>
                   <div className="rounded-xl bg-white/5 p-3">
                     <div className="text-[15px] font-bold leading-tight">{ТТ.процентЗаголовок}</div>
-                    <div className="mt-1 text-[11px] leading-snug text-white/50">{ТТ.процентПодсказка(П.процентДолга)}</div>
-                    <button disabled={занят} onClick={() => снять("debt")} className="seal-btn seal-btn-debt mt-2 w-full">{ТТ.процент(П.процентДолга)}</button>
+                    <div className="mt-1 text-[11px] leading-snug text-white/50">{ТТ.процентПодсказка(процентДолга())}</div>
+                    <button disabled={занят} onClick={() => снять("debt")} className="seal-btn seal-btn-debt mt-2 w-full">{ТТ.процент(процентДолга())}</button>
                   </div>
                 </>
               )}
-              {з.снят === "debt" && <div className="seal-debt-note">{ТТ.расписка(П.процентДолга)}</div>}
+              {з.снят === "debt" && <div className="seal-debt-note">{ТТ.расписка(процентДолга())}</div>}
             </>
           )}
           {ошибка && <p className="text-center text-sm text-red-400">{ошибка}</p>}

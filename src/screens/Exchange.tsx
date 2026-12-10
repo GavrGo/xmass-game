@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { ОБМЕН, МАГАЗИН_ОБМЕННИКА, ОНБОРДИНГ, АССЕТЫ } from "../config";
 import { комиссияОбменаПроц, курсОбменаФишек } from "../game/effects";
-import { useНабег, комиссияСНабегом } from "../lib/merchant";
+import { useНабег, комиссияСНабегом, пощажён } from "../lib/merchant";
 import { посчитатьОбмен, Направление } from "../game/exchange";
 import { прочитатьКрутки, записатьКрутки } from "../game/emoji";
 import AvatarSpinModal from "../components/AvatarSpinModal";
@@ -36,7 +36,7 @@ export default function Exchange() {
 
   const базоваяКомиссия = комиссияОбменаПроц(user);
   const комиссия = комиссияСНабегом(базоваяКомиссия);
-  const закрыто = набег === "exchange-closed";
+  const закрыто = набег === "exchange-closed" && !пощажён(); // отстающих торговец щадит
   const курс = курсОбменаФишек(user);
   const количество = Math.max(0, Math.floor(Number(ввод) || 0));
   const { получите, спишется } = посчитатьОбмен(ОБМЕН.билетыВФишки ? направление : "chipsToTickets", количество, комиссия, курс);

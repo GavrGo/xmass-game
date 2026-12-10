@@ -19,6 +19,7 @@ import DriftBoss from "./screens/DriftBoss";
 import AdminPage from "./admin/AdminPage";
 import { ПРЕЛОАДЕР, РАЗРЕШЕНИЕ_ПИСАТЬ_ПОВТОР_ЧАСОВ } from "./config";
 import { дослатьМоиРекорды } from "./api/records";
+import { запуститьСилу } from "./lib/economy";
 import { Т } from "./texts";
 import { загрузитьСписокФайлов, useПредзагрузкаUI } from "./lib/assets";
 import { звук } from "./lib/sound";
@@ -49,6 +50,7 @@ function Game() {
     забытьКодДоступа();
     запуститьУчётВремени();
     обработатьПросроченные();
+    if (user) запуститьСилу(user.telegram_id); // сила в экономике — для личных чисел событий
     // Без разрешения бот не может писать игроку в личку (дуэли, побитые рекорды).
     // Telegram присылает allows_write_to_pm только когда разрешение есть, поэтому
     // проверяем «не true», а не «=== false». Отказался — спросим снова не раньше чем через сутки.

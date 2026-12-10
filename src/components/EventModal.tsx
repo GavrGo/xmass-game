@@ -4,8 +4,9 @@ import { естьФайл, useАссеты } from "../lib/assets";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { трясти, меньшеДвижения } from "../lib/juice";
 import { Иконка, Картинка } from "./Icon";
-import { АССЕТЫ } from "../config";
-import { отданоТорговцу } from "../lib/merchant";
+import { АССЕТЫ, ИВЕНТЫ } from "../config";
+import { отданоТорговцу, процентДолга } from "../lib/merchant";
+import { поСиле } from "../lib/economy";
 import { Т } from "../texts";
 import { времяДо } from "./EventBar";
 
@@ -69,6 +70,12 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
     return () => clearTimeout(т);
   }, []);
 
+  // Личные числа события по силе игрока в экономике (отстающим щедрее, лидерам жёстче)
+  const личное = итог ? null
+    : ивент.id === "golden-slot" ? ТИ.дляВас[ивент.id](Math.round(поСиле(ИВЕНТЫ.золотойСлот.множительВыплат) * 100) / 100)
+    : ивент.id === "angry-merchant" ? ТИ.дляВас[ивент.id](процентДолга())
+    : ивент.id === "fair" ? ТИ.дляВас[ивент.id](Math.round(поСиле(ИВЕНТЫ.ярмарка.скидкаПрокачкиПроц)))
+    : null;
   const в = итог ? выгода(ивент.id) : null;
   // «Месть торговца»: сколько отдано по расписке и сколько набегов пережито
   const отдано = итог && ивент.id === "angry-merchant" ? отданоТорговцу() : null;
@@ -116,6 +123,12 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                 {ТИ.описания[ивент.id].map((строка, i) => (
                   <p key={i} className={`text-sm ${i === 0 ? "mt-2 text-white/90" : "mt-1 text-white/60"}`}>{строка}</p>
                 ))}
+                {личное && (
+                  <>
+                    <p className="event-personal mt-2 text-sm font-bold" style={{ color: цвет }}>{личное}</p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-white/45">{ТИ.силаПодсказка}</p>
+                  </>
+                )}
                 <div className="event-timer mt-3">{ТИ.доКонца}: <b className="tabular-nums">{времяДо(ивент.конец - сейчас)}</b></div>
               </>
             )}

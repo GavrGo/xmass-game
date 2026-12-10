@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import расписание from "../events.json";
 import { ИВЕНТЫ } from "../config";
+import { поСиле } from "./economy";
 
 export type IdИвента = "golden-slot" | "angry-merchant" | "fair" | "bounty";
 export type ВидНабега = "exchange-closed" | "wheel-skulls" | "commission" | "no-records" | "mastery-nerf" | "markup";
@@ -106,8 +107,10 @@ export function useИвенты(тикМс = 1000): СостояниеИвент
 
 // ---------- Моды ----------
 export function идётИвент(id: IdИвента): boolean { return состояние().текущий?.id === id; }
-/** Множитель выплат слота (Золотой слот). */
-export function множительСлота(): number { return идётИвент("golden-slot") ? ИВЕНТЫ.золотойСлот.множительВыплат : 1; }
+/** Множитель выплат слота (Золотой слот): отстающим больше, лидерам меньше (сила игрока, lib/economy.ts). */
+export function множительСлота(): number {
+  return идётИвент("golden-slot") ? Math.round(поСиле(ИВЕНТЫ.золотойСлот.множительВыплат) * 100) / 100 : 1;
+}
 
 // ---------- Личное: видел ли окно, итоги ----------
 const ключ = (что: string, id: string) => `100hp_event_${что}_${id}`;
