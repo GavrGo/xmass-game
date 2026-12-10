@@ -210,7 +210,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         ожидают.current = ожидают.current.filter((x) => x !== оп);
         if (row) сервер.current = row;
         if (Object.keys(set).some((k) => k.startsWith("best_"))) {
-          отправитьУведомленияОРекордах(id).catch((e) => console.warn("record notify:", e));
+          отправитьУведомленияОРекордах().catch((e) => console.warn("record notify:", e));
         }
       } catch (e) {
         ожидают.current = ожидают.current.filter((x) => x !== оп); // не сохранилось — убираем с экрана

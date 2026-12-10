@@ -4,6 +4,7 @@ import { useUser } from "../store/UserContext";
 import {
   получитьНепрочитанныеРекорды,
   отметитьРекордыПросмотренными,
+  отправитьУведомленияОРекордах,
   НАЗВАНИЕ_ИГРЫ,
   type ЗаписьРекорда,
 } from "../api/records";
@@ -12,6 +13,12 @@ export default function RecordToast() {
   const { pathname } = useLocation();
   const { telegramId } = useUser();
   const [записи, setЗаписи] = useState<ЗаписьРекорда[]>([]);
+
+  // При заходе в игру дослать неотправленные уведомления о побитых рекордах (любых игроков)
+  useEffect(() => {
+    if (!telegramId) return;
+    отправитьУведомленияОРекордах().catch((e) => console.warn("record notify:", e));
+  }, [telegramId]);
 
   useEffect(() => {
     if (!telegramId || !pathname.startsWith("/games/")) return;
