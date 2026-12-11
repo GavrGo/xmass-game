@@ -1,7 +1,16 @@
+import { Т } from "../texts";
 /** Короткая запись больших чисел: 10200 → «10.2k» */
 export function коротко(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(n);
+}
+
+/** Сокращение для баланса слота: до 10 000 — как есть, дальше «34тыс», от миллиона «1.5млн» (вниз, чтобы не завышать). */
+export function сокращённо(n: number): string {
+  const вниз = (x: number, знаков: number) => (Math.floor(x * 10 ** знаков) / 10 ** знаков).toFixed(знаков).replace(/\.0+$/, "");
+  if (n >= 1_000_000) return `${вниз(n / 1_000_000, n >= 100_000_000 ? 0 : 1)}${Т.общее.млн}`;
+  if (n >= 10_000) return `${вниз(n / 1000, 0)}${Т.общее.тыс}`;
   return String(n);
 }
 

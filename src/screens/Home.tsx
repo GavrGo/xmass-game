@@ -22,6 +22,7 @@ import { естьФайл, useАссеты, картинкаUI } from "../lib/as
 import { звук } from "../lib/sound";
 import { хаптик, хаптикВыбор } from "../lib/haptic";
 import { Т } from "../texts";
+import { сокращённо } from "../lib/format";
 import { стат } from "../lib/stats";
 import { useIncomingDuels } from "../lib/useIncomingDuels";
 import { журнал } from "../lib/activity";
@@ -741,11 +742,11 @@ export default function Home() {
         <div style={{ position: "absolute", left: X(A.баланс.центрX - 220), width: S(440), top: Y(A.баланс.сердцеY), zIndex: 40 }} className="flex flex-col items-center">
           <div className="flex items-center justify-center" style={{ height: S(A.баланс.сердцеВысота), gap: S(22) }}>
             <Иконка имя="хэпэшки" размер={S(92)} />
-            <span data-balance="хэпэшки" style={{ fontSize: S(70), lineHeight: 1 }} className="inline-block font-bold text-white">{хэпэшкиНаЭкране}</span>
+            <span data-balance="хэпэшки" style={{ fontSize: S(70), lineHeight: 1 }} className="inline-block font-bold text-white">{сокращённо(хэпэшкиНаЭкране)}</span>
           </div>
           <div className="flex items-center" style={{ marginTop: S(A.баланс.фишкиY - A.баланс.сердцеY - A.баланс.сердцеВысота), gap: S(20) }}>
-            <div style={пилюля}><Иконка имя="фишки" размер={S(34)} />{баланс.chips}</div>
-            <div style={пилюля}><Иконка имя="билеты" размер={S(34)} />{баланс.tickets}</div>
+            <div style={пилюля}><Иконка имя="фишки" размер={S(34)} />{сокращённо(баланс.chips)}</div>
+            <div style={пилюля}><Иконка имя="билеты" размер={S(34)} />{сокращённо(баланс.tickets)}</div>
           </div>
         </div>
 
@@ -766,7 +767,7 @@ export default function Home() {
                 </>
               ) : (
                 <>
-                  {Т.общее.плюс(п.n)}
+                  {Т.общее.плюс(сокращённо(п.n))}
                   <Иконка имя={п.имя} размер={S(78)} />
                 </>
               )}
