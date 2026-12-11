@@ -4,19 +4,21 @@
 // Формулы — game/strength.ts. Данные — users и user_stats (их читают все).
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { ботыЕсть } from "../api/users";
 import { СИЛА_ИГРОКА, type ПоСиле } from "../config";
 import { значениеПоСиле, рассчитатьСилу, type ДанныеЭкономики } from "../game/strength";
 export { рассчитатьСилу, type ДанныеЭкономики } from "../game/strength";
 
 /** Загрузить экономику всех игроков (users + user_stats). */
 export async function загрузитьЭкономику(): Promise<ДанныеЭкономики[]> {
+  const боты = await ботыЕсть(); // боты (миграция 029) в силу игроков не идут
   const [u, s] = await Promise.all([
-    supabase.from("users").select("telegram_id, nickname, hearts, chips, tickets, slot_spins, free_spin_level, salary_level, time_level, exchange_level, trash_level, created_at, banned"),
+    supabase.from("users").select(`telegram_id, nickname, hearts, chips, tickets, slot_spins, free_spin_level, salary_level, time_level, exchange_level, trash_level, created_at, banned${боты ? ", is_bot" : ""}`),
     supabase.from("user_stats").select("telegram_id, chips_earned, tickets_earned, hearts_won"),
   ]);
   if (u.error) throw u.error;
   const стат = new Map<number, any>((s.data ?? []).map((r: any) => [Number(r.telegram_id), r])); // нет колонок — считаем без них
-  return (u.data ?? []).filter((r: any) => !r.banned).map((r: any) => ({ ...r, ...(стат.get(Number(r.telegram_id)) ?? {}), telegram_id: Number(r.telegram_id) }));
+  return (u.data ?? []).filter((r: any) => !r.banned && !r.is_bot).map((r: any) => ({ ...r, ...(стат.get(Number(r.telegram_id)) ?? {}), telegram_id: Number(r.telegram_id) }));
 }
 
 // ---------- Сила текущего игрока ----------

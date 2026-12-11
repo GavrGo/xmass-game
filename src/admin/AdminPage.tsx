@@ -182,6 +182,17 @@ export default function AdminPage() {
     }
   };
 
+  // Галочка «Бот» (миграция 029): игрок не попадает в рекорды мини-игр, лидерборд и статистику
+  const переключитьБота = async (u: User, бот: boolean) => {
+    try {
+      const сохранён = await updateUser(u.telegram_id, { is_bot: бот });
+      setИгроки((л) => л.map((x) => (x.telegram_id === u.telegram_id ? сохранён : x)));
+      setСообщение(бот ? Т.админка.ботСтал(u.nickname) : Т.админка.ботСнят(u.nickname));
+    } catch (e: any) {
+      setОшибка(e.message ?? Т.админка.ошибкаСохранения(""));
+    }
+  };
+
   return (
     <div className="p-4 pb-16">
       <div className="mb-3 flex items-center justify-between">
@@ -242,6 +253,7 @@ export default function AdminPage() {
             onМастерство={(игра, уровень) => изменитьМастерство(u.telegram_id, игра, уровень)}
             onСохранить={() => сохранить(u)}
             onУчастник={(да) => pereklyuchitUchastnika(u, да)}
+            onБот={(да) => переключитьБота(u, да)}
             onБан={(да) => переключитьБан(u, да)}
             onУдалить={() => удалить(u)}
           />

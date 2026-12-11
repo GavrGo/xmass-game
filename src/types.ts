@@ -26,6 +26,7 @@ export interface User {
   best_babka_crash: number;
   best_drift_boss: number;
   banned?: boolean;
+  is_bot?: boolean;  // бот (галочка в админке, миграция 029): не в рекордах, статистике, лидерборде и силе
   verified?: boolean; // участник: значок рядом с эмодзи, право на 1–3 места в лидерборде
   created_at: string;
   updated_at: string;

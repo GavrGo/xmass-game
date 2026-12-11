@@ -4,6 +4,20 @@ import { supabase } from "../lib/supabase";
 import { СТАРТ, ОБМЕН } from "../config";
 import type { User } from "../types";
 
+// ---------- Боты (миграция 029): не в рекордах, лидерборде и статистике ----------
+let колонкаБотов: Promise<boolean> | null = null;
+/** Есть ли в базе колонка is_bot (до миграции 029 её нет — тогда фильтр не ставим). */
+export function ботыЕсть(): Promise<boolean> {
+  колонкаБотов ??= Promise.resolve(supabase.from("users").select("is_bot").limit(1))
+    .then(({ error }) => !error).catch(() => false);
+  return колонкаБотов;
+}
+/** Убрать ботов из запроса к users, если колонка есть (есть = await ботыЕсть()).
+ *  Сам запрос не await-ить до конца цепочки: await запускает его. */
+function безБотов<Q>(q: Q, есть: boolean): Q {
+  return есть ? (q as any).eq("is_bot", false) : q;
+}
+
 export async function getUser(telegramId: number): Promise<User | null> {
   const { data, error } = await supabase
     .from("users").select("*").eq("telegram_id", telegramId).maybeSingle();
@@ -79,9 +93,9 @@ export interface Рекорд { telegram_id: number; nickname: string; знач�
 
 /** Глобальный рекорд в игре: кто и сколько (максимум среди всех игроков). */
 export async function getGlobalRecord(колонка: КолонкаРекорда): Promise<Рекорд | null> {
-  const { data, error } = await supabase
+  const { data, error } = await (безБотов(supabase
     .from("users")
-    .select(`telegram_id, nickname, ${колонка}`)
+    .select(`telegram_id, nickname, ${колонка}`), await ботыЕсть()))
     .order(колонка, { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: true })
     .limit(1)
@@ -104,10 +118,11 @@ export interface СтрокаЛидерборда {
 /** Топ игроков по хэпэшкам (при равенстве выше тот, кто зарегистрировался раньше). */
 export async function getLeaderboard(limit: number): Promise<СтрокаЛидерборда[]> {
   const колонки = "telegram_id, nickname, emoji, hearts, verified";
+  const б = await ботыЕсть();
   // Участники со значком берутся все — они и занимают призовые места 1–3
-  const участники = await supabase
+  const участники = await (безБотов(supabase
     .from("users")
-    .select(колонки)
+    .select(колонки), б))
     .eq("verified", true)
     .order("hearts", { ascending: false })
     .order("created_at", { ascending: true });
@@ -116,9 +131,9 @@ export async function getLeaderboard(limit: number): Promise<СтрокаЛид�
   const остаток = Math.max(0, limit - есть.length);
   if (остаток === 0) return есть as СтрокаЛидерборда[];
   // Остальные — сколько осталось строк; выше 4-го места они не поднимутся
-  const остальные = await supabase
+  const остальные = await (безБотов(supabase
     .from("users")
-    .select(колонки)
+    .select(колонки), б))
     .eq("verified", false)
     .order("hearts", { ascending: false })
     .order("created_at", { ascending: true })
@@ -129,8 +144,9 @@ export async function getLeaderboard(limit: number): Promise<СтрокаЛид�
 
 /** Место игрока: 1 + количество игроков, у которых хэпэшек строго больше. */
 export async function getPlaceByHearts(hearts: number, verified?: boolean): Promise<number> {
+  const б = await ботыЕсть();
   const посчитать = async (фильтр: "verified" | "not_verified" | "any") => {
-    let q = supabase.from("users").select("telegram_id", { count: "exact", head: true });
+    let q = безБотов(supabase.from("users").select("telegram_id", { count: "exact", head: true }), б);
     if (фильтр === "verified") q = q.eq("verified", true);
     if (фильтр === "not_verified") q = q.eq("verified", false);
     const { count, error } = await q.gt("hearts", hearts);
@@ -143,8 +159,8 @@ export async function getPlaceByHearts(hearts: number, verified?: boolean): Prom
 
   // Без значка: выше 4-го места не поднимается — перед ним все участники
   if (verified === false) {
-    const { count, error } = await supabase
-      .from("users").select("telegram_id", { count: "exact", head: true }).eq("verified", true);
+    const { count, error } = await (безБотов(supabase
+      .from("users").select("telegram_id", { count: "exact", head: true }), б)).eq("verified", true);
     if (error) throw error;
     const старт = Math.max(4, (count ?? 0) + 1);
     return старт + (await посчитать("not_verified"));
@@ -159,9 +175,9 @@ export interface ЛидерПазлов { telegram_id: number; nickname: string;
 
 /** Игрок, собравший больше всех пазлов за всё время. */
 export async function getPuzzleLeader(): Promise<ЛидерПазлов | null> {
-  const { data, error } = await supabase
+  const { data, error } = await (безБотов(supabase
     .from("users")
-    .select("telegram_id, nickname, puzzles_solved")
+    .select("telegram_id, nickname, puzzles_solved"), await ботыЕсть()))
     .order("puzzles_solved", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: true })
     .limit(1)

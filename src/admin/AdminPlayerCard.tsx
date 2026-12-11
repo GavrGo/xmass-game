@@ -37,7 +37,7 @@ function Раздел({ заголовок, итог, children, открыт: о
 const стильПоля = "mt-1 h-10 w-full rounded-xl bg-black/30 px-3 text-base font-semibold text-white outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-blue";
 
 export default function КарточкаИгрока({
-  u, изменён, сохраняется, onПоле, onМастерство, onСохранить, onУчастник, onБан, onУдалить,
+  u, изменён, сохраняется, onПоле, onМастерство, onСохранить, onУчастник, onБот, onБан, onУдалить,
 }: {
   u: User;
   изменён: boolean;
@@ -46,6 +46,7 @@ export default function КарточкаИгрока({
   onМастерство: (игра: string, уровень: number) => void;
   onСохранить: () => void;
   onУчастник: (да: boolean) => void;
+  onБот: (да: boolean) => void;
   onБан: (да: boolean) => void;
   onУдалить: () => void;
 }) {
@@ -77,6 +78,7 @@ export default function КарточкаИгрока({
           <div className="flex items-center gap-1.5">
             <span className="truncate font-bold">{u.nickname}</span>
             {u.verified && <ЗначокУчастника размер={14} />}
+            {u.is_bot && <span className="rounded-full bg-violet-500/20 px-1.5 text-[10px] font-bold text-violet-300">{ТА.бот}</span>}
             {u.banned && <span className="rounded-full bg-red-500/20 px-1.5 text-[10px] font-bold text-red-300">{ТА.забанен}</span>}
             {изменён && <span className="rounded-full bg-amber-400/20 px-1.5 text-[10px] font-bold text-amber-300">{ТА.неСохранено}</span>}
           </div>
@@ -124,6 +126,13 @@ export default function КарточкаИгрока({
               <span className="flex-1">
                 <span className="block text-sm font-bold">{ТА.участник}</span>
                 <span className="block text-[11px] text-white/40">{ТА.участникПодсказка}</span>
+              </span>
+            </label>
+            <label className="mt-2 flex items-center gap-2.5 rounded-xl bg-black/20 px-3 py-2.5">
+              <input type="checkbox" checked={!!u.is_bot} onChange={(e) => onБот(e.target.checked)} className="h-5 w-5 accent-violet-400" />
+              <span className="flex-1">
+                <span className="block text-sm font-bold">{ТА.ботГалочка}</span>
+                <span className="block text-[11px] text-white/40">{ТА.ботПодсказка}</span>
               </span>
             </label>
             <div className="mt-2 grid grid-cols-2 gap-2">
