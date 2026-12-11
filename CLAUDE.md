@@ -35,6 +35,7 @@
 - Слоты: `SlotReels.tsx`, `SlotEffects.tsx`, `SlotXpBar.tsx`, `SpinButton.tsx`, `AutoSpinButton.tsx`, `AvatarSpinModal.tsx`.
 - Бусты слота: `BoostRing.tsx` (кольцо вокруг экрана), `BoostDraft.tsx` (выбор карт: раздача, выбор, замена, полёт на полку), `BoostCard.tsx` (карта: арт из PNG или кодом, текст, эффекты редкостей), `BoostShelf.tsx` (активные карты боком за левым краем у кнопки Spin; тап — разворот с подробностями; `рассыпать` — карта рассыпается при бомбе или замене; `сработали` — карта вспыхивает, её хэпэшки вылетают к балансу `data-balance`), `CardDust.tsx` (эффект рассыпания карты в пыль, canvas). Стили — раздел «КАРТЫ-УСИЛИТЕЛИ» в `src/index.css`.
 - Дуэли: `DuelModal.tsx`, `DuelToast.tsx`.
+- Обновление: `UpdateToast.tsx` — плашка «Вышло обновление, перезайдите» (только в игре, в чат не уходит) тем, кто онлайн в момент выкладки: сборка пишет номер в `version.json` и в код (`__BUILD_ID__`, `vite.config.ts`), открытая игра сверяет их раз в `ОБНОВЛЕНИЕ.проверятьСекунд`; подключена в `App.tsx` (видна и в мини-играх). Тексты — `Т.обновление`.
 - Прочее: `MasteryPopup.tsx`, `MatchProgress.tsx`, `BlackMarket.tsx`, `FortuneWheel.tsx`, `MerchantStage.tsx`, `LevelBanner.tsx`, `Fireworks.tsx`, `Sparks.tsx`, `FlashesCanvas.tsx`, `PlayingCard.tsx`, `RecordsBlock.tsx`, `SpeechBubble.tsx`, `TotalRow.tsx`, `WheelParts.tsx`, `LockIcon.tsx`.
 
 ### Настройки и тексты

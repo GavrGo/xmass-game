@@ -58,7 +58,21 @@ function списокАссетов(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), списокКартинок(), списокАссетов()],
+// Номер сборки: зашивается в код (__BUILD_ID__) и кладётся в version.json.
+// Открытая игра раз в минуту читает version.json: номер другой — вышло обновление (components/UpdateToast.tsx).
+const НОМЕР_СБОРКИ = process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now());
+function номерСборки(): Plugin {
+  return {
+    name: "build-version",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ v: НОМЕР_СБОРКИ }) });
+    },
+  };
+}
+
+export default defineConfig(({ command }) => ({
+  plugins: [react(), списокКартинок(), списокАссетов(), номерСборки()],
+  define: { __BUILD_ID__: JSON.stringify(command === "build" ? НОМЕР_СБОРКИ : "dev") },
   server: { allowedHosts: true }, // чтобы работал туннель (ngrok / cloudflared) для Telegram
-});
+}));

@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { useUser } from "./store/UserContext";
 import Onboarding, { забытьКодДоступа } from "./screens/Onboarding";
 import Прелоадер from "./screens/Preloader";
+import ПлашкаОбновления from "./components/UpdateToast";
 import Layout from "./components/Layout";
 import Home from "./screens/Home";
 import Upgrades from "./screens/Upgrades";
@@ -83,6 +84,7 @@ function Game() {
   return (
     <>
     <ДоляТорговца />
+    <ПлашкаОбновления />
     <Routes>
       {/* Игры на весь экран, без нижнего меню. ЗапертаяИгра — игра в залоге у торговца (ивент «Месть торговца») */}
       <Route path="/games/ksuha-run" element={<ЗапертаяИгра игра="ksuha"><KsuhaRun /></ЗапертаяИгра>} />
