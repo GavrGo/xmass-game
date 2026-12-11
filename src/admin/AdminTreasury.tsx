@@ -59,7 +59,7 @@ export default function КазнаАдмина() {
         <button onClick={() => включить("treasury")} className={`flex-1 rounded-lg py-2 text-xs font-bold ${тест?.id === "treasury" ? "bg-brand-blue text-white" : "bg-white/10 text-white/75"}`}>{ТА.тестРозыгрыш}</button>
       </div>
       <div className="mt-2 flex gap-2">
-        <Link to="/games/starfall" className="flex-1 rounded-lg bg-yellow-400 py-2 text-center text-xs font-black text-black">🌠 {ТА.открыть}</Link>
+        <Link to="/games/starfall" className="flex-1 rounded-lg bg-yellow-400 py-2 text-center text-xs font-black text-black">💰 {ТА.открыть}</Link>
         {(тест?.id === "tax" || тест?.id === "treasury") && <button onClick={() => включить(null)} className="flex-1 rounded-lg bg-red-500/80 py-2 text-xs font-bold">{ТА.выкл}</button>}
       </div>
     </div>

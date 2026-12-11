@@ -137,7 +137,7 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                 {личное && (
                   <>
                     <p className="event-personal mt-2 text-sm font-bold" style={{ color: цвет }}>{личное}</p>
-                    <p className="mt-0.5 text-[11px] leading-snug text-white/45">{ТИ.силаПодсказка}</p>
+                    {ивент.id !== "tax" && <p className="mt-0.5 text-[11px] leading-snug text-white/45">{ТИ.силаПодсказка}</p>}
                   </>
                 )}
                 {казнаСобытие && казна.банк !== null && (
@@ -148,12 +148,13 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                   </div>
                 )}
                 {ивент.id === "treasury" && (
-                  <button onClick={() => { onЗакрыть(); navigate("/games/starfall"); }} className="event-ok mt-3 w-full">🌠 {ТИ.казна.вИгру}</button>
+                  <button onClick={() => { onЗакрыть(); navigate("/games/starfall"); }} className="event-ok mt-3 w-full">💰 {ТИ.казна.вИгру}</button>
                 )}
                 <div className="event-timer mt-3">{ТИ.доКонца}: <b className="tabular-nums">{времяДо(ивент.конец - сейчас)}</b></div>
               </>
             )}
-            <button onClick={onЗакрыть} className="event-ok mt-4 w-full">{ТИ.понятно}</button>
+            {/* в розыгрыше главная кнопка — «Собрать лут», «Понятно» — тихая */}
+            <button onClick={onЗакрыть} className={`event-ok mt-4 w-full ${ивент.id === "treasury" && !итог ? "event-ok-quiet" : ""}`}>{ТИ.понятно}</button>
           </div>
         </div>
       </div>
