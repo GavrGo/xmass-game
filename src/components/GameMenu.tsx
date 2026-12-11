@@ -12,6 +12,7 @@ import MasteryPopup from "./MasteryPopup";
 import type { Навык } from "../game/skills";
 import { Иконка, ИконкаНавыка } from "./Icon";
 import { Т } from "../texts";
+import { ПлашкаЗолота } from "./GoldenSlot";
 
 export interface Сложность { id: string; название: string; подпись?: string; множитель?: number }
 
@@ -109,7 +110,7 @@ export default function GameMenu({
       {навыки && навыки.length > 0 && <НавыкиПанель навыки={навыки} мастерство={мастерство} />}
 
       <div className="mt-6 grid w-full max-w-sm gap-3">
-        <div role="button" onClick={() => setПопапОткрыт(true)} className={`cursor-pointer rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 ${п ? "prestige-card" : ""}`}>
+        <div role="button" onClick={() => setПопапОткрыт(true)} className={`relative cursor-pointer rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 ${п ? "prestige-card" : ""}`}>
           <div className="flex items-end justify-between">
             <div>
               <div className="text-[11px] uppercase tracking-wider text-white/50">Мастерство{п ? ` · ур. ${мастерство.уровень}` : ""}</div>
@@ -119,7 +120,7 @@ export default function GameMenu({
             </div>
             <div className="text-right">
               <div className="text-[11px] uppercase tracking-wider text-white/50">Бонус</div>
-              <div className="text-lg font-extrabold text-amber-300">+{мастерство.процент}%</div>
+              <div className="text-lg font-extrabold text-amber-300">+{мастерство.процент + мастерство.престижПроц}%</div>
             </div>
           </div>
           <div className={`mt-3 h-2 cursor-pointer overflow-hidden rounded-full bg-black/50 ${п ? "prestige-track" : ""} ${мастерство.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
@@ -141,11 +142,14 @@ export default function GameMenu({
 
         <div className={`relative flex items-center gap-3 rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 ${рекордыСняты ? "record-dead" : ""}`}>
           {рекордыСняты && <Цепи />}
-          {держатель && (
-            <ПлашкаРекорда className="absolute -right-3 -top-3 z-10 rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }}>
-              +{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%
-            </ПлашкаРекорда>
-          )}
+          <div className="absolute -right-3 -top-3 z-10 flex items-center gap-2">
+            <ПлашкаЗолота className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }} />
+            {держатель && (
+              <ПлашкаРекорда className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }}>
+                +{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%
+              </ПлашкаРекорда>
+            )}
+          </div>
           <Иконка имя="лидерборд" размер={36} />
           <div className="min-w-0 flex-1">
             <div className="text-[11px] uppercase tracking-wider text-white/50">Глобальный рекорд</div>

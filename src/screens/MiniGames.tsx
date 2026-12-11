@@ -13,6 +13,7 @@ import { ПлашкаРекорда, useКлассМастерства } from ".
 import { useИвенты } from "../lib/events";
 import { Печать, ОкноЗалога } from "../components/MerchantSeal";
 import { трясти } from "../lib/juice";
+import { ПлашкаЗолота } from "../components/GoldenSlot";
 import { хаптик } from "../lib/haptic";
 
 // Список мини-игр: сетка карточек в 2 колонки (по макету).
@@ -70,8 +71,10 @@ export default function MiniGames() {
                 className="h-full w-full object-cover"
               />
               {(запертаИгра === и.id || разбить === и.id) && <Печать разбита={разбить === и.id} />}
-              {держатели.has(и.id) && (<><ПлашкаРекорда className="absolute right-1.5 top-1.5 rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</ПлашкаРекорда>
-                </>)}
+              <div className="absolute right-1.5 top-1.5 flex flex-col items-end gap-1">
+                {держатели.has(и.id) && <ПлашкаРекорда className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</ПлашкаРекорда>}
+                <ПлашкаЗолота className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
+              </div>
             </div>
             <div className="mt-2 text-sm font-bold">{и.название}</div>
             <div className="line-clamp-2 text-[11px] leading-snug text-muted"><Эм>{и.описание}</Эм></div>

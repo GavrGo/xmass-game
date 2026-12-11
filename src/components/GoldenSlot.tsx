@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useИвенты, бонусЗолотаМиниИгр } from "../lib/events";
 import { Т } from "../texts";
 
 // Эффекты ивента «Золотой слот».
@@ -29,4 +30,23 @@ export function ЗолотойВзрыв({ сила, размер }: { сила:
       ))}
     </div>
   );
+}
+
+/**
+ * Плашка «✨ +N%» Золотого слота в мини-играх: как плашка рекорда, но ярче — сияет и переливается.
+ * Сама прячется вне события. className — положение и шрифт.
+ */
+export function ПлашкаЗолота({ className = "", style }: { className?: string; style?: CSSProperties }) {
+  useИвенты(30000);
+  const б = бонусЗолотаМиниИгр();
+  if (!(б > 0)) return null;
+  return <span className={`golden-plate ${className}`} style={style}>{Т.ивенты.золото.плашка(Math.round(б * 100))}</span>;
+}
+
+/** Строка «Золотой слот: +N% к фишкам сверху» для окна мастерства. Вне события — ничего. */
+export function СтрокаЗолота({ className = "" }: { className?: string }) {
+  useИвенты(30000);
+  const б = бонусЗолотаМиниИгр();
+  if (!(б > 0)) return null;
+  return <p className={`golden-line ${className}`}>✨ {Т.ивенты.золото.меню(Math.round(б * 100))}</p>;
 }
