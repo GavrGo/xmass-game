@@ -1,9 +1,12 @@
 // Вкладка «Статистика» админки: дайджест ивента в виде инфографики.
 // Сюда же перенесена подробная таблица, которая раньше жила на вкладке «Игроки».
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { User } from "../types";
 import type { СтрокаСтатистики, СтрокаДуэли, СтрокаРекорда } from "../lib/stats";
 import type { ЗаписьЛенты } from "../lib/activity";
+import { событийПоДням } from "../lib/activity";
+import { коротко } from "../lib/format";
+import { РЕЙТИНГИ_АДМИНКИ } from "../config";
 import { Картинка } from "../components/Icon";
 import { Т } from "../texts";
 import { уровеньОпытаСлота } from "../game/slotXp";
@@ -195,25 +198,82 @@ export default function СтатистикаАдмина({ игроки, ста�
     [победыДуэлей, игроки],
   );
 
-  // ---------- активность по дням (по ленте) ----------
-  const поДням = useMemo(() => {
-    const карта = new Map<string, number>();
-    for (const з of лента) {
-      const д = new Date(з.created_at);
-      if (Number.isNaN(д.getTime())) continue;
-      const ключ = `${д.getFullYear()}-${д.getMonth() + 1}-${д.getDate()}`;
-      карта.set(ключ, (карта.get(ключ) ?? 0) + 1);
+  // ---------- активность по дням: база считает события за каждый день (не по последним 120 из ленты) ----------
+  const [дниАктивности, setДниАктивности] = useState<{ дата: Date; v: number }[]>([]);
+  useEffect(() => {
+    let жив = true;
+    событийПоДням(31).then((д) => { if (жив) setДниАктивности(д.slice(д.findIndex((x) => x.v > 0) >= 0 ? д.findIndex((x) => x.v > 0) : д.length)); }, () => {});
+    return () => { жив = false; };
+  }, []);
+  const поДням = { дни: дниАктивности, макс: Math.max(1, ...дниАктивности.map((д) => д.v)) };
+
+  // ---------- рейтинги ----------
+  const рейтинги = useMemo(() => {
+    const Р = РЕЙТИНГИ_АДМИНКИ;
+    const игрИгрока = (р: Строка) => ИГРЫ.reduce((а, и) => а + н(р.s?.[и.колонка]), 0);
+    const мастерство = (u: User) =>
+      Object.entries(u.mastery ?? {}).filter(([к]) => !к.includes(":")).reduce((а, [, м]) => а + уровеньМастерства(м?.xp ?? 0).уровень, 0);
+    const прокачка = (u: User) =>
+      н(u.free_spin_level) + н(u.salary_level) + н(u.time_level) + н(u.exchange_level) + н(u.trash_level) + уровеньОпытаСлота(u.slot_spins ?? 0).уровень;
+    // Рекорды, которые игрок держит сейчас (ничья — у всех, кто делит первое место)
+    const держит = new Map<number, number>();
+    for (const и of РЕКОРДЫ_ИГР) {
+      const лучший = Math.max(0, ...строки.map((р) => н(р.u[и.колонка])));
+      if (лучший > 0) for (const р of строки) if (н(р.u[и.колонка]) === лучший) держит.set(р.u.telegram_id, (держит.get(р.u.telegram_id) ?? 0) + 1);
     }
-    const дни = [...карта.entries()]
-      .map(([ключ, v]) => {
-        const [г, м, д] = ключ.split("-").map(Number);
-        return { дата: new Date(г, м - 1, д), v };
+    const показатели: Record<string, (р: Строка) => number> = {
+      хэпэшки: (р) => н(р.u.hearts),
+      заработок: (р) => н(р.s?.chips_earned),
+      игры: игрИгрока,
+      время: (р) => н(р.s?.seconds_in_game),
+      прокачка: (р) => прокачка(р.u),
+      мастерство: (р) => мастерство(р.u),
+      рекорды: (р) => (держит.get(р.u.telegram_id) ?? 0) * 3 + (рекордыИгрока.get(р.u.telegram_id) ?? 0),
+      дуэли: (р) => победыДуэлей.get(р.u.telegram_id) ?? 0,
+    };
+    // Место по показателю: доля игроков, у которых меньше (0…1); ноль — всегда 0
+    const места: Record<string, Map<number, number>> = {};
+    for (const [к, f] of Object.entries(показатели)) {
+      const значения = строки.map(f);
+      места[к] = new Map(строки.map((р, i) => {
+        const v = значения[i];
+        return [р.u.telegram_id, v <= 0 ? 0 : значения.filter((x) => x < v).length / Math.max(1, строки.length - 1)];
+      }));
+    }
+    const веса = Р.весаMVP as Record<string, number>;
+    const сумВесов = Object.values(веса).reduce((а, в) => а + в, 0);
+    const mvp = строки
+      .map((р) => {
+        const части = Object.keys(веса).map((к) => ({ к, вклад: веса[к] * (места[к].get(р.u.telegram_id) ?? 0) }));
+        const v = Math.round((части.reduce((а, ч) => а + ч.вклад, 0) / сумВесов) * 100);
+        const лучшее = [...части].sort((а, б) => б.вклад / веса[б.к] - а.вклад / веса[а.к]).slice(0, 2).map((ч) => ч.к);
+        return { р, v, лучшее };
       })
-      .sort((а, б) => а.дата.getTime() - б.дата.getTime())
-      .slice(-7);
-    const макс = Math.max(1, ...дни.map((д) => д.v));
-    return { дни, макс };
-  }, [лента]);
+      .filter((x) => x.v > 0)
+      .sort((а, б) => б.v - а.v)
+      .slice(0, Р.показыватьMVP);
+
+    // Потенциал: фишек за час у тех, кто играл не больше медианы партий
+    const партии = строки.map(игрИгрока).filter((v) => v > 0).sort((а, б) => а - б);
+    const медиана = партии.length ? партии[Math.floor((партии.length - 1) / 2)] : 0;
+    const потенциал = строки
+      .filter((р) => { const п = игрИгрока(р); return п >= Р.потенциал.минИгр && п <= медиана && н(р.s?.seconds_in_game) >= Р.потенциал.минМинут * 60; })
+      .map((р) => ({ р, v: Math.round(н(р.s?.chips_earned) / (н(р.s?.seconds_in_game) / 3600)) }));
+
+    const топ = (f: (р: Строка) => number) =>
+      строки.map((р) => ({ р, v: f(р) })).filter((x) => x.v > 0).sort((а, б) => б.v - а.v).slice(0, ТОП);
+    return {
+      mvp, медиана,
+      потенциал: потенциал.filter((x) => x.v > 0).sort((а, б) => б.v - а.v).slice(0, ТОП),
+      слот: топ((р) => н(р.u.slot_spins)),
+      колесо: топ((р) => н(р.s?.wheel_spins)),
+      колесоПроигрыш: топ((р) => н(р.s?.max_wheel_loss_bet)),
+      хэпэшкиВыиграл: топ((р) => н(р.s?.hearts_won)),
+      хэпэшкиПроиграл: топ((р) => н(р.s?.hearts_lost)),
+      мастерство: топ((р) => мастерство(р.u)),
+    };
+  }, [строки, победыДуэлей, рекордыИгрока]);
+  const ТР = ТС.рейтинг;
 
   return (
     <div className="flex flex-col gap-4">
@@ -250,6 +310,49 @@ export default function СтатистикаАдмина({ игроки, ста�
               формат={ном.формат}
             />
           ))}
+        </div>
+      </section>
+
+      {/* ================= MVP ================= */}
+      <section>
+        <ЗаголовокБлока значок="👑" текст={ТР.mvp} />
+        <div className="card p-3">
+          <div className="mb-2 text-[10px] leading-snug text-white/40">{ТР.mvpПодпись}</div>
+          {рейтинги.mvp.length === 0 ? (
+            <div className="text-[11px] text-white/30">{ТС.нетДанных}</div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {рейтинги.mvp.map(({ р, v, лучшее }, i) => (
+                <div key={р.u.telegram_id}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate text-xs">
+                      <span className="mr-1 font-bold" style={{ color: МЕДАЛИ[i] ?? "#ffffff55" }}>{i + 1}</span>
+                      <span className="font-semibold text-sky-300">{р.u.emoji} {р.u.nickname}</span>
+                    </span>
+                    <span className={`shrink-0 font-extrabold tabular-nums text-brand-yellow ${i === 0 ? "text-base" : "text-xs"}`}>{v}</span>
+                  </div>
+                  <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-1.5 rounded-full" style={{ width: `${v}%`, background: МЕДАЛИ[i] ?? "linear-gradient(90deg,#0A84FF,#B45CFF)" }} />
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-white/35">{ТР.mvpЛучшее} {лучшее.map((к) => ТР.части[к]).join(", ")}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ================= РЕЙТИНГИ ================= */}
+      <section>
+        <ЗаголовокБлока значок="📊" текст={ТС.рейтинги} подпись={ТС.рейтингиПодпись} />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <Номинация значок="🎯" подпись={ТР.потенциал} пояснение={ТР.потенциалПодпись(рейтинги.медиана)} строки={рейтинги.потенциал} формат={(n) => ТР.вЧас(ч(n))} />
+          <Номинация значок="🎰" подпись={ТР.слот} строки={рейтинги.слот} формат={(n) => ТР.слотЕд(ч(n))} />
+          <Номинация значок="🎡" подпись={ТР.колесо} строки={рейтинги.колесо} формат={ч} />
+          <Номинация значок="💸" подпись={ТР.колесоПроигрыш} строки={рейтинги.колесоПроигрыш} формат={ч} />
+          <Номинация значок="❤️" подпись={ТР.хэпэшкиВыиграл} строки={рейтинги.хэпэшкиВыиграл} формат={ч} />
+          <Номинация значок="💔" подпись={ТР.хэпэшкиПроиграл} строки={рейтинги.хэпэшкиПроиграл} формат={ч} />
+          <Номинация значок="🎓" подпись={ТР.мастерство} строки={рейтинги.мастерство} формат={ч} />
         </div>
       </section>
 
@@ -386,10 +489,14 @@ export default function СтатистикаАдмина({ игроки, ста�
           {поДням.дни.length === 0 ? (
             <div className="text-xs text-white/35">{ТС.нетДанных}</div>
           ) : (
-            <div className="flex h-24 items-end gap-2">
-              {поДням.дни.map((д) => (
-                <div key={д.дата.toISOString()} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[10px] font-bold tabular-nums text-brand-yellow">{д.v}</span>
+            <div className={`flex h-24 items-end ${поДням.дни.length > 10 ? "gap-[2px]" : "gap-2"}`}>
+              {поДням.дни.map((д, i, все) => {
+                // Много дней: число над каждым столбиком не влезает — пишем его (с тысячами «k») и дату через раз
+                const много = все.length > 10;
+                const подпись = !много || i % Math.ceil(все.length / 8) === 0 || i === все.length - 1;
+                return (
+                <div key={д.дата.toISOString()} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${д.дата.toLocaleDateString("ru-RU")}: ${ч(д.v)}`}>
+                  <span className={`font-bold tabular-nums text-brand-yellow ${много ? "text-[8px]" : "text-[10px]"}`}>{много ? (подпись ? коротко(д.v) : "\u00a0") : ч(д.v)}</span>
                   <div
                     className="w-full rounded-t-md"
                     style={{
@@ -397,11 +504,12 @@ export default function СтатистикаАдмина({ игроки, ста�
                       background: "linear-gradient(180deg,#3ED2A0,#0A84FF)",
                     }}
                   />
-                  <span className="text-[9px] text-white/35">
-                    {String(д.дата.getDate()).padStart(2, "0")}.{String(д.дата.getMonth() + 1).padStart(2, "0")}
+                  <span className="whitespace-nowrap text-[9px] text-white/35">
+                    {подпись ? `${String(д.дата.getDate()).padStart(2, "0")}.${String(д.дата.getMonth() + 1).padStart(2, "0")}` : "\u00a0"}
                   </span>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -497,10 +605,11 @@ function МиниПлитка({ подпись, значение, значок }
 }
 
 function Номинация({
-  значок, подпись, строки, формат,
+  значок, подпись, строки, формат, пояснение,
 }: {
   значок: string;
   подпись: string;
+  пояснение?: string;
   строки: { р: Строка; v: number }[];
   формат: (n: number) => string;
 }) {
@@ -511,6 +620,7 @@ function Номинация({
         <span>{значок}</span>
         <span className="truncate">{подпись}</span>
       </div>
+      {пояснение && <div className="-mt-1 mb-1.5 text-[10px] leading-snug text-white/35">{пояснение}</div>}
       {строки.length === 0 ? (
         <div className="text-[11px] text-white/30">{ТС.нетДанных}</div>
       ) : (

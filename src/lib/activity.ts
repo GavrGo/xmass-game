@@ -172,6 +172,29 @@ export async function загрузитьПериод(
   return { записи, обрезано: true };
 }
 
+/**
+ * Сколько событий в ленте за каждый из последних `дней` дней (по времени телефона), старые слева.
+ * Считает база (head-запрос с count), строки не грузятся. До 31.12 лента копит всё (миграция 030), потом — 3 дня; пустые дни в начале админка не показывает.
+ */
+export async function событийПоДням(дней = 7): Promise<{ дата: Date; v: number }[]> {
+  const сегодня = new Date();
+  сегодня.setHours(0, 0, 0, 0);
+  const дни = Array.from({ length: дней }, (_, i) => {
+    const от = new Date(сегодня); от.setDate(от.getDate() - (дней - 1 - i));
+    const до = new Date(от); до.setDate(до.getDate() + 1);
+    return { от, до };
+  });
+  return Promise.all(дни.map(async ({ от, до }) => {
+    const { count, error } = await supabase
+      .from("activity_log")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", от.toISOString())
+      .lt("created_at", до.toISOString());
+    if (error) throw error;
+    return { дата: от, v: count ?? 0 };
+  }));
+}
+
 /** Подписка на новые события. Возвращает функцию отписки. */
 export function слушатьЛенту(приСобытии: (з: ЗаписьЛенты) => void): () => void {
   const канал = supabase
