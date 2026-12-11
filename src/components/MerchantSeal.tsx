@@ -177,7 +177,7 @@ export function ДоляТорговца() {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-36 z-[90] flex flex-col items-center gap-1">
       {список.map((x) => (
-        <div key={x.id} className="merchant-cut">
+        <div key={x.id} className={`merchant-cut ${x.казна ? "merchant-cut-tax" : ""}`}>
           <Картинка путь={АССЕТЫ.папки.персонажи + АССЕТЫ.персонажи.обмен} fallback={<span>🧔</span>} className="h-7 w-auto" />
           {([["chips", "фишки"], ["tickets", "билеты"], ["hearts", "хэпэшки"]] as const).filter(([к]) => x.ч[к] > 0).map(([к, и]) => (
             <span key={к} className="flex items-center gap-0.5">{ТТ.доля(x.ч[к])}<Иконка имя={и} размер={16} /></span>

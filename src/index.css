@@ -548,7 +548,6 @@ html, body { overflow-x: hidden; }
 .event-bar { position: relative; z-index: 31; display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 0 16px 8px; padding: 7px 12px; border-radius: 14px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .event-bar-icon { font-size: 16px; line-height: 1; }
 .event-bar-golden-slot { background: linear-gradient(90deg, rgba(120,80,0,.55), rgba(60,40,0,.5)); border-color: rgba(255,213,74,.55); color: #FFE9A8; box-shadow: 0 0 14px rgba(255,190,40,.25); }
-.event-bar-tax { background: linear-gradient(90deg, rgba(20,60,110,.6), rgba(30,30,70,.5)); border-color: rgba(143,211,255,.5); color: #DDF1FF; }
 .event-bar-treasury { background: linear-gradient(90deg, rgba(40,30,110,.6), rgba(110,80,0,.5)); border-color: rgba(255,213,74,.55); color: #FFF1C2; box-shadow: 0 0 14px rgba(255,190,40,.25); }
 .event-bar-fair { background: linear-gradient(90deg, rgba(20,90,50,.55), rgba(110,20,20,.5)); border-color: rgba(124,255,178,.45); color: #D9FFE8; }
 .event-bar-angry-merchant, .event-bar-bounty { background: linear-gradient(90deg, rgba(110,10,10,.6), rgba(40,0,0,.55)); border-color: rgba(255,74,58,.55); color: #FFD0C8; }
@@ -734,6 +733,40 @@ html, body { overflow-x: hidden; }
 /* «−N торговцу» */
 .merchant-cut { display: flex; align-items: center; gap: 8px; border-radius: 999px; padding: 4px 12px 4px 6px; font-size: 14px; font-weight: 800; color: #ffb3a8; background: rgba(40,0,0,.85); border: 1px solid rgba(255,74,58,.5); box-shadow: 0 4px 14px rgba(0,0,0,.5); animation: merchant-cut 2.2s ease-in-out both; }
 @keyframes merchant-cut { 0% { opacity: 0; transform: translateY(14px) scale(.9); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; transform: translateY(-4px); } 100% { opacity: 0; transform: translateY(-24px); } }
+
+/* ===== «Налог на роскошь»: сине-голубой стиль налоговой и банка — гильош как на купюрах, сетка ведомости, печать-штамп ===== */
+.event-bar-tax { background: linear-gradient(90deg, rgba(14,52,110,.75), rgba(10,28,64,.7)); border-color: rgba(120,200,255,.6); color: #E2F3FF; box-shadow: 0 0 14px rgba(60,150,255,.28); }
+.event-bar-tax.event-bar-soon { animation-name: event-bar-soon-blue; }
+@keyframes event-bar-soon-blue { 0%, 100% { box-shadow: 0 0 0 0 rgba(80,170,255,0); } 50% { box-shadow: 0 0 14px 1px rgba(80,170,255,.55); } }
+.event-modal-tax { background: #0a1322; border-color: rgba(120,200,255,.55); box-shadow: 0 0 40px rgba(50,140,255,.3), 0 20px 50px rgba(0,0,0,.6); }
+.event-banner-tax {
+  background:
+    repeating-linear-gradient(0deg, rgba(143,211,255,.07) 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(90deg, rgba(143,211,255,.07) 0 1px, transparent 1px 18px),
+    radial-gradient(circle at 50% 60%, #1d5fae 0%, #0c2a55 55%, #060d1a 100%);
+}
+/* вместо золотых лучей — гильош: тонкие концентрические кольца, как на банкноте, медленно вращаются */
+.event-banner-tax .event-banner-rays {
+  width: 200%;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(160,220,255,.16) 0 1px, transparent 1px 9px),
+    repeating-conic-gradient(from 0deg, rgba(160,220,255,.08) 0deg 2deg, transparent 2deg 12deg);
+  animation-duration: 40s;
+}
+.event-banner-tax .event-banner-emoji { filter: drop-shadow(0 0 24px rgba(90,180,255,.85)); }
+.event-banner-tax .event-banner-glitch { background: repeating-linear-gradient(0deg, rgba(120,200,255,.08) 0 2px, transparent 2px 5px); }
+.event-banner-tax .event-banner-fade { background: linear-gradient(transparent, #0a1322); }
+.event-modal-tax .event-title { background-image: linear-gradient(180deg, #FFFFFF, #9FDBFF 50%, #2F7BFF); filter: drop-shadow(0 2px 8px rgba(60,150,255,.55)); }
+.event-modal-tax .event-kicker { color: rgba(170,220,255,.7); }
+.event-modal-tax .event-timer { background: rgba(80,160,255,.14); color: #D6EEFF; box-shadow: inset 0 0 0 1px rgba(120,200,255,.3); }
+.event-modal-tax .event-ok { color: #fff; background: linear-gradient(180deg, #5BB8FF, #1E6FE0); box-shadow: 0 4px 0 #0e3c85, 0 0 18px rgba(60,150,255,.45); }
+.event-modal-tax .event-ok:active { box-shadow: 0 1px 0 #0e3c85; }
+.event-modal-tax .event-flash { background: radial-gradient(circle at 50% 35%, rgba(200,235,255,.75), transparent 60%); }
+/* атмосфера: голубые квадратные искры, холодная рамка экрана */
+.event-atmo-tax .event-atmo-glow { box-shadow: inset 0 0 60px rgba(60,150,255,.2); }
+.event-atmo-tax .event-dust { border-radius: 1px; background: #BFE6FF; box-shadow: 0 0 6px 1px rgba(80,170,255,.8); }
+/* всплывашка «−N в казну» — синяя, как квитанция банка */
+.merchant-cut-tax { color: #CFEAFF; background: rgba(6,22,48,.9); border-color: rgba(120,200,255,.55); box-shadow: 0 4px 14px rgba(0,0,0,.5), 0 0 12px rgba(60,150,255,.3); }
 
 /* Набеги */
 .raid-flash { background: radial-gradient(circle at 50% 40%, rgba(255,40,20,.55), rgba(120,0,0,.35) 60%, rgba(60,0,0,.2)); animation: raid-flash .9s ease-out forwards; }

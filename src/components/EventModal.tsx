@@ -61,7 +61,8 @@ function Баннер({ ивент }: { ивент: Ивент }) {
 export default function ОкноИвента({ ивент, итог, onЗакрыть }: { ивент: Ивент; итог: boolean; onЗакрыть: () => void }) {
   const { сейчас } = useИвенты();
   const сцена = useRef<HTMLDivElement>(null);
-  const цвет = ивент.враг ? "#ff4a3a" : ивент.id === "fair" ? "#7CFFB2" : ивент.id === "tax" ? "#8FD3FF" : "#FFD54A";
+  // «Налог на роскошь» — свой сине-голубой «банковский» стиль, хоть он и враг
+  const цвет = ивент.id === "tax" ? "#8FD3FF" : ивент.враг ? "#ff4a3a" : ивент.id === "fair" ? "#7CFFB2" : "#FFD54A";
 
   useEffect(() => {
     const т = setTimeout(() => {
