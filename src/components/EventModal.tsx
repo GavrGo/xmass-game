@@ -62,7 +62,7 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
   const { сейчас } = useИвенты();
   const сцена = useRef<HTMLDivElement>(null);
   // «Налог на роскошь» — свой сине-голубой «банковский» стиль, хоть он и враг
-  const цвет = ивент.id === "tax" ? "#8FD3FF" : ивент.враг ? "#ff4a3a" : ивент.id === "fair" ? "#7CFFB2" : "#FFD54A";
+  const цвет = ивент.id === "tax" || ивент.id === "treasury" ? "#8FD3FF" : ивент.враг ? "#ff4a3a" : ивент.id === "fair" ? "#7CFFB2" : "#FFD54A";
 
   useEffect(() => {
     const т = setTimeout(() => {
@@ -143,7 +143,7 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                 {казнаСобытие && казна.банк !== null && (
                   <div className="mt-3 rounded-2xl bg-white/5 p-2">
                     <div className="text-[11px] text-white/55">{ивент.id === "treasury" ? ТИ.казна.наКону : ТИ.казна.вКазне}</div>
-                    <div className="flex items-center justify-center gap-1 text-2xl font-black" style={{ color: цвет }}>{казна.банк.toLocaleString("ru-RU")}<Иконка имя="фишки" размер={22} /></div>
+                    <div className="flex items-center justify-center gap-1 text-2xl font-black" style={{ color: ивент.id === "treasury" ? "#FFD54A" : цвет }}>{казна.банк.toLocaleString("ru-RU")}<Иконка имя="фишки" размер={22} /></div>
                     {ивент.id === "tax" && казна.налог > 0 && <div className="text-[11px] text-white/55">{ТИ.казна.выЗаплатили} {казна.налог.toLocaleString("ru-RU")}</div>}
                   </div>
                 )}

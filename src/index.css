@@ -548,7 +548,6 @@ html, body { overflow-x: hidden; }
 .event-bar { position: relative; z-index: 31; display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 0 16px 8px; padding: 7px 12px; border-radius: 14px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .event-bar-icon { font-size: 16px; line-height: 1; }
 .event-bar-golden-slot { background: linear-gradient(90deg, rgba(120,80,0,.55), rgba(60,40,0,.5)); border-color: rgba(255,213,74,.55); color: #FFE9A8; box-shadow: 0 0 14px rgba(255,190,40,.25); }
-.event-bar-treasury { background: linear-gradient(90deg, rgba(40,30,110,.6), rgba(110,80,0,.5)); border-color: rgba(255,213,74,.55); color: #FFF1C2; box-shadow: 0 0 14px rgba(255,190,40,.25); }
 .event-bar-fair { background: linear-gradient(90deg, rgba(20,90,50,.55), rgba(110,20,20,.5)); border-color: rgba(124,255,178,.45); color: #D9FFE8; }
 .event-bar-angry-merchant, .event-bar-bounty { background: linear-gradient(90deg, rgba(110,10,10,.6), rgba(40,0,0,.55)); border-color: rgba(255,74,58,.55); color: #FFD0C8; }
 .event-bar-live::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.22) 50%, transparent 70%); transform: translateX(-100%); animation: event-bar-sweep 3.2s ease-in-out infinite; pointer-events: none; }
@@ -737,18 +736,18 @@ html, body { overflow-x: hidden; }
 @keyframes merchant-cut { 0% { opacity: 0; transform: translateY(14px) scale(.9); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; transform: translateY(-4px); } 100% { opacity: 0; transform: translateY(-24px); } }
 
 /* ===== «Налог на роскошь»: сине-голубой стиль налоговой и банка — гильош как на купюрах, сетка ведомости, печать-штамп ===== */
-.event-bar-tax { background: linear-gradient(90deg, rgba(14,52,110,.75), rgba(10,28,64,.7)); border-color: rgba(120,200,255,.6); color: #E2F3FF; box-shadow: 0 0 14px rgba(60,150,255,.28); }
-.event-bar-tax.event-bar-soon { animation-name: event-bar-soon-blue; }
+.event-bar-tax, .event-bar-treasury { background: linear-gradient(90deg, rgba(14,52,110,.75), rgba(10,28,64,.7)); border-color: rgba(120,200,255,.6); color: #E2F3FF; box-shadow: 0 0 14px rgba(60,150,255,.28); }
+.event-bar-tax.event-bar-soon, .event-bar-treasury.event-bar-soon { animation-name: event-bar-soon-blue; }
 @keyframes event-bar-soon-blue { 0%, 100% { box-shadow: 0 0 0 0 rgba(80,170,255,0); } 50% { box-shadow: 0 0 14px 1px rgba(80,170,255,.55); } }
-.event-modal-tax { background: #0a1322; border-color: rgba(120,200,255,.55); box-shadow: 0 0 40px rgba(50,140,255,.3), 0 20px 50px rgba(0,0,0,.6); }
-.event-banner-tax {
+.event-modal-tax, .event-modal-treasury { background: #0a1322; border-color: rgba(120,200,255,.55); box-shadow: 0 0 40px rgba(50,140,255,.3), 0 20px 50px rgba(0,0,0,.6); }
+.event-banner-tax, .event-banner-treasury {
   background:
     repeating-linear-gradient(0deg, rgba(143,211,255,.07) 0 1px, transparent 1px 18px),
     repeating-linear-gradient(90deg, rgba(143,211,255,.07) 0 1px, transparent 1px 18px),
     radial-gradient(circle at 50% 60%, #1d5fae 0%, #0c2a55 55%, #060d1a 100%);
 }
 /* вместо золотых лучей — гильош: тонкие концентрические кольца, как на банкноте, медленно вращаются */
-.event-banner-tax .event-banner-rays {
+.event-banner-tax .event-banner-rays, .event-banner-treasury .event-banner-rays {
   width: 200%;
   background:
     repeating-radial-gradient(circle at 50% 50%, rgba(160,220,255,.16) 0 1px, transparent 1px 9px),
@@ -757,16 +756,21 @@ html, body { overflow-x: hidden; }
 }
 .event-banner-tax .event-banner-emoji { filter: drop-shadow(0 0 24px rgba(90,180,255,.85)); }
 .event-banner-tax .event-banner-glitch { background: repeating-linear-gradient(0deg, rgba(120,200,255,.08) 0 2px, transparent 2px 5px); }
-.event-banner-tax .event-banner-fade { background: linear-gradient(transparent, #0a1322); }
-.event-modal-tax .event-title { background-image: linear-gradient(180deg, #FFFFFF, #9FDBFF 50%, #2F7BFF); filter: drop-shadow(0 2px 8px rgba(60,150,255,.55)); }
-.event-modal-tax .event-kicker { color: rgba(170,220,255,.7); }
-.event-modal-tax .event-timer { background: rgba(80,160,255,.14); color: #D6EEFF; box-shadow: inset 0 0 0 1px rgba(120,200,255,.3); }
+.event-banner-tax .event-banner-fade, .event-banner-treasury .event-banner-fade { background: linear-gradient(transparent, #0a1322); }
+.event-modal-tax .event-title, .event-modal-treasury .event-title { background-image: linear-gradient(180deg, #FFFFFF, #9FDBFF 50%, #2F7BFF); filter: drop-shadow(0 2px 8px rgba(60,150,255,.55)); }
+.event-modal-tax .event-kicker, .event-modal-treasury .event-kicker { color: rgba(170,220,255,.7); }
+.event-modal-tax .event-timer, .event-modal-treasury .event-timer { background: rgba(80,160,255,.14); color: #D6EEFF; box-shadow: inset 0 0 0 1px rgba(120,200,255,.3); }
 .event-modal-tax .event-ok { color: #fff; background: linear-gradient(180deg, #5BB8FF, #1E6FE0); box-shadow: 0 4px 0 #0e3c85, 0 0 18px rgba(60,150,255,.45); }
 .event-modal-tax .event-ok:active { box-shadow: 0 1px 0 #0e3c85; }
-.event-modal-tax .event-flash { background: radial-gradient(circle at 50% 35%, rgba(200,235,255,.75), transparent 60%); }
+.event-modal-tax .event-flash, .event-modal-treasury .event-flash { background: radial-gradient(circle at 50% 35%, rgba(200,235,255,.75), transparent 60%); }
 /* атмосфера: голубые квадратные искры, холодная рамка экрана */
-.event-atmo-tax .event-atmo-glow { box-shadow: inset 0 0 60px rgba(60,150,255,.2); }
-.event-atmo-tax .event-dust { border-radius: 1px; background: #BFE6FF; box-shadow: 0 0 6px 1px rgba(80,170,255,.8); }
+.event-atmo-tax .event-atmo-glow, .event-atmo-treasury .event-atmo-glow { box-shadow: inset 0 0 60px rgba(60,150,255,.2); }
+.event-atmo-tax .event-dust, .event-atmo-treasury .event-dust { border-radius: 1px; background: #BFE6FF; box-shadow: 0 0 6px 1px rgba(80,170,255,.8); }
+/* «Розыгрыш казны» — тот же голубой, золото только акцентами: сумма на плашке, 💰 на баннере, кнопка «Собрать лут», редкие золотые искры */
+.event-bar-treasury b { color: #FFD54A; text-shadow: 0 0 8px rgba(255,190,40,.45); }
+.event-banner-treasury .event-banner-emoji { filter: drop-shadow(0 0 22px rgba(255,200,60,.75)); }
+.event-atmo-treasury .event-dust:nth-child(4n) { background: #FFE08A; box-shadow: 0 0 6px 1px rgba(255,200,60,.8); }
+.event-modal-treasury .event-ok:not(.event-ok-quiet) { color: #2a1a00; background: linear-gradient(180deg, #FFE27A, #F5B400); box-shadow: 0 4px 0 #a26f00, 0 0 18px rgba(255,190,40,.45); }
 /* всплывашка «−N в казну» — синяя, как квитанция банка */
 .merchant-cut-tax { color: #CFEAFF; background: rgba(6,22,48,.9); border-color: rgba(120,200,255,.55); box-shadow: 0 4px 14px rgba(0,0,0,.5), 0 0 12px rgba(60,150,255,.3); }
 
@@ -836,24 +840,15 @@ html, body { overflow-x: hidden; }
     radial-gradient(1.5px 1.5px at 46% 4%, #fff, transparent), radial-gradient(1px 1px at 68% 40%, #fff, transparent);
   animation: loot-twinkle 5s ease-in-out infinite alternate; }
 @keyframes loot-twinkle { to { opacity: .25; } }
-/* облака: плитка из «пухлых» эллипсов повторяется по горизонтали и медленно едет; ближе — крупнее, быстрее, сильнее размыто */
-.loot-clouds { position: absolute; left: 0; right: 0; background-repeat: repeat-x; will-change: background-position; }
-.loot-clouds-far { top: 12%; height: 26%; opacity: .32; filter: blur(5px); background-size: 420px 100%;
-  background-image: radial-gradient(60px 22px at 60px 60%, #fff 40%, transparent 72%), radial-gradient(80px 30px at 120px 50%, #fff 40%, transparent 72%),
-    radial-gradient(50px 20px at 175px 62%, #fff 40%, transparent 72%), radial-gradient(70px 24px at 300px 40%, #fff 40%, transparent 72%),
-    radial-gradient(45px 18px at 350px 48%, #fff 40%, transparent 72%);
-  animation: loot-drift-far 140s linear infinite; }
-.loot-clouds-mid { top: 38%; height: 30%; opacity: .38; filter: blur(9px); background-size: 640px 100%;
-  background-image: radial-gradient(110px 40px at 100px 55%, #fff 40%, transparent 72%), radial-gradient(140px 52px at 210px 45%, #fff 40%, transparent 72%),
-    radial-gradient(90px 34px at 300px 60%, #fff 40%, transparent 72%), radial-gradient(120px 44px at 500px 50%, #f3f6ff 40%, transparent 72%);
-  animation: loot-drift-mid 80s linear infinite; }
-.loot-clouds-near { bottom: -6%; height: 34%; opacity: .5; filter: blur(16px); background-size: 900px 100%;
-  background-image: radial-gradient(200px 80px at 150px 60%, #fff 40%, transparent 72%), radial-gradient(240px 90px at 380px 55%, #eef2ff 40%, transparent 72%),
-    radial-gradient(170px 70px at 620px 65%, #fff 40%, transparent 72%), radial-gradient(210px 80px at 820px 58%, #f5f7ff 40%, transparent 72%);
-  animation: loot-drift-near 50s linear infinite, loot-bob 9s ease-in-out infinite alternate; }
-@keyframes loot-drift-far { to { background-position-x: -420px; } }
-@keyframes loot-drift-mid { to { background-position-x: -640px; } }
-@keyframes loot-drift-near { to { background-position-x: -900px; } }
-@keyframes loot-bob { to { transform: translateY(-10px); } }
+/* облака — векторные (SVG в Starfall.tsx): три слоя, каждый — две одинаковые полосы, едет на полширины по кругу.
+   Дальние мельче, бледнее и медленнее; ближние крупнее, чуть размыты (глубина резкости) */
+.loot-layer { position: absolute; left: 0; width: 320%; display: flex; align-items: flex-end; will-change: transform; animation: loot-scroll linear infinite; }
+.loot-layer > svg { width: 50%; height: auto; flex: none; } /* полоса = 1,6 экрана, высота — по пропорциям: облака крупнее и одинаковые на любом экране */
+.loot-layer-horizon { top: 1%; opacity: .45; filter: blur(3px); animation-duration: 360s; }
+.loot-layer-far { top: 5%; opacity: .58; filter: blur(3.5px); animation-duration: 260s; }
+.loot-layer-mid { top: 25%; opacity: .74; filter: blur(3px); animation-duration: 180s; }
+.loot-layer-near { bottom: -3%; opacity: .9; filter: blur(7px); animation-duration: 110s; }
+@keyframes loot-scroll { to { transform: translateX(-50%); } }
+.loot-hud { min-width: 128px; padding: 6px 16px 7px; border-radius: 18px; background: rgba(11,20,51,.42); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .loot-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(5,10,35,.45) 100%); }
-@media (prefers-reduced-motion: reduce) { .loot-clouds, .loot-stars { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .loot-layer, .loot-stars { animation: none; } }

@@ -26,12 +26,40 @@ type Фаза = "старт" | "игра" | "итог";
 type Всплеск = { x: number; y: number; текст: string; цвет: string; t: number };
 type Искра = { x: number; y: number; vx: number; vy: number; t: number; жизнь: number; цвет: string; r: number };
 type Внутри = { вид: ВидПредмета; dx: number; t: number };
-type Картинки = Record<ВидПредмета, HTMLImageElement>;
+type Картинка = { img: CanvasImageSource; url: string; ok: boolean };
+type Картинки = Record<ВидПредмета, Картинка>;
 
 const ВИДЫ: ВидПредмета[] = ["chip", "bag", "coal"];
 const путьПредмета = (вид: ВидПредмета) => "/" + путьКартинкиСимвола(ЗВЕЗДОПАД.символы[вид]);
+const ПУТЬ_СЕРДЦА = "/" + путьКартинкиСимвола("heart");
 /** Размер картинки предмета относительно радиуса (коробка и бомба крупнее фишки). */
 const МАСШТАБ: Record<ВидПредмета, number> = { chip: 2.1, bag: 2.5, coal: 2.4 };
+// Куча фишек в корзине (только вид): мест в куче и при скольких % казны корзина полная
+const МЕСТ_В_КУЧЕ = 25;
+const ПОЛНАЯ_КОРЗИНА_ПРОЦ = 35;
+
+/**
+ * Бомба из слота синяя и сливается с небом — перекрашиваем в тёмный графит с высоким контрастом.
+ * Тёплые пиксели (искра фитиля) не трогаем.
+ */
+function затемнитьБомбу(img: HTMLImageElement): HTMLCanvasElement {
+  const к = document.createElement("canvas");
+  к.width = img.naturalWidth; к.height = img.naturalHeight;
+  const c = к.getContext("2d")!;
+  c.drawImage(img, 0, 0);
+  const д = c.getImageData(0, 0, к.width, к.height);
+  const п = д.data;
+  for (let i = 0; i < п.length; i += 4) {
+    if (!п[i + 3]) continue;
+    const r = п[i], g = п[i + 1], b = п[i + 2];
+    if (r > b + 40 && r > 120) continue; // искра фитиля
+    const ярк = 0.3 * r + 0.59 * g + 0.11 * b;
+    const v = Math.max(0, Math.min(255, ((ярк - 130) * 1.8 + 130) * 0.42));
+    п[i] = v * 0.95; п[i + 1] = v * 0.95; п[i + 2] = v * 1.08;
+  }
+  c.putImageData(д, 0, 0);
+  return к;
+}
 
 // Картинки грузим и декодируем заранее, один раз: раньше предметы падали чёрными, пока картинка не загрузилась
 let обещаниеКартинок: Promise<Картинки> | null = null;
@@ -41,31 +69,96 @@ function загрузитьКартинки(): Promise<Картинки> {
       const img = new Image();
       img.src = путьПредмета(вид);
       try { await img.decode(); } catch { /* нет файла — нарисуем заглушку */ }
-      return [вид, img] as const;
+      const ok = img.naturalWidth > 0;
+      if (вид === "coal" && ok) {
+        try { const к = затемнитьБомбу(img); return [вид, { img: к, url: к.toDataURL(), ok }] as const; } catch { /* без перекраски */ }
+      }
+      return [вид, { img, url: img.src, ok }] as const;
     })).then((пары) => Object.fromEntries(пары) as Картинки);
   }
   return обещаниеКартинок;
 }
 
-/** Небо: градиент и три слоя размытых облаков с разной скоростью — глубина, не отвлекает от предметов. */
+// ---------- Небо с облаками ----------
+// Облака: несколько форм (кучевое, высокое, вытянутое, клочок, двугорбое), каждая — «шапки» поверх скруглённого
+// основания. Низ темнее (градиент), свет сверху, мягкие блики на верхних шапках. Формы можно отражать по горизонтали.
+type ФормаОблака = { шапки: [number, number, number][]; основа: [number, number, number] }; // основа: левый край, правый край, высота
+const ФОРМЫ: Record<string, ФормаОблака> = {
+  кучевое: { шапки: [[-70, -10, 26], [-42, -28, 34], [-6, -42, 44], [34, -30, 36], [64, -14, 26], [-88, -4, 16], [86, -5, 16]], основа: [-96, 96, 24] },
+  высокое: { шапки: [[-40, -14, 26], [-12, -40, 36], [22, -54, 40], [52, -24, 28], [-62, -5, 16], [70, -6, 16]], основа: [-74, 80, 22] },
+  вытянутое: { шапки: [[-92, -10, 20], [-52, -22, 30], [-8, -28, 34], [38, -22, 30], [80, -10, 20]], основа: [-110, 108, 22] },
+  клочок: { шапки: [[-22, -10, 18], [2, -22, 24], [26, -10, 16]], основа: [-38, 40, 14] },
+  двугорбое: { шапки: [[-60, -16, 30], [-24, -30, 30], [12, -18, 22], [46, -36, 32], [78, -14, 22], [-82, -5, 16]], основа: [-94, 98, 22] },
+};
+// [форма, x, y (низ облака), масштаб, отразить] — в полосе 800 по ширине; облака не выходят за края полосы (бесшовный повтор)
+type МестоОблака = [keyof typeof ФОРМЫ, number, number, number, boolean?];
+
+function Облако({ форма, x, y, s, отразить, id }: { форма: ФормаОблака; x: number; y: number; s: number; отразить?: boolean; id: string }) {
+  const [лев, прав, h] = форма.основа;
+  const тело = () => (
+    <>
+      <rect x={лев} y={-h} width={прав - лев} height={h} rx={h / 2} />
+      {форма.шапки.map(([cx, cy, r], i) => <circle key={i} cx={cx} cy={cy} r={r} />)}
+    </>
+  );
+  // блики — на самых высоких шапках, чуть левее и выше центра
+  const блики = [...форма.шапки].sort((a, b) => a[1] - a[2] - (b[1] - b[2])).slice(0, 3);
+  return (
+    <g transform={`translate(${x} ${y}) scale(${отразить ? -s : s} ${s})`}>
+      <g fill={`url(#${id}-тело)`}>{тело()}</g>
+      <g fill="#fff" opacity={0.75} filter={`url(#${id}-мягко)`}>
+        {блики.map(([cx, cy, r], i) => <circle key={i} cx={cx - r * 0.2} cy={cy - r * 0.3} r={r * 0.55} />)}
+      </g>
+    </g>
+  );
+}
+
+function СлойОблаков({ id, облака, высота, className }: { id: string; облака: МестоОблака[]; высота: number; className: string }) {
+  const svg = (k: number) => (
+    <svg key={k} viewBox={`0 0 800 ${высота}`} aria-hidden>
+      <defs>
+        <linearGradient id={`${id}-тело`} gradientUnits="userSpaceOnUse" x1="0" y1="-90" x2="0" y2="0">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.55" stopColor="#eef3ff" />
+          <stop offset="1" stopColor="#c3d0f0" />
+        </linearGradient>
+        <filter id={`${id}-мягко`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" /></filter>
+      </defs>
+      {облака.map(([ф, x, y, s, отр], i) => <Облако key={i} форма={ФОРМЫ[ф]} x={x} y={y} s={s} отразить={отр} id={id} />)}
+    </svg>
+  );
+  // две одинаковые полосы подряд: слой едет на половину ширины и незаметно повторяется
+  return <div className={`loot-layer ${className}`}>{svg(0)}{svg(1)}</div>;
+}
+
+/** Небо: градиент, звёзды и четыре слоя облаков — от мелких дальних до крупных ближних, с разной скоростью. */
 function Небо() {
   return (
     <div className="loot-sky pointer-events-none absolute inset-0">
       <div className="loot-stars" />
-      <div className="loot-clouds loot-clouds-far" />
-      <div className="loot-clouds loot-clouds-mid" />
-      <div className="loot-clouds loot-clouds-near" />
+      <СлойОблаков id="cx" className="loot-layer-horizon" высота={500} облака={[
+        ["клочок", 90, 140, 0.6], ["вытянутое", 330, 260, 0.5], ["кучевое", 600, 180, 0.55, true], ["клочок", 720, 420, 0.5],
+      ]} />
+      <СлойОблаков id="cf" className="loot-layer-far" высота={650} облака={[
+        ["высокое", 130, 260, 0.95], ["клочок", 560, 170, 0.9], ["вытянутое", 360, 560, 0.8, true], ["двугорбое", 650, 420, 0.95], ["клочок", 120, 620, 0.7],
+      ]} />
+      <СлойОблаков id="cm" className="loot-layer-mid" высота={600} облака={[
+        ["двугорбое", 170, 250, 1.35, true], ["клочок", 440, 120, 1], ["вытянутое", 560, 500, 1.1], ["высокое", 680, 300, 1, true],
+      ]} />
+      <СлойОблаков id="cn" className="loot-layer-near" высота={300} облака={[
+        ["кучевое", 170, 290, 1.6], ["высокое", 520, 298, 1.9, true], ["клочок", 730, 250, 1.2],
+      ]} />
       <div className="loot-vignette" />
     </div>
   );
 }
 
 /** Строка правил с иконкой символа слота. */
-function Правило({ виды, текст }: { виды: ВидПредмета[]; текст: string }) {
+function Правило({ картинки, виды, текст }: { картинки: Картинки | null; виды: ВидПредмета[]; текст: string }) {
   return (
     <li className="flex items-center gap-2">
       <span className="flex shrink-0 gap-0.5">
-        {виды.map((в) => <img key={в} src={путьПредмета(в)} alt="" className="h-7 w-7 object-contain" draggable={false} />)}
+        {виды.map((в) => <img key={в} src={картинки?.[в].url ?? путьПредмета(в)} alt="" className="h-7 w-7 object-contain" draggable={false} />)}
       </span>
       <span>{текст}</span>
     </li>
@@ -151,6 +244,17 @@ export default function Starfall() {
     const корз = { смещ: 0, скор: 0, наклон: 0, вспышка: 0, цвет: "255,214,90", прошлыйX: ловец.current };
     let искры: Искра[] = [];
     let внутри: Внутри[] = [];
+    // Места в куче фишек: ряды снизу вверх, в ряду — от центра к краям; немного случайного разброса
+    const места = (() => {
+      const м: { dx: number; ряд: number; дрожь: number; угол: number }[] = [];
+      for (let ряд = 0; ряд < 5; ряд++) {
+        const n = 7 - ряд, ширРяда = 0.84 - ряд * 0.14;
+        const рядМест = Array.from({ length: n }, (_, k) => ({ dx: ((k + 0.5) / n - 0.5) * ширРяда, ряд, дрожь: (Math.random() - 0.5) * 0.03, угол: (Math.random() - 0.5) * 0.5 }));
+        рядМест.sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx));
+        м.push(...рядМест);
+      }
+      return м;
+    })();
 
     const размер = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -161,24 +265,24 @@ export default function Starfall() {
     window.addEventListener("resize", размер);
 
     const предмет = (вид: ВидПредмета, x: number, y: number, р: number, угол: number) => {
-      const img = картинки[вид];
+      const к = картинки[вид];
       const s = р * МАСШТАБ[вид];
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(угол);
       if (вид === "coal") {
-        // тёмная бомба теряется на небе — красный ореол, чтобы сразу было видно опасность
+        // красный ореол — опасность видно сразу
         const г = ctx.createRadialGradient(0, 0, s * 0.2, 0, 0, s * 0.72);
         г.addColorStop(0, "rgba(255,70,40,.55)"); г.addColorStop(1, "rgba(255,70,40,0)");
         ctx.fillStyle = г; ctx.beginPath(); ctx.arc(0, 0, s * 0.72, 0, 7); ctx.fill();
       }
-      if (img.naturalWidth) ctx.drawImage(img, -s / 2, -s / 2, s, s);
-      else { ctx.fillStyle = вид === "coal" ? "#333" : "#FFD000"; ctx.beginPath(); ctx.arc(0, 0, р, 0, 7); ctx.fill(); }
+      if (к.ok) ctx.drawImage(к.img, -s / 2, -s / 2, s, s);
+      else { ctx.fillStyle = вид === "coal" ? "#222" : "#FFD000"; ctx.beginPath(); ctx.arc(0, 0, р, 0, 7); ctx.fill(); }
       ctx.restore();
     };
 
-    const рисоватьКорзину = (cx: number, верх: number, шир: number, р: number, t: number) => {
-      const rimH = шир * 0.2, низ = шир * 0.5, нш = шир * 0.37;
+    const рисоватьКорзину = (cx: number, верх: number, шир: number, р: number, с: Состояние) => {
+      const rimH = шир * 0.22, низ = шир * 0.5, обод = Math.max(5, шир * 0.075);
       const сж = Math.max(-0.12, Math.min(0.12, корз.смещ * 0.007));
       ctx.save();
       ctx.translate(cx, верх + корз.смещ);
@@ -197,80 +301,81 @@ export default function Starfall() {
         ctx.restore();
       }
 
-      // задний край обода и тёмное нутро
-      ctx.lineWidth = Math.max(3, шир * 0.035);
-      ctx.strokeStyle = "#8a5a12";
+      // задняя половина обода и тёмное нутро
+      ctx.lineWidth = обод;
+      ctx.strokeStyle = "#C48A00";
       ctx.beginPath(); ctx.ellipse(0, 0, шир / 2, rimH / 2, 0, Math.PI, Math.PI * 2); ctx.stroke();
       const нутро = ctx.createLinearGradient(0, -rimH / 2, 0, rimH / 2);
-      нутро.addColorStop(0, "#1f1005"); нутро.addColorStop(1, "#4a2a10");
+      нутро.addColorStop(0, "#2a1a02"); нутро.addColorStop(1, "#5c3d06");
       ctx.fillStyle = нутро;
       ctx.beginPath(); ctx.ellipse(0, 0, шир / 2, rimH / 2, 0, 0, Math.PI * 2); ctx.fill();
-      if (корз.вспышка > 0.01) {
-        ctx.fillStyle = `rgba(${корз.цвет},${0.7 * корз.вспышка})`;
-        ctx.fill();
+      if (корз.вспышка > 0.01) { ctx.fillStyle = `rgba(${корз.цвет},${0.6 * корз.вспышка})`; ctx.fill(); }
+
+      // куча собранных фишек — растёт с процентом
+      const заполнено = с.процент > 0 ? Math.max(1, Math.round(МЕСТ_В_КУЧЕ * Math.min(1, с.процент / ПОЛНАЯ_КОРЗИНА_ПРОЦ))) : 0;
+      const фишка = картинки.chip;
+      if (фишка.ok) {
+        const cs = шир * 0.21;
+        // ряды рисуем снизу вверх, чтобы верхние лежали поверх
+        const видимые = места.slice(0, заполнено).sort((a, b) => a.ряд - b.ряд || a.dx - b.dx);
+        for (const м of видимые) {
+          const x = (м.dx + м.дрожь) * шир, y = rimH * 0.12 - м.ряд * шир * 0.075;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(м.угол * 0.3);
+          ctx.drawImage(фишка.img, -cs / 2, -cs * 0.3, cs, cs * 0.6);
+          ctx.restore();
+        }
       }
 
       // пойманное проваливается внутрь (видно только в горловине)
       ctx.save();
-      ctx.beginPath(); ctx.ellipse(0, 0, шир / 2, rimH / 2, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.beginPath(); ctx.ellipse(0, -rimH, шир / 2, rimH * 1.5, 0, 0, Math.PI * 2); ctx.clip();
       for (const в of внутри) {
-        const k = (t - в.t) / 0.28;
+        const k = (с.t - в.t) / 0.28;
         ctx.globalAlpha = 1 - k;
-        предмет(в.вид, в.dx, -р * 0.6 + k * р * 2.2, р * (1 - k * 0.3), 0);
+        предмет(в.вид, в.dx, -р * 0.6 + k * р * 1.6, р * (1 - k * 0.3), 0);
       }
       ctx.globalAlpha = 1;
       ctx.restore();
 
-      // плетёный корпус
+      // корпус: гладкая золотая чаша с цилиндрическим светом
       ctx.save();
       ctx.beginPath();
       ctx.ellipse(0, 0, шир / 2, rimH / 2, 0, 0, Math.PI);
-      ctx.lineTo(-нш, низ);
-      ctx.quadraticCurveTo(0, низ + rimH * 0.7, нш, низ);
+      ctx.bezierCurveTo(-шир / 2, низ * 0.55, -шир * 0.36, низ, 0, низ);
+      ctx.bezierCurveTo(шир * 0.36, низ, шир / 2, низ * 0.55, шир / 2, 0);
       ctx.closePath();
-      const тело = ctx.createLinearGradient(0, 0, 0, низ);
-      тело.addColorStop(0, "#d39450"); тело.addColorStop(1, "#6e401a");
+      const тело = ctx.createLinearGradient(-шир / 2, 0, шир / 2, 0);
+      тело.addColorStop(0, "#FFE9A0"); тело.addColorStop(0.28, "#FFD23A"); тело.addColorStop(0.65, "#F0A800"); тело.addColorStop(1, "#A86A00");
       ctx.fillStyle = тело;
       ctx.fill();
       ctx.clip();
-      // ряды плетения: изогнутые полосы, через одну светлее
-      const рядов = 5, шагРяда = низ / рядов;
-      ctx.lineWidth = шагРяда * 0.62;
-      for (let i = 0; i < рядов; i++) {
-        const y = rimH * 0.25 + i * шагРяда + шагРяда / 2;
-        ctx.strokeStyle = i % 2 ? "rgba(60,28,8,.28)" : "rgba(255,225,170,.16)";
-        ctx.beginPath(); ctx.moveTo(-шир / 2, y); ctx.quadraticCurveTo(0, y + rimH * 0.55, шир / 2, y); ctx.stroke();
-      }
-      // прутья
-      ctx.lineWidth = Math.max(1.5, шир * 0.014);
-      ctx.strokeStyle = "rgba(70,34,10,.5)";
-      for (let j = -3; j <= 3; j++) {
-        const x = (j * шир) / 7.2;
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x * 0.76, низ + rimH * 0.5); ctx.stroke();
-      }
-      // объём: свет слева, тень справа
-      const объём = ctx.createLinearGradient(-шир / 2, 0, шир / 2, 0);
-      объём.addColorStop(0, "rgba(255,240,210,.22)"); объём.addColorStop(0.45, "rgba(255,255,255,0)"); объём.addColorStop(1, "rgba(0,0,0,.35)");
-      ctx.fillStyle = объём;
-      ctx.fillRect(-шир / 2, 0, шир, низ + rimH);
+      const тень = ctx.createLinearGradient(0, 0, 0, низ);
+      тень.addColorStop(0, "rgba(120,60,0,0)"); тень.addColorStop(1, "rgba(120,60,0,.4)");
+      ctx.fillStyle = тень;
+      ctx.fillRect(-шир / 2, 0, шир, низ);
+      // блик-полоса слева
+      const блик = ctx.createLinearGradient(-шир * 0.38, 0, -шир * 0.2, 0);
+      блик.addColorStop(0, "rgba(255,255,255,0)"); блик.addColorStop(0.5, "rgba(255,255,255,.55)"); блик.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = блик;
+      ctx.fillRect(-шир * 0.38, 0, шир * 0.18, низ);
+      // поясок под ободом
+      ctx.strokeStyle = "rgba(150,85,0,.35)";
+      ctx.lineWidth = Math.max(1.5, шир * 0.012);
+      ctx.beginPath(); ctx.ellipse(0, rimH * 0.55, шир / 2, rimH / 2, 0, 0, Math.PI); ctx.stroke();
       ctx.restore();
 
-      // эмблема казны — фишка на боку корзины
-      const эмб = шир * 0.24;
-      if (картинки.chip.naturalWidth) ctx.drawImage(картинки.chip, -эмб / 2, низ * 0.42 - эмб / 2 + rimH * 0.15, эмб, эмб);
-
-      // передний обод — золотой
-      const обод = ctx.createLinearGradient(0, -rimH / 2, 0, rimH / 2 + 4);
-      обод.addColorStop(0, "#FFF1A8"); обод.addColorStop(0.5, "#F2B51C"); обод.addColorStop(1, "#9A6206");
-      ctx.lineWidth = Math.max(5, шир * 0.06);
+      // передняя половина обода
+      const г = ctx.createLinearGradient(0, -обод / 2, 0, rimH / 2 + обод / 2);
+      г.addColorStop(0, "#FFF6C8"); г.addColorStop(0.45, "#FFCC33"); г.addColorStop(1, "#B87800");
+      ctx.lineWidth = обод;
       ctx.lineCap = "round";
-      ctx.strokeStyle = обод;
+      ctx.strokeStyle = г;
       ctx.beginPath(); ctx.ellipse(0, 0, шир / 2, rimH / 2, 0, 0, Math.PI); ctx.stroke();
-      if (корз.вспышка > 0.01) {
-        ctx.strokeStyle = `rgba(255,255,255,${0.85 * корз.вспышка})`;
-        ctx.lineWidth = Math.max(2, шир * 0.025);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = корз.вспышка > 0.01 ? `rgba(255,255,255,${0.5 + 0.5 * корз.вспышка})` : "rgba(255,255,255,.5)";
+      ctx.lineWidth = Math.max(1.5, обод * 0.25);
+      ctx.beginPath(); ctx.ellipse(0, -обод * 0.22, шир / 2, rimH / 2, 0, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
       ctx.restore();
     };
 
@@ -283,8 +388,7 @@ export default function Starfall() {
         const угол = пр.вид === "chip" ? с.t * 2.2 + пр.id : Math.sin(с.t * 3 + пр.id) * 0.25;
         предмет(пр.вид, пр.x * W, пр.y * H, р, угол);
       }
-      const шир = ЗВЕЗДОПАД.ширинаЛовца * W;
-      рисоватьКорзину(ловец.current * W, ЛИНИЯ_ЛОВЦА * H, шир, р, с.t);
+      рисоватьКорзину(ловец.current * W, ЛИНИЯ_ЛОВЦА * H, ЗВЕЗДОПАД.ширинаЛовца * W, р, с);
       // искры от удара
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
@@ -386,12 +490,18 @@ export default function Starfall() {
         <Небо />
         <canvas ref={холст} className="absolute inset-0 h-full w-full" />
         <ExitButton onClick={закончить} safeTop={top} />
-        <div className="pointer-events-none absolute right-3 z-40 text-right drop-shadow-[0_2px_4px_rgba(0,0,0,.5)]" style={{ top: top + 10 }}>
-          <div className="text-[22px] font-black text-yellow-300 tabular-nums">{проц(hud.процент)}%</div>
-          <div className="flex items-center justify-end gap-1 text-xs font-bold text-white/90 tabular-nums">
+        {/* HUD — сверху по центру, полупрозрачный: % казны, фишки, жизни-хэпэшки */}
+        <div className="loot-hud pointer-events-none absolute left-1/2 z-40 -translate-x-1/2 text-center" style={{ top: top + 8 }}>
+          <div className="text-[24px] font-black leading-none text-yellow-300 tabular-nums">{проц(hud.процент)}%</div>
+          <div className="mt-1 flex items-center justify-center gap-1 text-xs font-bold text-white/90 tabular-nums">
             {ч((банк * hud.процент) / 100)} <Иконка имя="фишки" размер={14} />
           </div>
-          <div className="mt-1 text-xs text-white/75">{ТЗ.жизни}: {"●".repeat(hud.жизни)}<span className="text-white/25">{"●".repeat(ЗВЕЗДОПАД.жизней - hud.жизни)}</span></div>
+          <div className="mt-1 flex items-center justify-center gap-0.5">
+            {Array.from({ length: ЗВЕЗДОПАД.жизней }, (_, i) => (
+              <img key={i} src={ПУТЬ_СЕРДЦА} alt="" draggable={false}
+                className={`h-5 w-5 object-contain transition-all duration-300 ${i < hud.жизни ? "" : "scale-75 opacity-25 grayscale"}`} />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -417,8 +527,8 @@ export default function Starfall() {
           <>
             <ul className="mt-3 space-y-1.5 text-left text-sm text-white/85">
               <li className="flex items-center gap-2"><span className="w-7 shrink-0 text-center text-xl">👆</span><span>{ТЗ.правилоВести}</span></li>
-              <Правило виды={["chip", "bag"]} текст={ТЗ.правилоЛовить} />
-              <Правило виды={["coal"]} текст={ТЗ.правилоБомба} />
+              <Правило картинки={картинки} виды={["chip", "bag"]} текст={ТЗ.правилоЛовить} />
+              <Правило картинки={картинки} виды={["coal"]} текст={ТЗ.правилоБомба} />
             </ul>
             <p className="mt-3 rounded-xl bg-red-500/15 px-3 py-2 text-sm font-extrabold text-red-400 ring-1 ring-red-400/50">{ТЗ.попыткиВсего(ЗВЕЗДОПАД.попыток)}</p>
           </>
