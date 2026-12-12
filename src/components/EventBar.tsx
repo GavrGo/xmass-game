@@ -4,7 +4,7 @@ import { Т } from "../texts";
 import { числоНабега, пощажён } from "../lib/merchant";
 import { useСила } from "../lib/economy";
 import { useКазна } from "../lib/treasury";
-import { коротко } from "../lib/format";
+import { сокращённо } from "../lib/format";
 
 const ТИ = Т.ивенты;
 
@@ -73,7 +73,7 @@ export default function ПлашкаИвента({ onОткрыть }: { onОт�
         <span className="event-bar-icon">{ТИ.значки[текущий.id]}</span>
         <span className="min-w-0 flex-1 truncate text-left">
           {ТИ.названия[текущий.id]}
-          {(текущий.id === "tax" || текущий.id === "treasury") && казна.банк !== null && <b className="ml-1.5 tabular-nums">· {коротко(казна.банк)} 🪙</b>}
+          {(текущий.id === "tax" || текущий.id === "treasury") && казна.банк !== null && <b className="ml-1.5 tabular-nums">· {сокращённо(казна.банк)} 🪙</b>}
         </span>
         <span className="tabular-nums opacity-80">{ТИ.ещё} {времяДо(текущий.конец - сейчас)}</span>
       </button>

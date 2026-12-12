@@ -1,6 +1,7 @@
 // «Лут казны» (в коде — starfall) — розыгрыш «Рождественской казны» (событие treasury). Логика — game/starfall.ts,
 // казна и попытки — lib/treasury.ts (сервер списывает попытку на старте и сам начисляет фишки).
 // Числа — ЗВЕЗДОПАД в config.ts, тексты — Т.ивенты.казна. Падают символы слота: фишка, коробка фишек, бомба.
+import { сокращённо } from "../lib/format";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
@@ -66,6 +67,12 @@ let обещаниеКартинок: Promise<Картинки> | null = null;
 function загрузитьКартинки(): Promise<Картинки> {
   if (!обещаниеКартинок) {
     обещаниеКартинок = Promise.all(ВИДЫ.map(async (вид) => {
+      if (вид === "coal") {
+        const готовая = new Image();
+        готовая.src = "/" + ЗВЕЗДОПАД.картинкаБомбы;
+        try { await готовая.decode(); } catch { /* нет файла — перекрасим бомбу слота */ }
+        if (готовая.naturalWidth > 0) return [вид, { img: готовая, url: готовая.src, ok: true }] as const;
+      }
       const img = new Image();
       img.src = путьПредмета(вид);
       try { await img.decode(); } catch { /* нет файла — нарисуем заглушку */ }
@@ -537,7 +544,7 @@ export default function Starfall() {
         <div className="mt-4 rounded-2xl bg-white/5 p-3">
           <div className="text-xs text-white/55">{ТК.наКону}</div>
           <div className="flex items-center justify-center gap-1 text-2xl font-black text-yellow-200">
-            {казна.банк === null ? (казна.загружено ? "—" : "…") : ч(банк)} <Иконка имя="фишки" размер={22} />
+            {казна.банк === null ? (казна.загружено ? "—" : "…") : сокращённо(банк)} <Иконка имя="фишки" размер={22} />
           </div>
           <div className="mt-1 text-xs text-white/55">{ТК.попыток(осталось, ЗВЕЗДОПАД.попыток)}</div>
           {забрано > 0 && <div className="mt-1 text-xs text-white/55">{ТК.выЗабрали} {ч(забрано)}</div>}

@@ -22,17 +22,29 @@ export const РАСПИСАНИЕ: Ивент[] = расписание.ивен�
 }));
 
 // ---------- Серверное время: сдвиг по заголовку Date ответа сервера (часы телефона могут врать) ----------
+// После сверки время идёт от монотонных часов (performance.now): перевод часов телефона назад
+// не продлевает событие. При возврате в приложение и раз в 5 минут сверяемся с сервером заново
+// (в фоне монотонные часы на некоторых телефонах стоят).
 let сдвиг = 0;
-export const сейчас = () => Date.now() + сдвиг;
+let опора: { сервер: number; perf: number } | null = null;
+export const сейчас = () => (опора ? опора.сервер + (performance.now() - опора.perf) : Date.now() + сдвиг);
 export async function синхронизироватьВремя() {
   try {
-    const t0 = Date.now();
+    const t0 = Date.now(), p0 = performance.now();
     const r = await fetch(`/?time=${t0}`, { method: "HEAD", cache: "no-store" });
-    const t1 = Date.now();
+    const t1 = Date.now(), p1 = performance.now();
     const d = r.headers.get("date");
-    if (d) сдвиг = Date.parse(d) + 500 - (t0 + t1) / 2; // Date округлён до секунды
+    if (d) {
+      const сервер = Date.parse(d) + 500; // Date округлён до секунды
+      сдвиг = сервер - (t0 + t1) / 2;
+      опора = { сервер, perf: (p0 + p1) / 2 };
+    }
     уведомить();
   } catch {}
+}
+if (typeof window !== "undefined") {
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") синхронизироватьВремя(); });
+  setInterval(() => { if (document.visibilityState === "visible") синхронизироватьВремя(); }, 5 * 60_000);
 }
 
 // ---------- Престиж мастерства: открывается после конца события ПРЕСТИЖ.открытиеПосле (или тест админа) ----------

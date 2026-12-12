@@ -23,7 +23,7 @@ export default function MiniGames() {
   const { user, change } = useUser();
   const держатели = useRecordHolders();
   // «Месть торговца»: игра в залоге — цепи и печать, тап открывает окно «Залог»
-  useИвенты(5000);
+  useИвенты(1000); // плашки Золотого слота и печати торговца меняются налету
   const залог = useЗалог(user, change);
   const рекордыСняты = useНабег() === "no-records";
   const классМастерства = useКлассМастерства();

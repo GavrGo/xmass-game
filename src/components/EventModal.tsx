@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { сокращённо } from "../lib/format";
 import { useИвенты, выгода, итогиВыгоды, type ИтогиВыгоды, type Ивент, type IdИвента } from "../lib/events";
 import { естьФайл, useАссеты } from "../lib/assets";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
@@ -163,7 +164,7 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                 {казнаСобытие && казна.банк !== null && (
                   <div className="mt-3 rounded-2xl bg-white/5 p-2">
                     <div className="text-[11px] text-white/55">{ивент.id === "treasury" ? ТИ.казна.наКону : ТИ.казна.вКазне}</div>
-                    <div className="flex items-center justify-center gap-1 text-2xl font-black" style={{ color: ивент.id === "treasury" ? "#FFD54A" : цвет }}>{казна.банк.toLocaleString("ru-RU")}<Иконка имя="фишки" размер={22} /></div>
+                    <div className="flex items-center justify-center gap-1 text-2xl font-black" style={{ color: ивент.id === "treasury" ? "#FFD54A" : цвет }}>{сокращённо(казна.банк)}<Иконка имя="фишки" размер={22} /></div>
                     {ивент.id === "tax" && казна.налог > 0 && <div className="text-[11px] text-white/55">{ТИ.казна.выЗаплатили} {казна.налог.toLocaleString("ru-RU")}</div>}
                   </div>
                 )}

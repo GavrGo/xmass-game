@@ -37,7 +37,7 @@ export function ЗолотойВзрыв({ сила, размер }: { сила:
  * Сама прячется вне события. className — положение и шрифт.
  */
 export function ПлашкаЗолота({ className = "", style }: { className?: string; style?: CSSProperties }) {
-  useИвенты(30000);
+  useИвенты(1000); // золото включается и гаснет налету, в ту же секунду
   const б = бонусЗолотаМиниИгр();
   if (!(б > 0)) return null;
   return <span className={`golden-plate ${className}`} style={style}>{Т.ивенты.золото.плашка(Math.round(б * 100))}</span>;
@@ -45,7 +45,7 @@ export function ПлашкаЗолота({ className = "", style }: { className?
 
 /** Строка «Золотой слот: +N% к фишкам сверху» для окна мастерства. Вне события — ничего. */
 export function СтрокаЗолота({ className = "" }: { className?: string }) {
-  useИвенты(30000);
+  useИвенты(1000); // золото включается и гаснет налету, в ту же секунду
   const б = бонусЗолотаМиниИгр();
   if (!(б > 0)) return null;
   return <p className={`golden-line ${className}`}>✨ {Т.ивенты.золото.меню(Math.round(б * 100))}</p>;
