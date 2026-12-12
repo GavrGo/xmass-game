@@ -6,6 +6,8 @@ import { ИВЕНТЫ } from "../config";
 import { поСиле } from "./economy";
 import { ПРЕСТИЖ } from "../config";
 import { подключитьПрестиж } from "../game/mastery";
+import { supabase } from "./supabase";
+import { getTelegramId } from "./telegram";
 
 export type IdИвента = "golden-slot" | "tax" | "treasury" | "angry-merchant" | "fair" | "bounty";
 export type ВидНабега = "exchange-closed" | "wheel-skulls" | "commission" | "no-records" | "mastery-nerf" | "markup";
@@ -148,6 +150,48 @@ export function добавитьВыгоду(id: IdИвента, д: Partial<В�
   const в = выгода(id);
   for (const k of ["chips", "tickets", "hearts"] as const) в[k] += д[k] ?? 0;
   try { localStorage.setItem(ключ("gain", id), JSON.stringify(в)); } catch {}
+  if (НА_СЕРВЕР.includes(id) && !таймерВыгоды) таймерВыгоды = setTimeout(() => { таймерВыгоды = null; отправитьВыгоду(id); }, 20_000);
+}
+
+// ---------- Итоги события на сервере (миграция 031): моя прибавка и сумма по всем игрокам ----------
+// В телефоне копится «сколько прибавило событие» и «сколько уже отправлено»; разница уходит пачками.
+const НА_СЕРВЕР: IdИвента[] = ["golden-slot"];
+let таймерВыгоды: ReturnType<typeof setTimeout> | null = null;
+let отправляется = false;
+function отправлено(id: IdИвента): Выгода {
+  try { return { chips: 0, tickets: 0, hearts: 0, ...JSON.parse(localStorage.getItem(ключ("gainSent", id)) || "{}") }; } catch { return { chips: 0, tickets: 0, hearts: 0 }; }
+}
+export async function отправитьВыгоду(id: IdИвента) {
+  const tg = getTelegramId();
+  if (!tg || отправляется || !НА_СЕРВЕР.includes(id)) return;
+  const в = выгода(id), о = отправлено(id);
+  const д = { chips: в.chips - о.chips, tickets: в.tickets - о.tickets, hearts: в.hearts - о.hearts };
+  if (д.chips <= 0 && д.tickets <= 0 && д.hearts <= 0) return;
+  отправляется = true;
+  try {
+    const { error } = await supabase.rpc("event_gain_add", { p_id: tg, p_event: id, p_chips: д.chips, p_tickets: д.tickets, p_hearts: д.hearts });
+    if (!error) try { localStorage.setItem(ключ("gainSent", id), JSON.stringify(в)); } catch {}
+  } catch {} finally { отправляется = false; }
+}
+if (typeof window !== "undefined") {
+  setTimeout(() => НА_СЕРВЕР.forEach(отправитьВыгоду), 5000); // то, что накопилось до выкладки или до закрытия игры
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") НА_СЕРВЕР.forEach(отправитьВыгоду); });
+}
+export type ИтогиВыгоды = { моя: Выгода; все: Выгода & { players: number } | null };
+/** Итоги события: моя прибавка (со всех устройств, если сервер ответил) и сумма по всем игрокам. */
+export async function итогиВыгоды(id: IdИвента): Promise<ИтогиВыгоды> {
+  const локально = выгода(id);
+  if (!НА_СЕРВЕР.includes(id)) return { моя: локально, все: null };
+  await отправитьВыгоду(id);
+  const tg = getTelegramId();
+  const [всеО, мояО] = await Promise.all([
+    supabase.rpc("event_gain_total", { p_event: id }),
+    tg ? supabase.from("event_gains").select("chips,tickets,hearts").eq("telegram_id", tg).eq("event_id", id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+  ]);
+  const с = мояО.data as Выгода | null;
+  const моя = с ? { chips: Math.max(Number(с.chips), локально.chips), tickets: Math.max(Number(с.tickets), локально.tickets), hearts: Math.max(Number(с.hearts), локально.hearts) } : локально;
+  const в = всеО.error ? null : (всеО.data as any);
+  return { моя, все: в ? { chips: Number(в.chips), tickets: Number(в.tickets), hearts: Number(в.hearts), players: Number(в.players) } : null };
 }
 
 // ---------- Бот: сообщения в Telegram о старте и конце ивентов и набегов ----------

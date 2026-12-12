@@ -52,7 +52,7 @@ const кадр = () => new Promise<void>((r) => requestAnimationFrame(() => requ
 
 export default function Match3() {
   const { user, change } = useUser();
-  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат } = useMastery("match3");
+  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат, потолок } = useMastery("match3");
   const navigate = useNavigate();
   const открытые = new Set(открытыеНавыки("match3", мастерство.уровень).map((н) => н.id));
   useNoSwipes(); // игра управляется только тапами
@@ -102,7 +102,7 @@ export default function Match3() {
   const тактикRef = useRef(0);
   const этапRef = useRef(1);
   const занято = useRef(false);
-  const сессия = useRef({ пройдено: 0, фишек: 0, сырых: 0 });
+  const сессия = useRef({ пройдено: 0, фишек: 0, сырых: 0, чистых: 0 }); // чистых — доход партии для мягкого потолка
   const таймерТоста = useRef<ReturnType<typeof setTimeout>>();
   const свежее = useRef({ user, change });
   свежее.current = { user, change };
@@ -174,7 +174,7 @@ export default function Match3() {
 
   const старт = () => {
     стат("plays_match3");
-    сессия.current = { пройдено: 0, фишек: 0, сырых: 0 };
+    сессия.current = { пройдено: 0, фишек: 0, сырых: 0, чистых: 0 };
     setИтог(null);
     уходы.начать();
     начатьЭтап(1);
@@ -285,7 +285,9 @@ export default function Match3() {
     const избыток = Math.max(0, очкиRef.current - цельRef.current);
     переносRef.current = открытые.has("piggy") ? (пропуск ? избыток : Math.floor(избыток * (открытые.has("piggyPlus") ? ПЛЮС_НАВЫКИ.копилкаПлюсМножитель : 1))) : 0;
     const сырая = наградаЭтапа(н, ходыRef.current, u.salary_level);
-    const награда = сБонусом(сырая, бонус);
+    const пт = потолок(сырая.итого, сессия.current.чистых);
+    сессия.current.чистых += пт.чистая;
+    const награда = { ...сырая, итого: пт.итого };
     const рекорд = u.best_match3 ?? 0;
     let сохранилось = true;
     let предупреждение: string | undefined;
@@ -304,7 +306,7 @@ export default function Match3() {
     }
     if (сохранилось) {
       сессия.current.фишек += награда.итого;
-      сессия.current.сырых += сырая.итого;
+      сессия.current.сырых += сырая.итого * пт.k;
     }
     сессия.current.пройдено = н;
     звук.sfx("этапПройден"); // ← этап пройден

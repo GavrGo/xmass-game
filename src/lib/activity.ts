@@ -11,6 +11,7 @@
 
 import { supabase } from "./supabase";
 import { getTelegramId } from "./telegram";
+import { статМакс } from "./stats";
 
 const ВКЛ = true;
 // Локальный запуск (npm run dev) с тестовым id из .env не пишет в боевую ленту,
@@ -91,6 +92,9 @@ export function журнал(с: Событие) {
   const id = getTelegramId();
   if (!id) return;
   подписатьсяНаУход();
+  // «Максимальный выигрыш» в статистике — выигрыш целой партии мини-игры или спина слота
+  // (колесо присылает его само, без ставки). Миграция 031.
+  if ((с.вид === "игра" || с.вид === "слот") && (с.фишки ?? 0) > 0) статМакс("max_chips_win", Math.round(с.фишки!));
 
   очередь.push({
     telegram_id: id,

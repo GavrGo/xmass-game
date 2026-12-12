@@ -65,7 +65,7 @@ function Всплытие({ children }: { children: ReactNode }) {
 
 export default function JiraFight() {
   const { user, change } = useUser();
-  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат } = useMastery("jira");
+  const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат, потолок } = useMastery("jira");
   const navigate = useNavigate();
   useNoSwipes(); // игра управляется только тапами
   const уходы = useУходы("jira"); // антифрод: выходы из игры посреди партии
@@ -87,7 +87,7 @@ export default function JiraFight() {
   const доскиRef = useRef<Доски>([]);
   const уровеньRef = useRef(1);
   const награждённые = useRef<Set<number>>(new Set());
-  const сессия = useRef({ уровней: 0, фишек: 0, сырых: 0 });
+  const сессия = useRef({ уровней: 0, фишек: 0, сырых: 0, чистых: 0 }); // чистых — доход партии для мягкого потолка
   const рекордRef = useRef(0);
   const конецRef = useRef(0);
   const очередь = useRef<Promise<void>>(Promise.resolve());
@@ -111,14 +111,16 @@ export default function JiraFight() {
 
   /** Зачисляем фишки (по очереди, чтобы записи в базу не перепутались). */
   const начислить = (базовая: number, extra: Partial<User> = {}): Promise<boolean> => {
-    const сумма = Math.round(базовая * бонус);
+    const пт = потолок(базовая, сессия.current.чистых);
+    сессия.current.чистых += пт.чистая;
+    const сумма = пт.итого;
     const задача = очередь.current.then(async () => {
       const { change: изменить } = свежее.current;
       try {
         начислитьМастерство(сумма);
         await изменить(послеДолга({ chips: сумма }), extra);
         сессия.current.фишек += сумма;
-        сессия.current.сырых += базовая;
+        сессия.current.сырых += базовая * пт.k;
         setФишекСессии(сессия.current.фишек);
         return true;
       } catch (e: any) {
@@ -127,7 +129,7 @@ export default function JiraFight() {
             начислитьМастерство(сумма);
             await изменить(послеДолга({ chips: сумма }));
             сессия.current.фишек += сумма;
-        сессия.current.сырых += базовая;
+        сессия.current.сырых += базовая * пт.k;
             setФишекСессии(сессия.current.фишек);
             предупреждение.current = Т.предупреждения.jira;
             return true;
@@ -158,7 +160,7 @@ export default function JiraFight() {
   const старт = () => {
     стат("plays_jira");
     уходы.начать();
-    сессия.current = { уровней: 0, фишек: 0, сырых: 0 };
+    сессия.current = { уровней: 0, фишек: 0, сырых: 0, чистых: 0 };
     setФишекСессии(0);
     предупреждение.current = undefined;
     рекордRef.current = свежее.current.user?.best_jira_level ?? 0;

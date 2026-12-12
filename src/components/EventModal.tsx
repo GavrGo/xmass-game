@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import { useИвенты, выгода, type Ивент, type IdИвента } from "../lib/events";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useИвенты, выгода, итогиВыгоды, type ИтогиВыгоды, type Ивент, type IdИвента } from "../lib/events";
 import { естьФайл, useАссеты } from "../lib/assets";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { трясти, меньшеДвижения } from "../lib/juice";
@@ -85,7 +85,17 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
   const казна = useКазна();
   const navigate = useNavigate();
   const забрано = казна.попытки.reduce((а, п) => а + п.chips, 0);
-  const в = итог ? выгода(ивент.id) : null;
+  // Итоги: моя прибавка и сумма по всем игрокам (с сервера, пока грузится — с этого телефона)
+  const [итоги, setИтоги] = useState<ИтогиВыгоды | null>(null);
+  useEffect(() => {
+    if (!итог) return;
+    let живо = true;
+    итогиВыгоды(ивент.id).then((и) => { if (живо) setИтоги(и); }, () => {});
+    return () => { живо = false; };
+  }, [итог, ивент.id]);
+  const в = итог ? (итоги?.моя ?? выгода(ивент.id)) : null;
+  const все = итоги?.все && итоги.все.players > 0 ? итоги.все : null;
+  const строкиВсех = все ? ([["chips", "фишки"], ["tickets", "билеты"], ["hearts", "хэпэшки"]] as const).filter(([к]) => все[к] > 0) : [];
   // «Месть торговца»: сколько отдано по расписке и сколько набегов пережито
   const отдано = итог && ивент.id === "angry-merchant" ? отданоТорговцу() : null;
   const строкиОтдано = отдано ? ([["chips", "фишки"], ["tickets", "билеты"], ["hearts", "хэпэшки"]] as const).filter(([к]) => отдано[к] > 0) : [];
@@ -123,7 +133,17 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                     <div className="text-xs text-white/60">{ТИ.принёсСверху}</div>
                     <div className="mt-1 flex items-center justify-center gap-4">
                       {строкиВыгоды.map(([к, иконка]) => (
-                        <span key={к} className="event-gain flex items-center gap-1 text-2xl font-black">+{в![к]}<Иконка имя={иконка} размер={24} /></span>
+                        <span key={к} className="event-gain flex items-center gap-1 text-2xl font-black">+{в![к].toLocaleString("ru-RU")}<Иконка имя={иконка} размер={24} /></span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {строкиВсех.length > 0 && (
+                  <div className="mt-3 rounded-2xl bg-white/5 p-2">
+                    <div className="text-[11px] text-white/55">{ТИ.всемСверху(все!.players)}</div>
+                    <div className="mt-0.5 flex items-center justify-center gap-4">
+                      {строкиВсех.map(([к, иконка]) => (
+                        <span key={к} className="flex items-center gap-1 text-lg font-black text-white/90">+{все![к].toLocaleString("ru-RU")}<Иконка имя={иконка} размер={18} /></span>
                       ))}
                     </div>
                   </div>
@@ -137,7 +157,7 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                 {личное && (
                   <>
                     <p className="event-personal mt-2 text-sm font-bold" style={{ color: цвет }}>{личное}</p>
-                    {ивент.id !== "tax" && <p className="mt-0.5 text-[11px] leading-snug text-white/45">{ТИ.силаПодсказка}</p>}
+                    {ивент.id !== "tax" && <p className="mt-0.5 text-[11px] leading-snug text-white/45">{ивент.id === "golden-slot" ? ТИ.силаПодсказкаЗолото : ТИ.силаПодсказка}</p>}
                   </>
                 )}
                 {казнаСобытие && казна.банк !== null && (

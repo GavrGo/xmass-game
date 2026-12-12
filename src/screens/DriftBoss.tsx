@@ -1157,7 +1157,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
 
 export default function DriftBoss() {
   const { user, change, telegramId } = useUser();
-  const { бонус, мастерство, начатьЗабег, начислить, шкала, результат } = useMastery("drift");
+  const { бонус, мастерство, начатьЗабег, начислить, шкала, результат, потолок } = useMastery("drift");
   const navigate = useNavigate();
   useNoSwipes();
 
@@ -1194,11 +1194,11 @@ export default function DriftBoss() {
   const сложностьRef = useRef<СложностьДрифта>("normal");
   сложностьRef.current = сложность;
 
-  const свежее = useRef({ user, change, начислить, бонус });
-  свежее.current = { user, change, начислить, бонус };
+  const свежее = useRef({ user, change, начислить, бонус, потолок });
+  свежее.current = { user, change, начислить, бонус, потолок };
 
   const завершить = async (очки: number, режим: СложностьДрифта = "normal") => {
-    const { user: u, change: изменить, начислить: начислитьМастерство, бонус: б } = свежее.current;
+    const { user: u, change: изменить, начислить: начислитьМастерство, потолок: пт } = свежее.current;
     if (!u) return;
     const правила = ДРИФТ_СЛОЖНОСТИ[режим];
     const расчёт = посчитатьНаградуДрифта(очки, u.salary_level);
@@ -1206,7 +1206,7 @@ export default function DriftBoss() {
       сумма: очки,
       бонусПроц: расчёт.бонусПроц,
       // Тренировка приносит фишки с множителем 0.1.
-      итого: Math.round(расчёт.итого * б * правила.множительНаград),
+      итого: пт(расчёт.итого * правила.множительНаград).итого, // мягкий потолок партии (useMastery)
     };
     const прежний = u.best_drift_boss ?? 0;
     // Заезд в режиме, который не идёт в рекорды, рекорд не трогает и в базу

@@ -15,7 +15,7 @@ export function стат(поле: ПолеСтатистики, n = 1) {
   supabase.rpc("stat_inc", { p_id: id, p_field: поле, p_n: n }).then(() => {}, () => {});
 }
 
-export function статМакс(поле: "max_wheel_win_bet" | "max_wheel_loss_bet", значение: number) {
+export function статМакс(поле: "max_wheel_win_bet" | "max_wheel_loss_bet" | "max_chips_win", значение: number) {
   const id = getTelegramId();
   if (!id || значение < 1 || ЛОКАЛЬНО) return;
   supabase.rpc("stat_max", { p_id: id, p_field: поле, p_value: значение }).then(() => {}, () => {});

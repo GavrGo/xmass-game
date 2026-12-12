@@ -308,7 +308,7 @@ export default function КолесоФортуны({ onЗакрыть }: { onЗ�
       });
       if (итог > 0) {
         стат("wheel_wins");
-        if (валюта === "chips") статМакс("max_wheel_win_bet", ставка);
+        if (валюта === "chips") { статМакс("max_wheel_win_bet", ставка); статМакс("max_chips_win", итог); }
       } else if (итог < 0) {
         стат("wheel_losses");
         if (валюта === "chips") статМакс("max_wheel_loss_bet", ставка);
