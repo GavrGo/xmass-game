@@ -754,6 +754,11 @@ html, body { overflow-x: hidden; }
     repeating-conic-gradient(from 0deg, rgba(160,220,255,.08) 0deg 2deg, transparent 2deg 12deg);
   animation-duration: 40s;
 }
+/* Арт события с прозрачным фоном (art-<id>.webp) — поверх анимированного фона, встаёт снизу */
+.event-banner-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; animation: event-art-in .8s cubic-bezier(.2,1,.3,1) both, event-art-breathe 4s ease-in-out .8s infinite; }
+.event-banner-tax .event-banner-art { filter: drop-shadow(0 0 18px rgba(90,180,255,.45)); }
+@keyframes event-art-in { from { opacity: 0; transform: translateY(10%) scale(.94); } }
+@keyframes event-art-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
 .event-banner-tax .event-banner-emoji { filter: drop-shadow(0 0 24px rgba(90,180,255,.85)); }
 .event-banner-tax .event-banner-glitch { background: repeating-linear-gradient(0deg, rgba(120,200,255,.08) 0 2px, transparent 2px 5px); }
 .event-banner-tax .event-banner-fade, .event-banner-treasury .event-banner-fade { background: linear-gradient(transparent, #0a1322); }
@@ -792,6 +797,7 @@ html, body { overflow-x: hidden; }
 @keyframes event-merchant-in { from { opacity: 0; transform: translate(-50%, 14%) scale(.92); filter: brightness(0) drop-shadow(0 0 24px rgba(255,40,20,.7)); } }
 
 @media (prefers-reduced-motion: reduce) {
+  .event-banner-art { animation: none !important; }
   .bcard-holo, .bcard-foil, .bcard-shine, .bcard-twinkle, .bcard-smoke, .bcard-eye, .bcard-float, .boost-swirl, .bcard-проклятый, .bcard-aura, .bcard-scan, .bcard-ember, .bcard-glitch { animation: none !important; }
   /* Дуэль и колесо: без полётов, тряски и частиц — элементы сразу на своих местах */
   [class*="duel-"], .wheel-rays, .wheel-streak, .wheel-win-sector, .wheel-skull-clack, .wheel-result-in, .wheel-result-big, .wheel-burnt, .wheel-jackpot-text, .wheel-hist-in { animation: none !important; }

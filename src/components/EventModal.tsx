@@ -15,6 +15,8 @@ import { времяДо } from "./EventBar";
 
 const ТИ = Т.ивенты;
 export const путьБаннера = (id: IdИвента) => `assets/events/banner-${id}.jpg`;
+/** Арт с прозрачным фоном поверх анимированного фона баннера (3:2, персонаж стоит на нижнем крае). */
+export const путьАрта = (id: IdИвента) => `assets/events/art-${id}.webp`;
 
 /** Искры, разлетающиеся из центра баннера при появлении окна. */
 function ВзрывИскр({ цвет }: { цвет: string }) {
@@ -38,6 +40,8 @@ function Баннер({ ивент }: { ивент: Ивент }) {
   useАссеты();
   const путь = путьБаннера(ивент.id);
   const есть = естьФайл(путь) === true;
+  const арт = путьАрта(ивент.id);
+  const естьАрт = естьФайл(арт) === true;
   return (
     <div className={`event-banner event-banner-${ивент.id}`}>
       {есть ? (
@@ -45,7 +49,9 @@ function Баннер({ ивент }: { ивент: Ивент }) {
       ) : (
         <>
           <div className="event-banner-rays" />
-          {ивент.id === "angry-merchant" ? (
+          {естьАрт ? (
+            <img src={"/" + арт} alt="" className="event-banner-art" draggable={false} />
+          ) : ивент.id === "angry-merchant" ? (
             <Картинка путь={АССЕТЫ.папки.персонажи + АССЕТЫ.персонажи.обменБлэкджек} fallback={<div className="event-banner-emoji">{ТИ.значки[ивент.id]}</div>} className="event-banner-merchant" />
           ) : (
             <div className="event-banner-emoji">{ТИ.значки[ивент.id]}</div>
