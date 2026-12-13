@@ -1,0 +1,530 @@
+// «Бросок удачи» (/games/dice): раз в час 4 кости на бонус к фишкам мини-игр. Открывается с «Местью торговца» и остаётся.
+// Логика — src/game/dice.ts, состояние игрока — src/lib/dice.ts, кубик и карты материалов — src/components/DiceParts.tsx,
+// числа — ИВЕНТЫ.кости, тексты — Т.кости, стили — «БРОСОК УДАЧИ» в index.css.
+//
+// Как устроено: стол — наклонённая CSS 3D-плоскость, физика костей идёт вживую (кадр за кадром). Кости собираются по одной
+// (материал — картами), потом уходят «в руку» вниз экрана: кость берут пальцем, трясут (крутится с инерцией) и бросают на стол.
+// Грань решается в момент броска по весам материала, вращение в конце сводится к ней. Кость, в которую врезались, сбивается
+// и выпадает заново. Бросок пишется в базу в момент начала — выйти и перебросить нельзя.
+import { useEffect, useReducer, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useUser } from "../store/UserContext";
+import { ИВЕНТЫ } from "../config";
+import { Т } from "../texts";
+import { getSafeTop } from "../lib/telegram";
+import { useИвенты, сейчас } from "../lib/events";
+import { бросить, итог, сумма, шансы, type Материал, type Итог } from "../game/dice";
+import { бросокИгрока, записатьБросок, можноПеребросить, доСледующего, осталосьДействия, идутКости, полный, дозаполнить, шаг as шагБроска, type Бросок } from "../lib/dice";
+import { трясти, хаптикСерия, меньшеДвижения, useСчётчик } from "../lib/juice";
+import { хаптик, хаптикУведомление } from "../lib/haptic";
+import { Кубик, ВыборМатериала, тени, поворотДля, ГРАНИ } from "../components/DiceParts";
+import Модалка from "../components/Modal";
+
+const К = ИВЕНТЫ.кости;
+const ТК = Т.кости;
+const S = 50;        // кость на столе, px
+const HS = 56;       // кость в руке, px
+const H = 300;       // глубина стола, px (до наклона)
+const ГРАВИТАЦИЯ = 2600;
+const КЛЮЧ_ШАГА = "100hp_dice_step";
+
+type Где = "нет" | "рука" | "держим" | "стол";
+interface Кость {
+  м: Материал | null; где: Где; знач: number; покой: boolean;
+  место: number;      // какая грань (место на кубике) смотрит вверх, когда кость легла
+  скользит: boolean;  // её толкнули несильно — едет, не переворачиваясь
+  x: number; y: number; z: number; vx: number; vy: number; vz: number;   // на столе
+  rx: number; ry: number; rz: number; wx: number; wy: number; wz: number; // поворот и вращение, град и град/с
+  садится: null | { от: [number, number, number]; до: [number, number, number]; t0: number };
+  hx: number; hy: number; hvx: number; hvy: number;                     // в руке (экран)
+}
+const новая = (): Кость => ({ м: null, где: "нет", знач: 6, покой: true, место: 6, скользит: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, садится: null, hx: 0, hy: 0, hvx: 0, hvy: 0 });
+type Фаза = "сбор" | "ставка" | "бросок" | "итог";
+type Драфт = { i: number; причина: "сбор" | "смена" | "переброс" };
+const случ = (а: number, б: number) => а + Math.random() * (б - а);
+const мм = (мс: number) => { const с = Math.ceil(мс / 1000); return `${Math.floor(с / 60)}:${String(с % 60).padStart(2, "0")}`; };
+// Вибрация от ударов: не чаще раза в 45 мс, иначе на телефоне сливается в гул
+let последнийУдар = 0;
+function удар(стиль: Parameters<typeof хаптик>[0]) {
+  const t = performance.now();
+  if (t - последнийУдар < 45) return;
+  последнийУдар = t; хаптик(стиль);
+}
+const местоВРяду = (W: number, i: number) => ({ x: W / 2 + (i - 1.5) * S * 1.35, y: H * 0.6 });
+
+export default function Dice() {
+  const { user, change } = useUser();
+  const navigate = useNavigate();
+  useИвенты(1000); // таймеры — налету
+  const top = getSafeTop();
+  const W = Math.min(window.innerWidth - 32, 420);
+  const [, перерисовать] = useReducer((x: number) => x + 1, 0);
+  const [s, setS] = useState(() => {
+    const с = localStorage.getItem(КЛЮЧ_ШАГА), n = Number(с);
+    return с !== null && Number.isInteger(n) && n >= 0 && n < К.шкала.length ? n : К.шагПоУмолчанию;
+  });
+  const [вспышка, setВспышка] = useState<{ вид: Итог; k: number } | null>(null);
+  const [правила, setПравила] = useState(false);
+  const [подсказка, setПодсказка] = useState(true);
+  const [счёт, setСчёт] = useState(0); // сумма легших костей во время броска
+  const счётRef = useRef(0);
+
+  // Состояние костей — в ref (60 кадров в секунду без React); React перерисовывается, когда кость меняет место
+  const кости = useRef<Кость[]>([новая(), новая(), новая(), новая()]);
+  const бросок = useRef<Бросок | null>(null); // текущий бросок (то, что записано в базу)
+  const [фаза, setФазаState] = useState<Фаза>("сбор");
+  const фазаRef = useRef<Фаза>("сбор");
+  const setФаза = (ф: Фаза) => { фазаRef.current = ф; setФазаState(ф); };
+  const [драфт, setДрафт] = useState<Драфт | null>(null);
+
+  const элКуб = useRef<(HTMLDivElement | null)[]>([]);
+  const элГрани = useRef<(HTMLDivElement | null)[][]>([[], [], [], []]);
+  const элТень = useRef<(HTMLDivElement | null)[]>([]);
+  const элХит = useRef<(HTMLDivElement | null)[]>([]);
+  const стол = useRef<HTMLDivElement>(null);
+  const тряска = useRef<HTMLDivElement>(null);
+  const указатель = useRef<{ i: number; x: number; y: number; история: { x: number; y: number; t: number }[] } | null>(null);
+
+  useEffect(() => { try { localStorage.setItem(КЛЮЧ_ШАГА, String(s)); } catch {} }, [s]);
+
+  // ---------- Старт экрана: прошлый бросок (результат в силе) или сбор новых костей ----------
+  useEffect(() => {
+    let б = бросокИгрока(user);
+    if (б && !полный(б)) { б = дозаполнить(б); записатьБросок(change, б).catch(() => {}); } // вышли посреди броска
+    if (б && (доСледующего(б) > 0 || (осталосьДействия(б) > 0 && можноПеребросить(б)))) {
+      const бб = б;
+      бросок.current = бб;
+      кости.current = бб.m.map((м, i) => { const п = местоВРяду(W, i); const [rx, ry, место] = поворотДля(м, бб.v[i]); return { ...новая(), м, где: "стол" as Где, знач: бб.v[i], место, x: п.x, y: п.y, rx, ry, rz: (i - 1.5) * 9 }; });
+      setФаза("итог");
+      перерисовать();
+    } else начатьСбор();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Бросок удачи ещё закрыт (не началась «Месть торговца» и не идёт её тест) — назад к мини-играм
+  useEffect(() => { if (!идутКости()) navigate("/games", { replace: true }); });
+
+  function начатьСбор() {
+    кости.current = [новая(), новая(), новая(), новая()];
+    бросок.current = null;
+    setВспышка(null);
+    setФаза("сбор");
+    setДрафт({ i: 0, причина: "сбор" });
+    перерисовать();
+  }
+
+  // Кость падает на стол на своё место (при сборе и смене материала)
+  function уронить(i: number, м: Материал) {
+    const к = кости.current[i], п = местоВРяду(W, i);
+    Object.assign(к, {
+      м, где: "стол", покой: false, скользит: false, садится: null, знач: бросить(м), x: п.x + случ(-6, 6), y: п.y + случ(-6, 6), z: 170, vx: 0, vy: 0, vz: 0,
+      wx: случ(-500, 500), wy: случ(-500, 500), wz: случ(-120, 120),
+    });
+  }
+
+  const выбранМатериал = (м: Материал, откуда: DOMRect | null) => {
+    const д = драфт; if (!д) return;
+    if (д.причина === "сбор") {
+      // карта → кость сразу в руку; после четвёртой все четыре падают на стол
+      const к = кости.current[д.i];
+      Object.assign(к, { м, где: "рука", покой: true, садится: null, hx: откуда ? откуда.left + откуда.width / 2 : window.innerWidth / 2, hy: откуда ? откуда.top + откуда.height / 2 : window.innerHeight / 2,
+        hvx: 0, hvy: 0, wx: случ(-400, 400), wy: случ(-400, 400) });
+      перерисовать();
+      if (д.i < 3) { setДрафт({ i: д.i + 1, причина: "сбор" }); return; }
+      setДрафт(null);
+      setTimeout(() => {
+        [0, 1, 2, 3].forEach((i) => setTimeout(() => { уронить(i, кости.current[i].м!); перерисовать(); хаптик("light"); }, i * 110));
+        setTimeout(() => setФаза("ставка"), 700);
+      }, 350);
+      return;
+    }
+    setДрафт(null);
+    if (д.причина === "переброс") {
+      const б = бросок.current; if (!б || б.r <= 0) return;
+      const нов: Бросок = { ...б, m: б.m.map((x, j) => (j === д.i ? м : x)), v: б.v.map((x, j) => (j === д.i ? 0 : x)), r: б.r - 1 };
+      бросок.current = нов;
+      записатьБросок(change, нов).catch(() => {});
+      вРуку([д.i], м);
+      return;
+    }
+    уронить(д.i, м); // смена материала до броска
+    хаптик("light");
+    перерисовать();
+  };
+
+  // Кости уходят «в руку»: с того места на экране, где они сейчас, вниз к игроку
+  function вРуку(номера: number[], новыйМатериал?: Материал) {
+    for (const i of номера) {
+      const к = кости.current[i], r = элКуб.current[i]?.getBoundingClientRect();
+      Object.assign(к, { где: "рука", покой: true, садится: null, hx: r ? r.left + r.width / 2 : window.innerWidth / 2, hy: r ? r.top + r.height / 2 : window.innerHeight / 2, hvx: 0, hvy: 0 });
+      if (новыйМатериал) к.м = новыйМатериал;
+    }
+    setВспышка(null);
+    setФаза("бросок");
+    перерисовать();
+  }
+
+  const броситьКости = () => {
+    if (фазаRef.current !== "ставка" || !user || !идутКости() || доСледующего(бросокИгрока(user)) > 0) return;
+    if (!кости.current.every((к) => к.м)) return;
+    const нов: Бросок = { t: Math.round(сейчас()), s, m: кости.current.map((к) => к.м!), v: [0, 0, 0, 0], r: К.перебросов };
+    бросок.current = нов;
+    записатьБросок(change, нов).catch(() => {});
+    хаптик("medium");
+    вРуку([0, 1, 2, 3]);
+  };
+
+  // ---------- Рука: взять кость, трясти, бросить ----------
+  const взять = (i: number, e: React.PointerEvent) => {
+    const к = кости.current[i];
+    if (к.где !== "рука" || фазаRef.current !== "бросок" || указатель.current) return;
+    e.preventDefault();
+    к.где = "держим";
+    указатель.current = { i, x: e.clientX, y: e.clientY, история: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
+    хаптик("light");
+  };
+  useEffect(() => {
+    const ведём = (e: PointerEvent) => {
+      const у = указатель.current; if (!у) return;
+      у.x = e.clientX; у.y = e.clientY;
+      у.история.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      if (у.история.length > 10) у.история.shift();
+    };
+    const отпустили = () => {
+      const у = указатель.current; if (!у) return;
+      указатель.current = null;
+      const к = кости.current[у.i];
+      const тек = performance.now();
+      const свеж = у.история.filter((т) => тек - т.t < 100);
+      const a = свеж[0] ?? у.история[у.история.length - 1], b = у.история[у.история.length - 1];
+      const dt = Math.max(16, b.t - a.t), vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt; // px/мс
+      const ст = стол.current?.getBoundingClientRect();
+      if (vy < -0.15 && ст && к.м) {
+        // Бросок: кость входит в стол с ближнего края там, где её отпустили, и летит туда, куда смахнули.
+        // Резкий свайп — быстро и почти по прямой (отскакивает от бортов, сбивает кости); медленный — высокой дугой и недалеко.
+        const мт = К.материалы[к.м];
+        const x = Math.max(S, Math.min(W - S, ((к.hx - ст.left) / ст.width) * W));
+        const скорость = Math.hypot(vx, vy), резкость = Math.max(0, Math.min(1, (скорость - 0.4) / 2));
+        const наСтоле = 260 + 1300 * Math.pow(резкость, 0.85);
+        Object.assign(к, {
+          где: "стол", покой: false, скользит: false, садится: null, знач: бросить(к.м),
+          x, y: H - S * 0.7, z: 40, vx: (vx / скорость) * наСтоле, vy: (vy / скорость) * наСтоле,
+          vz: 950 - 690 * резкость,
+          wx: к.wx + случ(-300, 300) * мт.вращение, wy: к.wy + случ(-300, 300) * мт.вращение, wz: к.wz + случ(-120, 120),
+        });
+        setПодсказка(false);
+        хаптик(резкость > 0.6 ? "heavy" : резкость > 0.25 ? "medium" : "light");
+        перерисовать();
+      } else к.где = "рука"; // не бросили — вернулась в руку
+    };
+    window.addEventListener("pointermove", ведём);
+    window.addEventListener("pointerup", отпустили);
+    window.addEventListener("pointercancel", отпустили);
+    return () => { window.removeEventListener("pointermove", ведём); window.removeEventListener("pointerup", отпустили); window.removeEventListener("pointercancel", отпустили); };
+  }, [W]);
+
+  // ---------- Итог ----------
+  const итогRef = useRef<() => void>(() => {});
+  итогRef.current = () => {
+    const б = бросок.current; if (!б) return;
+    const v = кости.current.map((к) => к.знач);
+    const нов: Бросок = { ...б, v, m: кости.current.map((к) => к.м!) };
+    бросок.current = нов;
+    записатьБросок(change, нов).catch(() => {});
+    const и = итог(v, шагБроска(нов).порог);
+    setВспышка({ вид: и, k: Date.now() });
+    if (и === "успех") { хаптикУведомление("success"); хаптикСерия(["medium", "heavy", "light"], 120); }
+    else if (и === "крах") { трясти(тряска.current, 14, 700); хаптикСерия(["heavy", "heavy", "heavy", "medium"], 110); хаптикУведомление("error"); }
+    else хаптикУведомление("warning");
+    setФаза("итог");
+  };
+  const оставить = () => {
+    const б = бросок.current; if (!б) return;
+    const нов = { ...б, r: 0 }; бросок.current = нов;
+    записатьБросок(change, нов).catch(() => {});
+    перерисовать();
+  };
+
+  const тапКости = (i: number) => {
+    const ф = фазаRef.current;
+    if (ф === "сбор" || ф === "ставка") { if (кости.current[i].м) setДрафт((д) => д ?? { i, причина: "смена" }); }
+    else if (ф === "итог" && бросок.current && можноПеребросить(бросок.current)) setДрафт({ i, причина: "переброс" });
+  };
+
+  // ---------- Физика и отрисовка: каждый кадр ----------
+  useEffect(() => {
+    let кадр = 0, пред = performance.now();
+    const шагФизики = (dt: number, тек: number) => {
+      const r = S / 2 + 10;
+      const все = кости.current;
+      const вРуке = все.map((x, j) => ({ x, j })).filter((o) => o.x.где === "рука" || o.x.где === "держим");
+      for (let i = 0; i < 4; i++) {
+        const к = все[i];
+        if (к.где === "рука" || к.где === "держим") {
+          // в руке: пружина к месту (или к пальцу); тряска раскручивает кость
+          const k = вРуке.findIndex((o) => o.j === i);
+          const у = указатель.current;
+          const цель = к.где === "держим" && у ? { x: у.x, y: у.y - 10 } : { x: window.innerWidth / 2 + (k - (вРуке.length - 1) / 2) * 82, y: window.innerHeight - 90 };
+          const жёст = к.где === "держим" ? 260 : 90, гаш = к.где === "держим" ? 20 : 14;
+          к.hvx += ((цель.x - к.hx) * жёст - к.hvx * гаш) * dt;
+          к.hvy += ((цель.y - к.hy) * жёст - к.hvy * гаш) * dt;
+          const былоX = к.hvx;
+          к.hx += к.hvx * dt; к.hy += к.hvy * dt;
+          if (к.где === "держим" && Math.sign(былоX) !== Math.sign(к.hvx) && Math.abs(былоX) > 350) удар("soft"); // трясут в руке — постукивает
+          const вр = к.м ? К.материалы[к.м].вращение : 1;
+          к.wx += к.hvy * 4 * вр * dt; к.wy -= к.hvx * 4 * вр * dt;
+          к.wx *= Math.pow(0.15, dt); к.wy *= Math.pow(0.15, dt); к.wz *= Math.pow(0.2, dt);
+          const покачивание = к.где === "рука" ? 1 : 0;
+          к.rx += (к.wx + 14 * покачивание) * dt; к.ry += (к.wy + 22 * покачивание) * dt; к.rz += к.wz * dt;
+          continue;
+        }
+        if (к.где !== "стол" || к.покой) continue;
+        if (к.садится) {
+          const t = Math.min(1, (тек - к.садится.t0) / 260), e = 1 - Math.pow(1 - t, 3);
+          к.rx = к.садится.от[0] + (к.садится.до[0] - к.садится.от[0]) * e;
+          к.ry = к.садится.от[1] + (к.садится.до[1] - к.садится.от[1]) * e;
+          к.rz = к.садится.от[2] + (к.садится.до[2] - к.садится.от[2]) * e;
+          if (t >= 1) { к.садится = null; к.покой = true; удар("rigid"); }
+          continue;
+        }
+        const мт = К.материалы[к.м!];
+        к.vz -= ГРАВИТАЦИЯ * dt;
+        к.x += к.vx * dt; к.y += к.vy * dt; к.z += к.vz * dt;
+        if (к.z <= 0) {
+          к.z = 0;
+          if (к.vz < -110) {
+            const сила = -к.vz;
+            к.vz = сила * мт.отскок; к.vx *= 0.8; к.vy *= 0.8;
+            к.wx = к.wx * 0.7 + случ(-200, 200) * мт.вращение; к.wy = к.wy * 0.7 + случ(-200, 200) * мт.вращение;
+            if (сила > 650) { трясти(тряска.current, 4, 220); удар("heavy"); } else if (сила > 300) удар("medium"); else удар("light");
+          } else {
+            к.vz = 0;
+            const v = Math.hypot(к.vx, к.vy), торм = (900 + (1 - мт.отскок) * 900) * dt;
+            if (v <= торм) { к.vx = 0; к.vy = 0; } else { к.vx *= (v - торм) / v; к.vy *= (v - торм) / v; }
+            // катится: вращение следует за движением (скользящая — не вращается)
+            const к10 = Math.min(1, 10 * dt);
+            if (к.скользит) { к.wx = 0; к.wy = 0; к.wz *= Math.pow(0.05, dt); }
+            else { к.wx += (к.vy * 2.3 - к.wx) * к10; к.wy += (-к.vx * 2.3 - к.wy) * к10; к.wz *= Math.pow(0.1, dt); }
+          }
+        }
+        к.rx += к.wx * dt; к.ry += к.wy * dt; к.rz += к.wz * dt;
+        // борта: удар о борт тоже чувствуется
+        const бортом = (v: number) => { if (Math.abs(v) > 500) удар("medium"); else if (Math.abs(v) > 150) удар("light"); };
+        if (к.x < r) { к.x = r; бортом(к.vx); к.vx = Math.abs(к.vx) * 0.55; }
+        if (к.x > W - r) { к.x = W - r; бортом(к.vx); к.vx = -Math.abs(к.vx) * 0.55; }
+        if (к.y < r) { к.y = r; бортом(к.vy); к.vy = Math.abs(к.vy) * 0.55; }
+        if (к.y > H - r) { к.y = H - r; бортом(к.vy); к.vy = -Math.abs(к.vy) * 0.55; }
+        if (к.z === 0 && к.vz === 0 && Math.hypot(к.vx, к.vy) < 25) {
+          к.vx = 0; к.vy = 0;
+          if (к.скользит) { к.скользит = false; к.покой = true; continue; } // отъехала, не переворачиваясь
+          // остановилась — доворачивается до выпавшей грани
+          const [tx, ty, место] = поворотДля(к.м!, к.знач);
+          const ближе = (от: number, до: number) => до + 360 * Math.round((от - до) / 360);
+          к.место = место;
+          к.садится = { от: [к.rx, к.ry, к.rz], до: [ближе(к.rx, tx), ближе(к.ry, ty), к.rz], t0: тек };
+        }
+      }
+      // Столкновения на столе: подвижная кость сбивает лежащую — та подпрыгивает и выпадает заново
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+        const a = все[i], b = все[j];
+        if (a.где !== "стол" || b.где !== "стол") continue;
+        const aДвиж = !a.покой && !a.садится, bДвиж = !b.покой && !b.садится;
+        if (!aДвиж && !bДвиж) continue;
+        if (Math.abs(a.z - b.z) > S) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
+        const МИН = S * 1.12; // с запасом на углы: кубики не проходят друг сквозь друга
+        if (d >= МИН) continue;
+        const nx = dx / d, ny = dy / d, заход = МИН - d;
+        const отн = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        // Сильный удар — кость переворачивается и выпадает заново; слабый — просто отъезжает
+        const сбить = (жертва: Кость, удар: number, знак: number) => {
+          if (!жертва.покой || !жертва.м) return;
+          const мт = К.материалы[жертва.м];
+          if (удар >= К.сбитьСкорость) {
+            Object.assign(жертва, {
+              покой: false, скользит: false, садится: null, знач: бросить(жертва.м), vz: 220 + удар * 0.35 * (0.6 + мт.отскок),
+              wx: случ(-500, 500) * мт.вращение, wy: случ(-500, 500) * мт.вращение, wz: случ(-150, 150),
+            });
+            жертва.vx += знак * nx * удар * 0.6; жертва.vy += знак * ny * удар * 0.6;
+            трясти(тряска.current, 3, 160); хаптик("heavy");
+          } else {
+            Object.assign(жертва, { покой: false, скользит: true, садится: null, vz: 0, wx: 0, wy: 0, wz: случ(-60, 60) });
+            жертва.vx += знак * nx * удар * 0.8; жертва.vy += знак * ny * удар * 0.8;
+            if (удар > 60) хаптик(удар > 250 ? "medium" : "soft");
+          }
+        };
+        if (aДвиж && bДвиж) {
+          a.x -= nx * заход / 2; a.y -= ny * заход / 2; b.x += nx * заход / 2; b.y += ny * заход / 2;
+          if (отн < 0) { const и = -(1.6 * отн) / 2; a.vx -= и * nx; a.vy -= и * ny; b.vx += и * nx; b.vy += и * ny; if (-отн > 120) удар(-отн > 500 ? "heavy" : "medium"); }
+        } else if (aДвиж) {
+          a.x -= nx * заход; a.y -= ny * заход;
+          if (отн < 0) { сбить(b, -отн, 1); a.vx += 0.9 * отн * nx; a.vy += 0.9 * отн * ny; }
+        } else {
+          b.x += nx * заход; b.y += ny * заход;
+          if (отн < 0) { сбить(a, -отн, -1); b.vx -= 0.9 * отн * nx; b.vy -= 0.9 * отн * ny; }
+        }
+      }
+      // Счётчик во время броска: сумма костей, что уже легли
+      if (фазаRef.current === "бросок") {
+        const сум = все.reduce((с, к) => с + (к.где === "стол" && к.покой ? к.знач : 0), 0);
+        if (сум !== счётRef.current) { счётRef.current = сум; setСчёт(сум); }
+      }
+      // Все кости на столе и легли — итог
+      if (фазаRef.current === "бросок" && все.every((к) => к.где === "стол" && к.покой)) { фазаRef.current = "итог"; итогRef.current(); }
+    };
+    const нарисовать = () => {
+      кости.current.forEach((к, i) => {
+        const эл = элКуб.current[i], тень = элТень.current[i], хит = элХит.current[i];
+        const наСтоле = к.где === "стол";
+        if (тень) тень.style.display = наСтоле ? "" : "none";
+        if (хит) хит.style.display = наСтоле ? "" : "none";
+        if (!эл || к.где === "нет") return;
+        if (наСтоле) {
+          эл.style.transform = `translate3d(${к.x - S / 2}px, ${к.y - S / 2}px, ${к.z + S / 2}px) rotateZ(${к.rz}deg) rotateX(${к.rx}deg) rotateY(${к.ry}deg)`;
+          if (тень) {
+            const k = 1 + к.z / 160;
+            тень.style.transform = `translate3d(${к.x - S * 0.65 * k}px, ${к.y - S * 0.55 * k}px, 0.5px)`;
+            тень.style.width = `${S * 1.3 * k}px`; тень.style.height = `${S * 1.1 * k}px`;
+            тень.style.opacity = String(Math.max(0.15, 0.9 - к.z / 260));
+          }
+          if (хит) хит.style.transform = `translate3d(${к.x - S}px, ${к.y - S}px, 1px)`;
+        } else {
+          эл.style.transform = `translate3d(${к.hx - HS / 2}px, ${к.hy - HS / 2}px, 0) rotateZ(${к.rz}deg) rotateX(${к.rx}deg) rotateY(${к.ry}deg)`;
+        }
+        const т = тени(к.rx, к.ry, к.rz);
+        const подсветить = наСтоле && к.покой && фазаRef.current === "итог"; // в итогах верхняя грань светится — видно, что выпало
+        элГрани.current[i].forEach((г, j) => { if (г) { г.style.setProperty("--shade", т[j].toFixed(3)); г.classList.toggle("die-top", подсветить && ГРАНИ[j].n === к.место); } });
+      });
+    };
+    const цикл = (тек: number) => {
+      const dt = Math.min(1 / 30, (тек - пред) / 1000); пред = тек;
+      шагФизики(dt / 2, тек); шагФизики(dt / 2, тек);
+      нарисовать();
+      кадр = requestAnimationFrame(цикл);
+    };
+    кадр = requestAnimationFrame(цикл);
+    return () => cancelAnimationFrame(кадр);
+  }, [W]);
+
+  // ---------- Разметка ----------
+  const б = бросок.current;
+  const ш = К.шкала[s];
+  const все4 = кости.current.every((к) => к.м);
+  const шанс = все4 && фаза === "ставка" ? шансы(кости.current.map((к) => к.м!), ш.порог, ш.бонус) : null;
+  const итогБр: Итог | null = б && полный(б) ? итог(б.v, шагБроска(б).порог) : null;
+  const бонусПроц = б ? Math.round(шагБроска(б).бонус * 100) : 0;
+  const счётчик = useСчётчик(вспышка?.вид === "успех" ? бонусПроц : 0, { мс: 900, задержка: 200 });
+  const ждать = доСледующего(б);
+  const броскаИдёт = фаза === "бросок";
+
+  return (
+    <div className="dice-screen">
+      {вспышка?.вид === "успех" && !меньшеДвижения() && <div key={вспышка.k} className="dice-flash-win" />}
+      {вспышка?.вид === "крах" && <div key={вспышка.k} className="dice-flash-crit" />}
+      <div className="relative z-[2] mx-auto max-w-md px-4 pb-8" style={{ paddingTop: top + 10 }}>
+        <div className={`flex items-center justify-between transition-opacity duration-300 ${броскаИдёт ? "pointer-events-none opacity-0" : ""}`}>
+          <button onClick={() => navigate("/games")} className="rounded-full border border-white/15 bg-[#1E1F24]/85 px-3.5 py-2 text-[12px] font-bold text-white/80 active:scale-95">{Т.общее.выйтиИзЗабега}</button>
+          <div className="dice-title">{ТК.заголовок}</div>
+          <button onClick={() => setПравила(true)} className="dice-btn-round" aria-label={ТК.правила}>?</button>
+        </div>
+
+        {/* Стол: во время броска крупнее и ниже (интерфейс убран) */}
+        <div className="dice-stage" style={{ transform: броскаИдёт ? `translateY(${Math.round(window.innerHeight * 0.1)}px) scale(1.12)` : "none" }}>
+          <div ref={тряска}>
+            <div className="dice-camera mt-4" style={{ height: H * 0.9 }}>
+              <div className="dice-spot" />
+              {вспышка?.вид === "успех" && <div className="dice-rays" />}
+              <div ref={стол} className="dice-table" style={{ width: W, height: H, position: "absolute", left: 0, right: 0, bottom: 0 }}>
+                <div className="dice-sigil" />
+                {[0, 1, 2, 3].map((i) => <div key={"т" + i} ref={(эл) => { элТень.current[i] = эл; }} className="die-shadow" style={{ display: "none" }} />)}
+                {[0, 1, 2, 3].map((i) => <div key={"х" + i} ref={(эл) => { элХит.current[i] = эл; }} className="die-hit" style={{ width: S * 2, height: S * 2, display: "none" }} onClick={() => тапКости(i)} />)}
+                {кости.current.map((к, i) => к.где === "стол" && к.м && (
+                  <Кубик key={"с" + i + к.м} м={к.м} s={S} onClick={() => тапКости(i)}
+                    refКуба={(эл) => { элКуб.current[i] = эл; }} refГрани={(j, эл) => { элГрани.current[i][j] = эл; }} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {фаза === "ставка" && (
+          <div className="dice-panel dice-pop mt-6 text-center">
+            <div className="dice-reward">{ТК.награда(Math.round(ш.бонус * 100))}</div>
+            <div className="mt-1 text-[12px] text-white/50">{ТК.наЧас}</div>
+            <input type="range" min={0} max={К.шкала.length - 1} step={1} value={s} className="dice-range mt-5"
+              onChange={(e) => { setS(Number(e.target.value)); хаптик("light"); }} />
+            <div className="mt-3 flex justify-between text-[12px] font-bold">
+              <span className="text-white/60">{ТК.нужно(ш.порог)}</span>
+              {шанс && <span className="text-rose-200/80">{ТК.шанс(Math.round(шанс.успех * 100))}</span>}
+            </div>
+            <button className="dice-throw mt-5" onClick={броситьКости}>{ТК.бросить}</button>
+            <div className="mt-2.5 text-[11px] text-white/35">{ТК.разВЧас}</div>
+          </div>
+        )}
+
+        {фаза === "итог" && б && итогБр && (
+          <div className="dice-panel mt-6 text-center">
+            <div key={вспышка?.k ?? 0} className="dice-pop">
+              <div className="dice-sum">{сумма(б.v)}<span className="ml-1.5 text-xl text-white/35">/ {шагБроска(б).порог}</span></div>
+              {итогБр === "успех" && <><div className="dice-win-text mt-2 text-xl font-black">{ТК.успех}</div><div className="mt-1 text-sm font-bold text-amber-100/90">{ТК.успехПодпись(вспышка?.вид === "успех" ? счётчик : бонусПроц)}</div></>}
+              {итогБр === "провал" && <div className="mt-2 text-xl font-black text-white/80">{ТК.провал}</div>}
+              {итогБр === "крах" && <><div className="dice-crit-text mt-2 text-2xl font-black">{ТК.крах}</div><div className="mt-1 text-sm font-bold text-rose-200">{ТК.крахПодпись(Math.round(К.штрафКраха * 100))}</div></>}
+            </div>
+            {можноПеребросить(б) ? (
+              <div className="mt-5 space-y-3">
+                <div className="text-[13px] font-bold text-amber-100/90">{ТК.перебросов(б.r)}</div>
+                <button className="dice-ghost" onClick={оставить}>{ТК.забрать}</button>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-3">
+                {ждать > 0
+                  ? <div className="text-[12px] text-white/45">{ТК.ждать(мм(ждать))}</div>
+                  : <button className="dice-throw" onClick={начатьСбор}>{ТК.снова}</button>}
+                <button className="dice-ghost" onClick={() => navigate("/games")}>{ТК.кМиниИграм}</button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Счётчик во время броска */}
+      {броскаИдёт && б && (
+        <div className="dice-counter" style={{ top: top + 18 }}>
+          <span key={счёт} className={счёт > 0 ? "dice-pop" : ""}>{счёт}</span><span className="dice-counter-of">/ {шагБроска(б).порог}</span>
+        </div>
+      )}
+
+      {/* Рука: кости внизу экрана, их берут пальцем и бросают на стол */}
+      {(броскаИдёт || фаза === "сбор") && (
+        <div className="dice-hand" style={фаза === "сбор" ? { zIndex: 80 } : undefined}>
+          {броскаИдёт && подсказка && <div className="dice-hand-hint">{ТК.возьмите}</div>}
+          {кости.current.map((к, i) => (к.где === "рука" || к.где === "держим") && к.м && (
+            <Кубик key={"р" + i + к.м} м={к.м} s={HS} className="die-hand" onPointerDown={(e) => взять(i, e)}
+              refКуба={(эл) => { элКуб.current[i] = эл; }} refГрани={(j, эл) => { элГрани.current[i][j] = эл; }} />
+          ))}
+        </div>
+      )}
+
+      {драфт && (
+        <ВыборМатериала key={драфт.причина === "сбор" ? "сбор" : драфт.i + драфт.причина} остаётся={драфт.причина === "сбор"}
+          заголовок={драфт.причина === "сбор" ? ТК.костьИз(драфт.i + 1) : драфт.причина === "переброс" ? ТК.переброс : ТК.сменить}
+          текущий={драфт.причина === "сбор" ? null : кости.current[драфт.i].м}
+          onВыбор={выбранМатериал}
+          onОтмена={драфт.причина === "сбор" ? undefined : () => setДрафт(null)} />
+      )}
+
+      {правила && (
+        <Модалка onClose={() => setПравила(false)}>
+          <div className="text-lg font-black">{ТК.заголовок}</div>
+          <div className="mt-4 space-y-2.5 text-left">
+            {ТК.правилаТекст.map((п) => (
+              <div key={п.заголовок} className="flex items-start gap-3 rounded-xl bg-black/25 px-3 py-2.5">
+                <span className="text-xl leading-none">{п.значок}</span>
+                <div><div className="text-[13px] font-black">{п.заголовок}</div><div className="mt-0.5 text-[12px] leading-snug text-white/70">{п.текст}</div></div>
+              </div>
+            ))}
+          </div>
+        </Модалка>
+      )}
+    </div>
+  );
+}

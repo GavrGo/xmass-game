@@ -15,6 +15,7 @@ import { Печать, ОкноЗалога } from "../components/MerchantSeal";
 import { трясти } from "../lib/juice";
 import { ПлашкаЗолота } from "../components/GoldenSlot";
 import { хаптик } from "../lib/haptic";
+import { ПлашкаКостей } from "../components/DiceStrip";
 
 // Список мини-игр: сетка карточек в 2 колонки (по макету).
 // Обложка: public/assets/ui/game-<id>.png. Нет файла — большой эмодзи.
@@ -59,6 +60,7 @@ export default function MiniGames() {
     <div className="px-4">
       <h2 className="text-2xl font-bold">{Т.списокИгр.заголовок}</h2>
       <p className="mb-4 text-sm text-muted">{Т.списокИгр.подзаголовок}</p>
+      <ПлашкаКостей />
       <div className="grid grid-cols-2 gap-3">
         {игры.map((и) => { const инф = инфоМастерства(и.id, user.mastery); return (
           <Link key={и.id} to={и.путь} ref={(el) => { карточки.current[и.id] = el; }}

@@ -78,10 +78,11 @@ export function задатьТест(id: IdИвента | null, режим: Те
       localStorage.setItem(КЛЮЧ_ТЕСТА, JSON.stringify({ id, режим, с, набег, сНабега: сейчас() }));
       if (набег) { уведомить(); return; }
       // сбрасываем «уже видел», чтобы окно показалось снова (итоги показываются тем, кто видел старт)
-      if (режим === "итог") localStorage.setItem(ключ("seen", id), "1");
-      else localStorage.removeItem(ключ("seen", id));
-      localStorage.removeItem(ключ("summary", id));
-      if (режим !== "итог") localStorage.removeItem(ключ("gain", id));
+      // флажки теста — свои, отдельно от настоящих: тест не «съедает» окна настоящего события
+      if (режим === "итог") localStorage.setItem(ключТеста("seen", id), "1");
+      else localStorage.removeItem(ключТеста("seen", id));
+      localStorage.removeItem(ключТеста("summary", id));
+      if (режим !== "итог") localStorage.removeItem(ключТеста("gain", id));
     }
   } catch {}
   уведомить();
@@ -148,21 +149,24 @@ export function бонусЗолотаМиниИгр(): number {
 
 // ---------- Личное: видел ли окно, итоги ----------
 const ключ = (что: string, id: string) => `100hp_event_${что}_${id}`;
+function ключТеста(что: string, id: string) { return `100hp_event_test_${что}_${id}`; }
+/** Флажки окна и выгода: в тесте админа — свои ключи, чтобы тест не отмечал настоящее событие показанным. */
+function ключЛичный(что: string, id: IdИвента) { return прочитатьТест()?.id === id ? ключТеста(что, id) : ключ(что, id); }
 export function видел(что: "seen" | "summary", id: IdИвента): boolean {
-  try { return localStorage.getItem(ключ(что, id)) === "1"; } catch { return true; }
+  try { return localStorage.getItem(ключЛичный(что, id)) === "1"; } catch { return true; }
 }
 export function отметить(что: "seen" | "summary", id: IdИвента) {
-  try { localStorage.setItem(ключ(что, id), "1"); } catch {}
+  try { localStorage.setItem(ключЛичный(что, id), "1"); } catch {}
 }
 export type Выгода = { chips: number; tickets: number; hearts: number };
 export function выгода(id: IdИвента): Выгода {
-  try { return { chips: 0, tickets: 0, hearts: 0, ...JSON.parse(localStorage.getItem(ключ("gain", id)) || "{}") }; } catch { return { chips: 0, tickets: 0, hearts: 0 }; }
+  try { return { chips: 0, tickets: 0, hearts: 0, ...JSON.parse(localStorage.getItem(ключЛичный("gain", id)) || "{}") }; } catch { return { chips: 0, tickets: 0, hearts: 0 }; }
 }
 export function добавитьВыгоду(id: IdИвента, д: Partial<Выгода>) {
   const в = выгода(id);
   for (const k of ["chips", "tickets", "hearts"] as const) в[k] += д[k] ?? 0;
-  try { localStorage.setItem(ключ("gain", id), JSON.stringify(в)); } catch {}
-  if (НА_СЕРВЕР.includes(id) && !таймерВыгоды) таймерВыгоды = setTimeout(() => { таймерВыгоды = null; отправитьВыгоду(id); }, 20_000);
+  try { localStorage.setItem(ключЛичный("gain", id), JSON.stringify(в)); } catch {}
+  if (НА_СЕРВЕР.includes(id) && прочитатьТест()?.id !== id && !таймерВыгоды) таймерВыгоды = setTimeout(() => { таймерВыгоды = null; отправитьВыгоду(id); }, 20_000);
 }
 
 // ---------- Итоги события на сервере (миграция 031): моя прибавка и сумма по всем игрокам ----------
@@ -175,7 +179,7 @@ function отправлено(id: IdИвента): Выгода {
 }
 export async function отправитьВыгоду(id: IdИвента) {
   const tg = getTelegramId();
-  if (!tg || отправляется || !НА_СЕРВЕР.includes(id)) return;
+  if (!tg || отправляется || !НА_СЕРВЕР.includes(id) || прочитатьТест()?.id === id) return; // тест на сервер не идёт
   const в = выгода(id), о = отправлено(id);
   const д = { chips: в.chips - о.chips, tickets: в.tickets - о.tickets, hearts: в.hearts - о.hearts };
   if (д.chips <= 0 && д.tickets <= 0 && д.hearts <= 0) return;
