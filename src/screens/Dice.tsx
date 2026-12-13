@@ -17,6 +17,7 @@ import { бросить, итог, сумма, шансы, type Материал
 import { бросокИгрока, записатьБросок, можноПеребросить, доСледующего, осталосьДействия, идутКости, полный, дозаполнить, шаг as шагБроска, type Бросок } from "../lib/dice";
 import { трясти, хаптикСерия, меньшеДвижения, useСчётчик } from "../lib/juice";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
+import { useNoSwipes } from "../lib/useNoSwipes";
 import { Кубик, ВыборМатериала, тени, поворотДля, ГРАНИ } from "../components/DiceParts";
 import Модалка from "../components/Modal";
 
@@ -43,11 +44,11 @@ type Фаза = "сбор" | "ставка" | "бросок" | "итог";
 type Драфт = { i: number; причина: "сбор" | "смена" | "переброс" };
 const случ = (а: number, б: number) => а + Math.random() * (б - а);
 const мм = (мс: number) => { const с = Math.ceil(мс / 1000); return `${Math.floor(с / 60)}:${String(с % 60).padStart(2, "0")}`; };
-// Вибрация от ударов: не чаще раза в 45 мс, иначе на телефоне сливается в гул
+// Вибрация от ударов: не чаще раза в 60 мс, иначе на телефоне сливается в гул
 let последнийУдар = 0;
 function удар(стиль: Parameters<typeof хаптик>[0]) {
   const t = performance.now();
-  if (t - последнийУдар < 45) return;
+  if (t - последнийУдар < 60) return;
   последнийУдар = t; хаптик(стиль);
 }
 const местоВРяду = (W: number, i: number) => ({ x: W / 2 + (i - 1.5) * S * 1.35, y: H * 0.6 });
@@ -83,7 +84,8 @@ export default function Dice() {
   const элХит = useRef<(HTMLDivElement | null)[]>([]);
   const стол = useRef<HTMLDivElement>(null);
   const тряска = useRef<HTMLDivElement>(null);
-  const указатель = useRef<{ i: number; x: number; y: number; история: { x: number; y: number; t: number }[] } | null>(null);
+  const указатель = useRef<{ i: number; id: number; x: number; y: number; история: { x: number; y: number; t: number }[] } | null>(null);
+  useNoSwipes(); // иначе свайп вверх/вниз ловит Telegram и отменяет касание
 
   useEffect(() => { try { localStorage.setItem(КЛЮЧ_ШАГА, String(s)); } catch {} }, [s]);
 
@@ -179,20 +181,23 @@ export default function Dice() {
     if (к.где !== "рука" || фазаRef.current !== "бросок" || указатель.current) return;
     e.preventDefault();
     к.где = "держим";
-    указатель.current = { i, x: e.clientX, y: e.clientY, история: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
+    try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch {}
+    указатель.current = { i, id: e.pointerId, x: e.clientX, y: e.clientY, история: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
     хаптик("light");
   };
   useEffect(() => {
     const ведём = (e: PointerEvent) => {
-      const у = указатель.current; if (!у) return;
+      const у = указатель.current; if (!у || e.pointerId !== у.id) return;
       у.x = e.clientX; у.y = e.clientY;
       у.история.push({ x: e.clientX, y: e.clientY, t: performance.now() });
       if (у.история.length > 10) у.история.shift();
     };
-    const отпустили = () => {
-      const у = указатель.current; if (!у) return;
+    // Бросок — только когда палец отпустили. Отмена касания (жест системы/Telegram) — кость возвращается в руку.
+    const отпустили = (e: PointerEvent) => {
+      const у = указатель.current; if (!у || e.pointerId !== у.id) return;
       указатель.current = null;
       const к = кости.current[у.i];
+      if (e.type === "pointercancel") { к.где = "рука"; return; }
       const тек = performance.now();
       const свеж = у.история.filter((т) => тек - т.t < 100);
       const a = свеж[0] ?? у.история[у.история.length - 1], b = у.история[у.история.length - 1];
@@ -371,28 +376,40 @@ export default function Dice() {
       // Все кости на столе и легли — итог
       if (фазаRef.current === "бросок" && все.every((к) => к.где === "стол" && к.покой)) { фазаRef.current = "итог"; итогRef.current(); }
     };
+    // Пишем в DOM только то, что изменилось: лежащие кости не трогаем вовсе, тень двигается transform-ом (без пересчёта размеров),
+    // свет граней обновляется шагами по 0.02 — иначе телефон каждый кадр перерисовывает 24 грани.
+    const было = new Map<object, string>();
+    const задать = (эл: HTMLElement, ключ: string, знач: string, как: (эл: HTMLElement, з: string) => void) => {
+      const id = эл as unknown as object;
+      const k = ключ + знач; if (было.get(id) === k) return;
+      было.set(id, k); как(эл, знач);
+    };
     const нарисовать = () => {
       кости.current.forEach((к, i) => {
         const эл = элКуб.current[i], тень = элТень.current[i], хит = элХит.current[i];
         const наСтоле = к.где === "стол";
-        if (тень) тень.style.display = наСтоле ? "" : "none";
-        if (хит) хит.style.display = наСтоле ? "" : "none";
+        if (тень) задать(тень, "d", наСтоле ? "" : "none", (э, з) => { э.style.display = з; });
+        if (хит) задать(хит, "d", наСтоле ? "" : "none", (э, з) => { э.style.display = з; });
         if (!эл || к.где === "нет") return;
+        const r = (n: number) => n.toFixed(1);
         if (наСтоле) {
-          эл.style.transform = `translate3d(${к.x - S / 2}px, ${к.y - S / 2}px, ${к.z + S / 2}px) rotateZ(${к.rz}deg) rotateX(${к.rx}deg) rotateY(${к.ry}deg)`;
+          задать(эл, "t", `translate3d(${r(к.x - S / 2)}px, ${r(к.y - S / 2)}px, ${r(к.z + S / 2)}px) rotateZ(${r(к.rz)}deg) rotateX(${r(к.rx)}deg) rotateY(${r(к.ry)}deg)`, (э, з) => { э.style.transform = з; });
           if (тень) {
             const k = 1 + к.z / 160;
-            тень.style.transform = `translate3d(${к.x - S * 0.65 * k}px, ${к.y - S * 0.55 * k}px, 0.5px)`;
-            тень.style.width = `${S * 1.3 * k}px`; тень.style.height = `${S * 1.1 * k}px`;
-            тень.style.opacity = String(Math.max(0.15, 0.9 - к.z / 260));
+            задать(тень, "t", `translate3d(${r(к.x - S * 0.65)}px, ${r(к.y - S * 0.55)}px, 0.5px) scale(${k.toFixed(3)})`, (э, з) => { э.style.transform = з; });
+            задать(тень, "o", Math.max(0.15, 0.9 - к.z / 260).toFixed(2), (э, з) => { э.style.opacity = з; });
           }
-          if (хит) хит.style.transform = `translate3d(${к.x - S}px, ${к.y - S}px, 1px)`;
+          if (хит) задать(хит, "t", `translate3d(${r(к.x - S)}px, ${r(к.y - S)}px, 1px)`, (э, з) => { э.style.transform = з; });
         } else {
-          эл.style.transform = `translate3d(${к.hx - HS / 2}px, ${к.hy - HS / 2}px, 0) rotateZ(${к.rz}deg) rotateX(${к.rx}deg) rotateY(${к.ry}deg)`;
+          задать(эл, "t", `translate3d(${r(к.hx - HS / 2)}px, ${r(к.hy - HS / 2)}px, 0) rotateZ(${r(к.rz)}deg) rotateX(${r(к.rx)}deg) rotateY(${r(к.ry)}deg)`, (э, з) => { э.style.transform = з; });
         }
         const т = тени(к.rx, к.ry, к.rz);
         const подсветить = наСтоле && к.покой && фазаRef.current === "итог"; // в итогах верхняя грань светится — видно, что выпало
-        элГрани.current[i].forEach((г, j) => { if (г) { г.style.setProperty("--shade", т[j].toFixed(3)); г.classList.toggle("die-top", подсветить && ГРАНИ[j].n === к.место); } });
+        элГрани.current[i].forEach((г, j) => {
+          if (!г) return;
+          задать(г, "s", (Math.round(т[j] * 50) / 50).toFixed(2), (э, з) => { э.style.setProperty("--shade", з); });
+          задать(г, "c", подсветить && ГРАНИ[j].n === к.место ? "1" : "0", (э, з) => { э.classList.toggle("die-top", з === "1"); });
+        });
       });
     };
     const цикл = (тек: number) => {
@@ -435,7 +452,7 @@ export default function Dice() {
               {вспышка?.вид === "успех" && <div className="dice-rays" />}
               <div ref={стол} className="dice-table" style={{ width: W, height: H, position: "absolute", left: 0, right: 0, bottom: 0 }}>
                 <div className="dice-sigil" />
-                {[0, 1, 2, 3].map((i) => <div key={"т" + i} ref={(эл) => { элТень.current[i] = эл; }} className="die-shadow" style={{ display: "none" }} />)}
+                {[0, 1, 2, 3].map((i) => <div key={"т" + i} ref={(эл) => { элТень.current[i] = эл; }} className="die-shadow" style={{ display: "none", width: S * 1.3, height: S * 1.1 }} />)}
                 {[0, 1, 2, 3].map((i) => <div key={"х" + i} ref={(эл) => { элХит.current[i] = эл; }} className="die-hit" style={{ width: S * 2, height: S * 2, display: "none" }} onClick={() => тапКости(i)} />)}
                 {кости.current.map((к, i) => к.где === "стол" && к.м && (
                   <Кубик key={"с" + i + к.м} м={к.м} s={S} onClick={() => тапКости(i)}
