@@ -1,5 +1,7 @@
 // Плашка «Бросить кости» над списком мини-игр — только во время «Мести торговца» (экран — src/screens/Dice.tsx).
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import { useИвенты } from "../lib/events";
 import { useUser } from "../store/UserContext";
 import { Т } from "../texts";
 import { бросокИгрока, бонусКостей, доСледующего, осталосьДействия, идутКости } from "../lib/dice";
@@ -24,4 +26,25 @@ export function ПлашкаКостей() {
       <span className="text-xl text-rose-200/70">›</span>
     </Link>
   );
+}
+
+/**
+ * Проклятая плашка бонуса «Броска удачи» на карточках мини-игр и в меню игры (рядом с плашкой рекорда/золота):
+ * «🎲 +30%» после удачного броска, «−20%» после краха. Сама прячется, когда бонуса нет.
+ */
+export function ПлашкаУдачи({ className = "", style }: { className?: string; style?: CSSProperties }) {
+  const { user } = useUser();
+  useИвенты(1000); // час действия кончается налету
+  const п = Math.round(бонусКостей(user) * 100);
+  if (п === 0) return null;
+  return <span className={`dice-plate ${п < 0 ? "dice-plate-bad" : ""} ${className}`} style={style}>{п > 0 ? Т.кости.плашкаИгры(п) : Т.кости.плашкаКраха(п)}</span>;
+}
+
+/** Строка «Бросок удачи: +N% к фишкам сверху» для окна мастерства. Без бонуса — ничего. */
+export function СтрокаУдачи({ className = "" }: { className?: string }) {
+  const { user } = useUser();
+  useИвенты(1000);
+  const п = Math.round(бонусКостей(user) * 100);
+  if (п === 0) return null;
+  return <p className={`dice-line ${п < 0 ? "dice-line-bad" : ""} ${className}`}>{Т.кости.строкаМастерства(п)}</p>;
 }

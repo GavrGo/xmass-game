@@ -369,6 +369,26 @@ html, body { overflow-x: hidden; }
 }
 @keyframes golden-plate-flash { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .golden-plate, .golden-plate::after { animation: none; } }
+
+/* Проклятая плашка «Броска удачи» (src/components/DiceStrip.tsx): тёмно-багровая, с глитчем и красным свечением */
+.dice-plate {
+  overflow: hidden; white-space: nowrap;
+  background: linear-gradient(110deg, #2a030b 0%, #7a0b22 30%, #c8143a 48%, #6b0a1e 66%, #1c0207 100%);
+  background-size: 240% 100%;
+  color: #ffe6ea;
+  text-shadow: -1px 0 rgba(255,0,70,.9), 1px 0 rgba(0,230,255,.55);
+  border: 1px solid rgba(255,90,120,.85);
+  box-shadow: inset 0 1px 0 rgba(255,170,185,.45), inset 0 -2px 0 rgba(40,0,8,.7), 0 3px 0 #3a0610, 0 0 10px rgba(255,20,60,.75), 0 0 22px rgba(200,0,40,.45);
+  animation: golden-plate-shine 3s linear infinite, dice-plate-glitch 3.7s steps(1) infinite;
+}
+.dice-plate::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 40%, rgba(255,0,70,.4) 40% 47%, transparent 47% 64%, rgba(0,220,255,.25) 64% 68%, transparent 68%);
+  opacity: 0; animation: curse-glitch 3.7s steps(1) infinite; }
+.dice-plate-bad { background: linear-gradient(110deg, #0b0204 0%, #2a0509 40%, #4a0a12 55%, #0b0204 100%); background-size: 240% 100%; color: #ff5470; border-color: rgba(255,40,70,.7); }
+@keyframes dice-plate-glitch { 0%, 100% { transform: translate(0, 0); } 71% { transform: translate(-1px, 0) skewX(-6deg); } 73% { transform: translate(0, 0); } 88% { transform: translate(1px, 0) skewX(4deg); } 89% { transform: translate(0, 0); } }
+.dice-line { background: rgba(120,8,30,.35); color: #ffd0d8; box-shadow: inset 0 0 0 1px rgba(255,60,90,.55), 0 0 12px rgba(255,20,60,.25); text-shadow: -1px 0 rgba(255,0,70,.6), 1px 0 rgba(0,230,255,.35); }
+.dice-line-bad { background: rgba(30,0,6,.6); color: #ff6a82; }
+@media (prefers-reduced-motion: reduce) { .dice-plate, .dice-plate::after { animation: none; } }
 .golden-line {
   color: #fef3c7;
   background: linear-gradient(110deg, rgba(180, 83, 9, 0.35), rgba(253, 224, 71, 0.22), rgba(180, 83, 9, 0.35));
@@ -699,9 +719,9 @@ html, body { overflow-x: hidden; }
   filter: drop-shadow(0 2px 2px rgba(0,0,0,.85)); }
 .seal-chain-a { transform: rotate(38deg); }
 .seal-chain-b { transform: rotate(-38deg); }
-.seal-wax { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; transform: translate(-50%, -50%); border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
-  background: radial-gradient(circle at 35% 30%, #ff6a55, #b3140a 55%, #6e0703); box-shadow: 0 3px 8px rgba(0,0,0,.6), inset 0 -3px 6px rgba(0,0,0,.4), inset 0 2px 3px rgba(255,180,160,.4);
-  display: flex; align-items: center; justify-content: center; }
+.seal-wax { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; transform: translate(-50%, -50%);
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.7)) drop-shadow(0 0 8px rgba(255,40,20,.35)); }
+.seal-wax svg { display: block; }
 .seal-wax span { font-size: 22px; font-weight: 900; color: #6e0703; text-shadow: 0 1px 0 rgba(255,150,130,.5); }
 /* Снятие: цепи разлетаются, печать трескается и падает */
 .seal-broken .seal-chain-a { animation: seal-chain-a .7s cubic-bezier(.3,0,.8,.4) forwards; }
@@ -855,6 +875,17 @@ html, body { overflow-x: hidden; }
 .loot-layer-mid { top: 25%; opacity: .74; filter: blur(3px); animation-duration: 180s; }
 .loot-layer-near { bottom: -3%; opacity: .9; filter: blur(7px); animation-duration: 110s; }
 @keyframes loot-scroll { to { transform: translateX(-50%); } }
+/* Сейф казны в окне «Лута казны»: парит, за ним сыплются фишки */
+.loot-safe-stage { position: relative; height: 128px; margin: -56px auto 0; width: 220px; pointer-events: none; }
+.loot-safe-rain { position: absolute; inset: 0; overflow: hidden;
+  -webkit-mask: linear-gradient(180deg, transparent 0, #000 14%, #000 80%, transparent 100%); mask: linear-gradient(180deg, transparent 0, #000 14%, #000 80%, transparent 100%); }
+.loot-safe { position: absolute; left: 50%; top: 4px; width: 128px; height: 128px; object-fit: contain; margin-left: -64px; z-index: 1;
+  filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)) drop-shadow(0 0 16px rgba(255,200,60,.35)); animation: loot-safe-float 3.2s ease-in-out infinite; }
+.loot-safe-small { width: 72px; height: 72px; margin-left: -36px; top: 40px; }
+@keyframes loot-safe-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-8px) rotate(2deg); } }
+.loot-safe-chip { position: absolute; top: -24px; object-fit: contain; opacity: .9; animation: loot-chip-fall linear infinite; }
+@keyframes loot-chip-fall { from { transform: translate3d(0, 0, 0) rotate(var(--r)); } to { transform: translate3d(0, 170px, 0) rotate(calc(var(--r) + 300deg)); } }
+@media (prefers-reduced-motion: reduce) { .loot-safe, .loot-safe-chip { animation: none; } }
 .loot-hud { min-width: 128px; padding: 6px 16px 7px; border-radius: 18px; background: rgba(11,20,51,.42); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .loot-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(5,10,35,.45) 100%); }
 @media (prefers-reduced-motion: reduce) { .loot-layer, .loot-stars { animation: none; } }
@@ -973,6 +1004,7 @@ html, body { overflow-x: hidden; }
 .dice-hand::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 190px; pointer-events: none;
   background: radial-gradient(70% 100% at 50% 100%, rgba(255,60,90,.18), transparent 70%), linear-gradient(0deg, rgba(0,0,0,.65), transparent); }
 .die-hand { pointer-events: auto; touch-action: none; cursor: grab; }
+.dice-hand-zone { position: absolute; left: 0; right: 0; bottom: 0; height: 200px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .die-hand:active { cursor: grabbing; }
 .dice-hand-hint { position: absolute; left: 0; right: 0; bottom: 150px; text-align: center; font-size: 13px; font-weight: 800; color: rgba(255,225,230,.8);
   text-shadow: 0 0 10px rgba(255,40,80,.6); animation: dice-hint 1.8s ease-in-out infinite; }

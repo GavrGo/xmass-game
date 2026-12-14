@@ -172,6 +172,27 @@ function Правило({ картинки, виды, текст }: { карти
   );
 }
 
+/** Сейф казны над окном: плавно парит, за ним падают фишки. Нет картинки сейфа — коробка фишек. */
+function СейфКазны() {
+  const [сейф, setСейф] = useState(true);
+  const фишки = useRef(Array.from({ length: 14 }, (_, i) => ({
+    x: 8 + ((i * 37) % 84), d: 1.6 + ((i * 13) % 10) / 10, з: -((i * 0.29) % 2.4), s: 16 + ((i * 7) % 12), r: (i * 53) % 360,
+  }))).current;
+  return (
+    <div className="loot-safe-stage">
+      <div className="loot-safe-rain">
+      {фишки.map((ф, i) => (
+        <img key={i} src={путьПредмета("chip")} alt="" draggable={false} className="loot-safe-chip"
+          style={{ left: `${ф.x}%`, width: ф.s, height: ф.s, animationDuration: `${ф.d}s`, animationDelay: `${ф.з}s`, ["--r" as string]: `${ф.r}deg` }} />
+      ))}
+      </div>
+      {сейф
+        ? <img src={"/" + ЗВЕЗДОПАД.картинкаСейфа} alt="" draggable={false} className="loot-safe" onError={() => setСейф(false)} />
+        : <img src={путьПредмета("bag")} alt="" draggable={false} className="loot-safe loot-safe-small" />}
+    </div>
+  );
+}
+
 export default function Starfall() {
   useNoSwipes();
   const navigate = useNavigate();
@@ -198,7 +219,14 @@ export default function Starfall() {
   const банк = казна.банк ?? 0;
   const использовано = казна.попытки.length;
   const осталось = Math.max(0, ЗВЕЗДОПАД.попыток - использовано);
-  const забрано = казна.попытки.reduce((а, п) => а + п.chips, 0);
+  // последняя попытка может ещё не дойти до списка (казна перечитывается) — досчитываем её из ответа сервера
+  const свежая = итог?.ok && !итог.test && итог.attempt && !казна.попытки.some((п) => п.attempt === итог.attempt && п.finished) ? итог : null;
+  const забрано = казна.попытки.reduce((а, п) => а + п.chips, 0) + (свежая?.chips ?? 0);
+  const собраноПроц = казна.попытки.reduce((а, п) => а + п.percent, 0) + (свежая?.percent ?? 0);
+  // все попытки сыграны — итоговое окно
+  const все = фаза !== "игра" && ((казна.загружено && осталось === 0) || (фаза === "итог" && !!итог?.ok && !итог.test && итог.left === 0));
+  // в игре счётчик продолжается с того, что собрано в прошлых попытках (скорость — заново)
+  const базаПроц = useRef(0);
 
   // ---------- Старт и конец попытки ----------
   const начать = async () => {
@@ -212,6 +240,7 @@ export default function Starfall() {
       return;
     }
     попытка.current = о.attempt ?? 0;
+    базаПроц.current = собраноПроц;
     игра.current = новаяИгра();
     закрыта.current = false;
     всплески.current = [];
@@ -319,7 +348,8 @@ export default function Starfall() {
       if (корз.вспышка > 0.01) { ctx.fillStyle = `rgba(${корз.цвет},${0.6 * корз.вспышка})`; ctx.fill(); }
 
       // куча собранных фишек — растёт с процентом
-      const заполнено = с.процент > 0 ? Math.max(1, Math.round(МЕСТ_В_КУЧЕ * Math.min(1, с.процент / ПОЛНАЯ_КОРЗИНА_ПРОЦ))) : 0;
+      const всего = базаПроц.current + с.процент;
+      const заполнено = всего > 0 ? Math.max(1, Math.round(МЕСТ_В_КУЧЕ * Math.min(1, всего / ПОЛНАЯ_КОРЗИНА_ПРОЦ))) : 0;
       const фишка = картинки.chip;
       if (фишка.ok) {
         const cs = шир * 0.21;
@@ -499,9 +529,9 @@ export default function Starfall() {
         <ExitButton onClick={закончить} safeTop={top} />
         {/* HUD — сверху по центру, полупрозрачный: % казны, фишки, жизни-хэпэшки */}
         <div className="loot-hud pointer-events-none absolute left-1/2 z-40 -translate-x-1/2 text-center" style={{ top: top + 8 }}>
-          <div className="text-[24px] font-black leading-none text-yellow-300 tabular-nums">{проц(hud.процент)}%</div>
+          <div className="text-[24px] font-black leading-none text-yellow-300 tabular-nums">{проц(базаПроц.current + hud.процент)}%</div>
           <div className="mt-1 flex items-center justify-center gap-1 text-xs font-bold text-white/90 tabular-nums">
-            {ч((банк * hud.процент) / 100)} <Иконка имя="фишки" размер={14} />
+            {ч((банк * (базаПроц.current + hud.процент)) / 100)} <Иконка имя="фишки" размер={14} />
           </div>
           <div className="mt-1 flex items-center justify-center gap-0.5">
             {Array.from({ length: ЗВЕЗДОПАД.жизней }, (_, i) => (
@@ -518,22 +548,32 @@ export default function Starfall() {
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#16245a] p-5">
       <Небо />
       <div className="relative w-full max-w-sm rounded-3xl bg-[#0b1433]/75 p-5 text-center ring-1 ring-yellow-300/25 backdrop-blur-sm">
-        <img src={путьПредмета("bag")} alt="" className="mx-auto h-14 w-14 object-contain" draggable={false} />
-        <h1 className="mt-1 text-2xl font-black text-yellow-200">{фаза === "итог" ? ТЗ.итог : ТЗ.название}</h1>
+        <СейфКазны />
+        <h1 className="mt-1 text-2xl font-black text-yellow-200">
+          {все ? ТЗ.сборОкончен : фаза === "итог" && итог?.ok ? ТЗ.попытка(итог.attempt ?? попытка.current, ЗВЕЗДОПАД.попыток) : фаза === "итог" ? ТЗ.итог : ТЗ.название}
+        </h1>
 
-        {фаза === "итог" ? (
+        {все ? (
+              // Итог всех попыток: сколько всего собрано из казны
+              <>
+                <p className="mt-3 text-sm text-white/70">{ТЗ.всегоСобрано}</p>
+                <div className="mt-1 flex items-center justify-center gap-1 text-3xl font-black text-yellow-300">{ч(забрано)} <Иконка имя="фишки" размер={28} /></div>
+                <p className="mt-1 text-sm font-bold text-white/70">{ТЗ.изВозможных(проц(собраноПроц))} · {сокращённо(банк)} <Иконка имя="фишки" размер={14} className="inline-block align-[-2px]" /></p>
+              </>
+        ) : фаза === "итог" ? (
           итог === null ? <p className="mt-3 text-sm text-white/60">…</p>
           : итог.ok ? (
-            <>
-              <p className="mt-3 text-sm text-white/80">{ТЗ.забрали(проц(итог.percent ?? 0))}</p>
-              <div className="mt-1 flex items-center justify-center gap-1 text-3xl font-black text-yellow-300">+{ч(итог.chips ?? 0)} <Иконка имя="фишки" размер={28} /></div>
-              {итог.test && <p className="mt-1 text-xs text-white/50">{ТЗ.тест}</p>}
-            </>
+            (
+              <>
+                <p className="mt-3 text-sm text-white/70">{ТЗ.заПопытку}</p>
+                <div className="mt-1 flex items-center justify-center gap-1 text-3xl font-black text-yellow-300">+{ч(итог.chips ?? 0)} <Иконка имя="фишки" размер={28} /></div>
+                <p className="mt-1 text-sm font-bold text-white/70">{ТЗ.забрали(проц(итог.percent ?? 0))}</p>
+              </>
+            )
           ) : <p className="mt-3 text-sm text-red-300">{ТЗ.ошибка(итог.reason ?? "")}</p>
         ) : (
           <>
             <ul className="mt-3 space-y-1.5 text-left text-sm text-white/85">
-              <li className="flex items-center gap-2"><span className="w-7 shrink-0 text-center text-xl">👆</span><span>{ТЗ.правилоВести}</span></li>
               <Правило картинки={картинки} виды={["chip", "bag"]} текст={ТЗ.правилоЛовить} />
               <Правило картинки={картинки} виды={["coal"]} текст={ТЗ.правилоБомба} />
             </ul>
@@ -541,26 +581,32 @@ export default function Starfall() {
           </>
         )}
 
-        <div className="mt-4 rounded-2xl bg-white/5 p-3">
+        {итог?.test && <p className="mt-1 text-xs text-white/50">{ТЗ.тест}</p>}
+        {!все && <div className="mt-4 rounded-2xl bg-white/5 p-3">
           <div className="text-xs text-white/55">{ТК.наКону}</div>
           <div className="flex items-center justify-center gap-1 text-2xl font-black text-yellow-200">
             {казна.банк === null ? (казна.загружено ? "—" : "…") : сокращённо(банк)} <Иконка имя="фишки" размер={22} />
           </div>
           <div className="mt-1 text-xs text-white/55">{ТК.попыток(осталось, ЗВЕЗДОПАД.попыток)}</div>
           {забрано > 0 && <div className="mt-1 text-xs text-white/55">{ТК.выЗабрали} {ч(забрано)}</div>}
-        </div>
+        </div>}
         {фаза === "старт" && <p className="mt-2 text-[11px] text-white/50">{ТЗ.подсказка}</p>}
         {казна.загружено && казна.банк === null && <p className="mt-2 text-xs text-red-300">{ТЗ.нетМиграции}</p>}
         {!идёт && <p className="mt-2 text-xs text-white/50">{ТЗ.закрыто}</p>}
         {ошибка && <p className="mt-2 text-xs text-red-300">{ошибка}</p>}
 
-        <div className="mt-4 flex gap-2">
-          <button onClick={() => navigate(-1)} className="flex-1 rounded-2xl bg-white/10 py-3 text-sm font-bold">{ТЗ.выйти}</button>
-          <button disabled={!картинки || занят || (фаза === "итог" && итог === null) || (казна.загружено && осталось === 0)} onClick={начать}
-            className="flex-[2] rounded-2xl bg-yellow-400 py-3 text-sm font-black text-black disabled:opacity-40">
-            {!картинки ? ТЗ.загрузка : фаза === "итог" ? ТК.ещёПопытка : ТК.играть}
-          </button>
-        </div>
+        {все ? (
+          // все попытки сыграны (фишки сервер уже начислил) — «Забрать» ведёт на главный экран
+          <button onClick={() => navigate("/")} className="mt-4 w-full rounded-2xl bg-yellow-400 py-3 text-sm font-black text-black">{ТЗ.забрать}</button>
+        ) : (
+          <div className="mt-4 flex gap-2">
+            <button onClick={() => navigate(-1)} className="flex-1 rounded-2xl bg-white/10 py-3 text-sm font-bold">{ТЗ.выйти}</button>
+            <button disabled={!картинки || занят || (фаза === "итог" && итог === null)} onClick={начать}
+              className="flex-[2] rounded-2xl bg-yellow-400 py-3 text-sm font-black text-black disabled:opacity-40">
+              {!картинки ? ТЗ.загрузка : использовано > 0 ? ТЗ.продолжить : ТК.играть}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

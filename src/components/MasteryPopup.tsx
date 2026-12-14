@@ -9,6 +9,7 @@ import type { Мастерство } from "../lib/useMastery";
 import type { Навык } from "../game/skills";
 import { ИконкаНавыка } from "./Icon";
 import { СтрокаЗолота } from "./GoldenSlot";
+import { СтрокаУдачи } from "./DiceStrip";
 import { useКлассМастерства } from "./MerchantSeal";
 
 interface Props {
@@ -44,6 +45,7 @@ export default function MasteryPopup({ название, инфо, держат�
             <p className="mb-3 rounded-xl bg-amber-300/15 px-3 py-2 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/50">Рекорд: +{Math.round(МАСТЕРСТВО.рекордБонус * 100)}% к доходу сверху</p>
           )}
           <СтрокаЗолота className="mb-3 rounded-xl px-3 py-2 text-xs font-bold" />
+          <СтрокаУдачи className="mb-3 rounded-xl px-3 py-2 text-xs font-bold" />
           <div className="mb-1.5 flex items-baseline justify-between text-sm font-bold">
             {п
               ? <span className="prestige-text font-black">{Т.престиж.уровень(п.уровень)} из {ПРЕСТИЖ.максУровень}</span>

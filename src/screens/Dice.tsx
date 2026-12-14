@@ -178,26 +178,45 @@ export default function Dice() {
   // ---------- Рука: взять кость, трясти, бросить ----------
   const взять = (i: number, e: React.PointerEvent) => {
     const к = кости.current[i];
-    if (к.где !== "рука" || фазаRef.current !== "бросок" || указатель.current) return;
+    if (!к || к.где !== "рука" || фазаRef.current !== "бросок" || указатель.current) return;
     e.preventDefault();
     к.где = "держим";
-    try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch {}
     указатель.current = { i, id: e.pointerId, x: e.clientX, y: e.clientY, история: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
     хаптик("light");
   };
+  // Взять можно из любого места нижней зоны — берётся ближайшая кость (по самой кости попасть трудно, она крутится)
+  const взятьИзЗоны = (e: React.PointerEvent) => {
+    let лучш = -1, мин = Infinity;
+    кости.current.forEach((к, i) => {
+      if (к.где !== "рука") return;
+      const d = Math.hypot(к.hx - e.clientX, (к.hy - e.clientY) * 0.6);
+      if (d < мин) { мин = d; лучш = i; }
+    });
+    if (лучш >= 0 && мин < 110) взять(лучш, e);
+  };
   useEffect(() => {
-    const ведём = (e: PointerEvent) => {
-      const у = указатель.current; if (!у || e.pointerId !== у.id) return;
-      у.x = e.clientX; у.y = e.clientY;
-      у.история.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    // На телефоне кость ведём по touch-событиям: их браузер не отменяет (pointercancel на iOS прилетает посреди свайпа),
+    // и прокрутку/жесты Telegram гасим preventDefault. Мышь — по pointer-событиям.
+    const точка = (x: number, y: number) => {
+      const у = указатель.current; if (!у) return;
+      у.x = x; у.y = y;
+      у.история.push({ x, y, t: performance.now() });
       if (у.история.length > 10) у.история.shift();
     };
-    // Бросок — только когда палец отпустили. Отмена касания (жест системы/Telegram) — кость возвращается в руку.
-    const отпустили = (e: PointerEvent) => {
-      const у = указатель.current; if (!у || e.pointerId !== у.id) return;
+    const ведём = (e: PointerEvent) => { const у = указатель.current; if (у && e.pointerType !== "touch" && e.pointerId === у.id) точка(e.clientX, e.clientY); };
+    const ведёмПалец = (e: TouchEvent) => {
+      if (!указатель.current) return;
+      e.preventDefault();
+      const t = e.touches[0]; if (t) точка(t.clientX, t.clientY);
+    };
+    const отпустилиМышь = (e: PointerEvent) => { const у = указатель.current; if (у && e.pointerType !== "touch" && e.pointerId === у.id) отпустили(e.type === "pointercancel"); };
+    const отпустилиПалец = (e: TouchEvent) => { if (указатель.current && e.touches.length === 0) отпустили(e.type === "touchcancel"); };
+    // Бросок — только когда палец отпустили. Отмена касания системой — кость возвращается в руку.
+    const отпустили = (отмена: boolean) => {
+      const у = указатель.current; if (!у) return;
       указатель.current = null;
       const к = кости.current[у.i];
-      if (e.type === "pointercancel") { к.где = "рука"; return; }
+      if (отмена) { к.где = "рука"; return; }
       const тек = performance.now();
       const свеж = у.история.filter((т) => тек - т.t < 100);
       const a = свеж[0] ?? у.история[у.история.length - 1], b = у.история[у.история.length - 1];
@@ -222,9 +241,15 @@ export default function Dice() {
       } else к.где = "рука"; // не бросили — вернулась в руку
     };
     window.addEventListener("pointermove", ведём);
-    window.addEventListener("pointerup", отпустили);
-    window.addEventListener("pointercancel", отпустили);
-    return () => { window.removeEventListener("pointermove", ведём); window.removeEventListener("pointerup", отпустили); window.removeEventListener("pointercancel", отпустили); };
+    window.addEventListener("pointerup", отпустилиМышь);
+    window.addEventListener("pointercancel", отпустилиМышь);
+    window.addEventListener("touchmove", ведёмПалец, { passive: false });
+    window.addEventListener("touchend", отпустилиПалец);
+    window.addEventListener("touchcancel", отпустилиПалец);
+    return () => {
+      window.removeEventListener("pointermove", ведём); window.removeEventListener("pointerup", отпустилиМышь); window.removeEventListener("pointercancel", отпустилиМышь);
+      window.removeEventListener("touchmove", ведёмПалец); window.removeEventListener("touchend", отпустилиПалец); window.removeEventListener("touchcancel", отпустилиПалец);
+    };
   }, [W]);
 
   // ---------- Итог ----------
@@ -434,7 +459,7 @@ export default function Dice() {
   const броскаИдёт = фаза === "бросок";
 
   return (
-    <div className="dice-screen">
+    <div className="dice-screen" style={броскаИдёт ? { overflow: "hidden" } : undefined}>
       {вспышка?.вид === "успех" && !меньшеДвижения() && <div key={вспышка.k} className="dice-flash-win" />}
       {вспышка?.вид === "крах" && <div key={вспышка.k} className="dice-flash-crit" />}
       <div className="relative z-[2] mx-auto max-w-md px-4 pb-8" style={{ paddingTop: top + 10 }}>
@@ -513,6 +538,7 @@ export default function Dice() {
       {/* Рука: кости внизу экрана, их берут пальцем и бросают на стол */}
       {(броскаИдёт || фаза === "сбор") && (
         <div className="dice-hand" style={фаза === "сбор" ? { zIndex: 80 } : undefined}>
+          {броскаИдёт && <div className="dice-hand-zone" onPointerDown={взятьИзЗоны} />}
           {броскаИдёт && подсказка && <div className="dice-hand-hint">{ТК.возьмите}</div>}
           {кости.current.map((к, i) => (к.где === "рука" || к.где === "держим") && к.м && (
             <Кубик key={"р" + i + к.м} м={к.м} s={HS} className="die-hand" onPointerDown={(e) => взять(i, e)}

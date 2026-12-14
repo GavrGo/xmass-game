@@ -55,12 +55,32 @@ function читатьJson<T>(u: Pick<User, "artifacts"> | null | undefined, пр
 export const базаЗалога = (u: Pick<User, "artifacts"> | null | undefined) => читатьJson<База>(u, ПРЕФ_БАЗА);
 export const прогрессЗалога = (u: Pick<User, "artifacts"> | null | undefined): Прогресс => ({ wl: 0, sk: 0, ...читатьJson<Прогресс>(u, ПРЕФ_ПРОГ) });
 
-/** Игра с самым высоким мастерством (слот не участвует). При равенстве — та, что раньше в списке. */
-export function лучшаяИгра(u: Pick<User, "mastery">): string {
-  let лучшая = ИГРЫ_МАСТЕРСТВА[0], xp = -1;
+// Забеги по играм (user_stats.plays_*) — грузятся один раз перед выбором залога
+let мойЗабеги: Record<string, number> | null = null;
+let грузимЗабеги: Promise<void> | null = null;
+function загрузитьЗабеги(telegramId: number): Promise<void> {
+  if (мойЗабеги || грузимЗабеги) return грузимЗабеги ?? Promise.resolve();
+  const поля = ИГРЫ_МАСТЕРСТВА.map((id) => "plays_" + id).join(", ");
+  грузимЗабеги = Promise.resolve(supabase.from("user_stats").select(поля).eq("telegram_id", telegramId).maybeSingle())
+    .then(({ data }) => { const р: Record<string, number> = {}; for (const id of ИГРЫ_МАСТЕРСТВА) р[id] = Number((data as any)?.["plays_" + id] ?? 0); мойЗабеги = р; })
+    .catch(() => { мойЗабеги = {}; });
+  return грузимЗабеги;
+}
+
+/**
+ * «Любимая» игра (слот не участвует): по трём признакам — сколько забегов, сколько заработал (опыт мастерства копится из фишек этой игры)
+ * и уровень мастерства. По каждому — доля от лучшей игры, сумма с весами ИВЕНТЫ.торговец.любимая. При равенстве — та, что раньше в списке.
+ */
+export function лучшаяИгра(u: Pick<User, "mastery">, забеги: Record<string, number> = мойЗабеги ?? {}): string {
+  const В = ИВЕНТЫ.торговец.любимая;
+  const xp = (id: string) => u.mastery?.[id]?.xp ?? 0;
+  const ур = (id: string) => уровеньМастерства(xp(id)).уровень;
+  const макс = (f: (id: string) => number) => Math.max(1, ...ИГРЫ_МАСТЕРСТВА.map(f));
+  const мЗ = макс((id) => забеги[id] ?? 0), мX = макс(xp), мУ = макс(ур);
+  let лучшая = ИГРЫ_МАСТЕРСТВА[0], счёт = -1;
   for (const id of ИГРЫ_МАСТЕРСТВА) {
-    const x = u.mastery?.[id]?.xp ?? 0;
-    if (x > xp) { xp = x; лучшая = id; }
+    const с = В.забеги * ((забеги[id] ?? 0) / мЗ) + В.заработок * (xp(id) / мX) + В.мастерство * (ур(id) / мУ);
+    if (с > счёт) { счёт = с; лучшая = id; }
   }
   return лучшая;
 }
@@ -234,15 +254,20 @@ export function useЗалог(user: User | null, change: (d: any, e?: any) => Pr
   const готово = силаГотова();
 
   // 1) Первый вход в событие: выбрать игру и запомнить её уровень
+  const [забегиЕсть, setЗабегиЕсть] = useState(мойЗабеги !== null);
   useEffect(() => {
-    if (!идёт || !user || !активен || (игра && база) || !готово) return;
+    if (!идёт || !user || забегиЕсть) return;
+    загрузитьЗабеги(user.telegram_id).then(() => setЗабегиЕсть(true));
+  }, [идёт, user?.telegram_id, забегиЕсть]);
+  useEffect(() => {
+    if (!идёт || !user || !активен || (игра && база) || !готово || !забегиЕсть) return;
     change({}, (u: User) => {
       const a = (u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_ИГРА) && !x.startsWith(ПРЕФ_БАЗА) && !x.startsWith(ПРЕФ_ПРОГ));
       const и = играВЗалоге(u) ?? лучшаяИгра(u);
       const б: База = базаЗалога(u) ?? { lvl: уровеньМастерства(u.mastery?.[и]?.xp ?? 0).уровень, wl: цельКолеса() };
       return { artifacts: [...a, ПРЕФ_ИГРА + и, ПРЕФ_БАЗА + JSON.stringify(б), ПРЕФ_ПРОГ + JSON.stringify(прогрессЗалога(u))] };
     }).catch(() => {});
-  }, [идёт, user?.telegram_id, !!игра, !!база, активен, готово]);
+  }, [идёт, user?.telegram_id, !!игра, !!база, активен, готово, забегиЕсть]);
 
   // 2) Дуэли считаются по таблице duels (раз в 20 секунд, пока открыто)
   useEffect(() => {

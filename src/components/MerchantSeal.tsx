@@ -19,12 +19,60 @@ export const названиеИгры = (id: string): string => ({
 } as Record<string, string>)[id] ?? id;
 
 /** Цепи крест-накрест и сургучная печать поверх карточки. разбита — анимация снятия. */
+/**
+ * Сургучная печать торговца: неровная клякса с наплывами, выпуклый ободок, по кругу точки-зёрна,
+ * в центре — выдавленный замок. Вся — SVG, без картинок.
+ */
+function ВосковаяПечать() {
+  // неровный край кляксы: 18 «лепестков» разной длины
+  const края = Array.from({ length: 18 }, (_, i) => {
+    const у = (i / 18) * Math.PI * 2;
+    const r = 30 + [3, 0, 4, 1, 2, 5, 0, 3, 1, 4, 2, 0, 5, 1, 3, 0, 2, 4][i];
+    return `${(32 + Math.cos(у) * r * 0.98).toFixed(1)},${(32 + Math.sin(у) * r * 0.98).toFixed(1)}`;
+  });
+  const точки = Array.from({ length: 16 }, (_, i) => { const у = (i / 16) * Math.PI * 2; return [32 + Math.cos(у) * 21.5, 32 + Math.sin(у) * 21.5]; });
+  return (
+    <svg viewBox="-4 -4 72 72" width="100%" height="100%" aria-hidden>
+      <defs>
+        <radialGradient id="sw-body" cx="38%" cy="32%" r="75%">
+          <stop offset="0" stopColor="#ff7a62" /><stop offset=".42" stopColor="#c4180c" /><stop offset=".8" stopColor="#7a0804" /><stop offset="1" stopColor="#4a0301" />
+        </radialGradient>
+        <radialGradient id="sw-core" cx="40%" cy="35%" r="70%">
+          <stop offset="0" stopColor="#e4321f" /><stop offset=".7" stopColor="#9c0d06" /><stop offset="1" stopColor="#6a0502" />
+        </radialGradient>
+        <linearGradient id="sw-lock" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#5a0401" /><stop offset="1" stopColor="#3a0200" />
+        </linearGradient>
+      </defs>
+      {/* клякса с наплывами */}
+      <polygon points={края.join(" ")} fill="url(#sw-body)" stroke="#3a0200" strokeWidth=".6" strokeLinejoin="round" />
+      <ellipse cx="52" cy="56" rx="4" ry="5.5" fill="#8a0a05" /><ellipse cx="51" cy="54.5" rx="1.6" ry="1.4" fill="#ff8a70" opacity=".45" />
+      <ellipse cx="9" cy="47" rx="3.2" ry="4" fill="#8a0a05" />
+      {/* выпуклый ободок и вдавленная середина */}
+      <circle cx="32" cy="32" r="25" fill="none" stroke="#ff9c86" strokeOpacity=".35" strokeWidth="1.2" />
+      <circle cx="32" cy="32" r="24" fill="url(#sw-core)" stroke="#5a0401" strokeWidth="1.6" />
+      {точки.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1" fill="#5a0401" stroke="#ff8f78" strokeOpacity=".35" strokeWidth=".4" />)}
+      <circle cx="32" cy="32" r="18.5" fill="none" stroke="#5a0401" strokeWidth=".8" />
+      {/* замок: тень вдавливания снизу-справа, светлый край сверху-слева */}
+      <g transform="translate(32 33)">
+        <path d="M-6 -3 V-8 A6 6 0 0 1 6 -8 V-3" fill="none" stroke="#ff9c86" strokeOpacity=".45" strokeWidth="3.6" transform="translate(-.6 -.6)" />
+        <path d="M-6 -3 V-8 A6 6 0 0 1 6 -8 V-3" fill="none" stroke="url(#sw-lock)" strokeWidth="3.2" />
+        <rect x="-9.6" y="-3.6" width="19.2" height="14.6" rx="2.6" fill="#ff9c86" fillOpacity=".4" transform="translate(-.6 -.6)" />
+        <rect x="-9.6" y="-3.6" width="19.2" height="14.6" rx="2.6" fill="url(#sw-lock)" />
+        <circle cx="0" cy="2.2" r="2.3" fill="#c4180c" /><rect x="-1" y="2.6" width="2" height="5" rx="1" fill="#c4180c" />
+      </g>
+      {/* блик */}
+      <ellipse cx="21" cy="16" rx="9" ry="4.5" fill="#fff" opacity=".22" transform="rotate(-30 21 16)" />
+    </svg>
+  );
+}
+
 export function Печать({ разбита = false }: { разбита?: boolean }) {
   return (
     <div className={`seal-overlay ${разбита ? "seal-broken" : ""}`}>
       <div className="seal-chain seal-chain-a" />
       <div className="seal-chain seal-chain-b" />
-      <div className="seal-wax"><span>₮</span></div>
+      <div className="seal-wax"><ВосковаяПечать /></div>
       {!разбита && <div className="seal-tag">{ТТ.вЗалоге}</div>}
       {разбита && Array.from({ length: 14 }, (_, i) => {
         const у = (i / 14) * Math.PI * 2;

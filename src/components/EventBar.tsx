@@ -5,6 +5,8 @@ import { числоНабега, пощажён } from "../lib/merchant";
 import { useСила } from "../lib/economy";
 import { useКазна } from "../lib/treasury";
 import { сокращённо } from "../lib/format";
+import { ЗВЕЗДОПАД } from "../config";
+import { Иконка } from "./Icon";
 
 const ТИ = Т.ивенты;
 
@@ -67,13 +69,16 @@ export default function ПлашкаИвента({ onОткрыть }: { onОт�
     );
   }
 
+  // «Лут казны»: все попытки сыграны — плашка для игрока пропадает
+  if (текущий?.id === "treasury" && казна.загружено && казна.попытки.length >= ЗВЕЗДОПАД.попыток) return null;
+
   if (текущий) {
     return (
       <button onClick={() => onОткрыть(текущий)} className={`event-bar event-bar-${текущий.id} event-bar-live`}>
         <span className="event-bar-icon">{ТИ.значки[текущий.id]}</span>
         <span className="min-w-0 flex-1 truncate text-left">
           {ТИ.названия[текущий.id]}
-          {(текущий.id === "tax" || текущий.id === "treasury") && казна.банк !== null && <b className="ml-1.5 tabular-nums">· {сокращённо(казна.банк)} 🪙</b>}
+          {(текущий.id === "tax" || текущий.id === "treasury") && казна.банк !== null && <b className="ml-1.5 inline-flex items-center gap-0.5 align-[-3px] tabular-nums">· {сокращённо(казна.банк)} <Иконка имя="фишки" размер={15} /></b>}
         </span>
         <span className="tabular-nums opacity-80">{ТИ.ещё} {времяДо(текущий.конец - сейчас)}</span>
       </button>

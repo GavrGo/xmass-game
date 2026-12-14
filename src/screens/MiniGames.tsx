@@ -14,6 +14,7 @@ import { useИвенты } from "../lib/events";
 import { Печать, ОкноЗалога } from "../components/MerchantSeal";
 import { трясти } from "../lib/juice";
 import { ПлашкаЗолота } from "../components/GoldenSlot";
+import { ПлашкаУдачи } from "../components/DiceStrip";
 import { хаптик } from "../lib/haptic";
 import { ПлашкаКостей } from "../components/DiceStrip";
 
@@ -76,6 +77,7 @@ export default function MiniGames() {
               <div className="absolute right-1.5 top-1.5 flex flex-col items-end gap-1">
                 {держатели.has(и.id) && <ПлашкаРекорда className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</ПлашкаРекорда>}
                 <ПлашкаЗолота className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
+                <ПлашкаУдачи className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
               </div>
             </div>
             <div className="mt-2 text-sm font-bold">{и.название}</div>
