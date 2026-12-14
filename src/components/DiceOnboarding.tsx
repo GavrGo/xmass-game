@@ -182,7 +182,7 @@ function Кость({ d }: { d: ДК }) {
   if (спрайт) {
     const s = S * 1.5;
     return <>{тень}<КадрСпрайта src={спрайт} s={s} кадр={d.летит || d.где === "палец" ? ((d.rx + d.ry * 0.6) / 360) * 96 : 0 /* лежит или ждёт — кадр, где кость стоит ровно */} className={d.свет ? "dob-glow" : ""}
-      style={{ position: "absolute", left: 0, top: 0, transform: `translate3d(${d.x - s / 2}px, ${d.y - s / 2 - подъём * 0.7}px, 0) scale(${масштаб}) rotateZ(${d.rz * 0.3}deg)` }} /></>;
+      style={{ position: "absolute", left: 0, top: 0, transform: `translate3d(${d.x - s / 2}px, ${d.y - s / 2 - подъём * 0.7}px, 0) scale(${масштаб})${d.летит ? ` rotateZ(${d.rz * 0.3}deg)` : ""}` }} /></>;
   }
   return (
     <>
@@ -310,7 +310,7 @@ export default function ОбучениеКостей({ спокойно, спр�
             <div className="dob-tray" style={{ top: СТОЛ + 10 }}>{шаг > 0 && шаг < 3 && <span>{ТО.рука}</span>}</div>
             {шаг === 0 && КАРТЫ.map((м, i) => (
               <div key={м} className={`dob-mcard dob-mcard-${м} ${с.тапКарты === i ? "tap" : ""}`} style={{ left: W / 2 + (i - 1) * 84 - 34, top: 70 - 44 }}>
-                {спрайты?.[м] ? <КадрСпрайта src={спрайты[м]} s={34} кадр={10} /> : <Кубик м={м} s={26} className="dob-mcube" />}
+                {спрайты?.[м] ? <КадрСпрайта src={спрайты[м]} s={34} кадр={0} /> : <Кубик м={м} s={26} className="dob-mcube" />}
                 <span>{Т.кости.материалы[м].название}</span>
               </div>
             ))}

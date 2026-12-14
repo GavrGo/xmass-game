@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { РАСПИСАНИЕ, тестИвента, задатьТест, сейчас, ВИДЫ_НАБЕГОВ, type IdИвента, type ВидНабега, type Ивент } from "../lib/events";
-import { порогПроклятья, костиВ3D, задатьКостиВ3D, задатьРежимТеста, всеОсобыеОткрыты, задатьВсеОсобыеОткрыты } from "../lib/dice";
+import { порогПроклятья, задатьРежимТеста, всеОсобыеОткрыты, задатьВсеОсобыеОткрыты } from "../lib/dice";
 import { Т } from "../texts";
 import { useUser } from "../store/UserContext";
 import КазнаАдмина from "./AdminTreasury";
@@ -15,7 +15,6 @@ const статус = (и: Ивент, т: number) => (т >= и.конец ? "п�
 const ЦВЕТ = { прошло: "bg-white/10 text-white/45", идёт: "bg-emerald-500/25 text-emerald-200", впереди: "bg-sky-500/20 text-sky-200" };
 
 export default function ТестИвентов() {
-  const [кости3D, setКости3D] = useState(костиВ3D);
   const [всеОсобые, setВсеОсобые] = useState(всеОсобыеОткрыты);
   const navigate = useNavigate();
   const { change } = useUser();
@@ -39,8 +38,6 @@ export default function ТестИвентов() {
       </div>
       <div className="mb-3 flex gap-2">
         <Link to="/lab/dice3d" className="block flex-1 rounded-xl bg-amber-500/20 p-2.5 text-center text-xs font-bold text-amber-200">🎲 {Т.стендКубика.кнопка}</Link>
-        <button onClick={() => { задатьКостиВ3D(!кости3D); setКости3D(!кости3D); }}
-          className={`flex-1 rounded-xl p-2.5 text-xs font-bold ${кости3D ? "bg-emerald-500/30 text-emerald-200" : "bg-white/10 text-white/70"}`}>{Т.стендКубика.вИгре(кости3D)}</button>
       </div>
       {/* кости — открыть нужный вид прямо сейчас (до перезапуска приложения), не трогая события */}
       <div className="mb-3 flex gap-2">

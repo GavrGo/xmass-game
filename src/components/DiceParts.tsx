@@ -5,6 +5,7 @@ import { Т } from "../texts";
 import { МАТЕРИАЛЫ, ОСОБЫЕ, вероятности, поворотГрани, type Материал } from "../game/dice";
 import { хаптик } from "../lib/haptic";
 import LockIcon from "./LockIcon";
+import { getSafeTop } from "../lib/telegram";
 import SpeechBubble from "./SpeechBubble";
 
 // ---------- Грани ----------
@@ -123,7 +124,7 @@ function Карта({ м, w, выбрана, спрайт, закрыта = fals
   return (
     <div className={`dcard dcard-${м} ${выбрана ? "on" : ""} ${закрыта ? "locked" : ""} ${взято ? "taken" : ""}`} style={{ width: w, height: w * 1.72 }}>
       <div className="dcard-stage" style={{ height: w * 0.55 }}>
-        {спрайт ? <Спрайт3D src={спрайт} s={Math.round(w * 0.58)} /> : <Кубик м={м} s={w * 0.32} className="dcard-cube" />}
+        {спрайт ? <Спрайт3D src={спрайт} s={Math.round(w * 0.58)} /> : <div className="dcard-wait" style={{ width: w * 0.4, height: w * 0.4 }} />}
         {ОСОБЫЕ.includes(м) && !закрыта && <div className="dcard-foil" />}
         {закрыта && <div className="dcard-lock"><LockIcon className="h-7 w-7" /></div>}
       </div>
@@ -178,6 +179,7 @@ export function ВыборМатериала({ заголовок, текущи�
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center px-4" onClick={(e) => { if (e.target === e.currentTarget && onОтмена) onОтмена(); }}>
       <div className="boost-backdrop boost-fade-in overflow-hidden pointer-events-none"><div className={`boost-swirl ${спокойно ? "dice-calm-swirl" : "cursed"}`} /></div>
+      {onОтмена && !уход && <button onClick={onОтмена} aria-label="Закрыть" className="dpick-close" style={{ top: getSafeTop() + 12 }}>✕</button>}
       <div className={`relative text-center transition-opacity ${уход ? "opacity-0" : ""}`}>
         <div className="dice-title">{заголовок}</div>
         <div className="mt-1 text-sm font-semibold text-white/60">{Т.кости.выберитеМатериал}</div>

@@ -43,7 +43,8 @@ export const идутКости = () => режимКостей() !== null;
 
 // 3D-стол (честная физика, src/lab/diceLab.ts) — пока только для проверки: включается в админке на этом устройстве
 const КЛЮЧ_3D = "100hp_dice_3d";
-export const костиВ3D = () => { try { return localStorage.getItem(КЛЮЧ_3D) === "1"; } catch { return false; } };
+// Старые CSS-кости отключены: кости всегда на 3D-столе (флажок оставлен, если придётся вернуть)
+export const костиВ3D = () => true || (() => { try { return localStorage.getItem(КЛЮЧ_3D) === "1"; } catch { return false; } })();
 export const задатьКостиВ3D = (да: boolean) => { try { if (да) localStorage.setItem(КЛЮЧ_3D, "1"); else localStorage.removeItem(КЛЮЧ_3D); } catch { /* нет */ } };
 // Особые кости: покупаются на чёрном рынке ("die:<id>" в users.artifacts); для теста в админке — все открыты на этом устройстве
 export const ПРЕФИКС_КОСТИ = "die:";

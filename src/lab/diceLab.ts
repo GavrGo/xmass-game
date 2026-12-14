@@ -291,7 +291,7 @@ export function спрайтыКубиков(ключи: string[], готово:
   const св = new THREE.DirectionalLight("#fff4e0", 2.2); св.position.set(-2, 4, 3); сц.add(св, new THREE.HemisphereLight("#fff3dc", "#20160c", 0.4));
   const кам = new THREE.PerspectiveCamera(30, 1, 0.1, 20); кам.position.set(0, 0, 3.3); кам.lookAt(0, 0, 0);
   const меш = new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1, 4, 0.12), материалыКубика("wood")); сц.add(меш);
-  const ось = new THREE.Vector3(0.55, 1, 0.25).normalize(), база = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0.6, 0));
+  const ось = new THREE.Vector3(0.55, 1, 0.25).normalize(), база = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0.45, 0)); // кадр 0 — кость лежит ровно на грани (обучение показывает его, когда кость легла)
   const следующий = () => {
     const ключ = нужно.shift();
     if (!ключ) { env.dispose(); pm.dispose(); р.dispose(); р.forceContextLoss(); return; }
@@ -371,6 +371,7 @@ const ОЭ = () => ИВЕНТЫ.кости.особыеЭффекты;
 export function создатьСтол(холст: HTMLCanvasElement, о: { тема?: ТемаСтола; сверху?: number; снизу?: number; события?: СобытияСтола } = {}): Стол {
   const с = о.события ?? {};
   let тема = ТЕМЫ[о.тема ?? "удача"];
+  let ключТемы: ТемаСтола = о.тема ?? "удача";
   const рендер = new THREE.WebGLRenderer({ canvas: холст, antialias: true });
   рендер.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   рендер.shadowMap.enabled = true; рендер.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -561,6 +562,45 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
     свет.position.set(x, 1.6, z); свет.color.set(цвета[1] ?? цвета[0]); свет.intensity = 26; светДо = performance.now() + 420;
     с.onУдар?.(30, "взрыв");
   }
+
+  // ---------- Атмосфера: частицы в свете лампы (пылинки / угли) и дрожание лампы — числа в ИВЕНТЫ.кости.атмосфера ----------
+  const атм = { точки: null as THREE.Points | null, данные: [] as { ф: number; с: number }[] };
+  function атмосфера() {
+    if (атм.точки) { сцена.remove(атм.точки); атм.точки.geometry.dispose(); (атм.точки.material as THREE.Material).dispose(); атм.точки = null; }
+    const А = ИВЕНТЫ.кости.атмосфера, н = А[ключТемы];
+    if (!А.включена || !н.частиц) return;
+    const поз = new Float32Array(н.частиц * 3), цв = new Float32Array(н.частиц * 3);
+    атм.данные = Array.from({ length: н.частиц }, (_, k) => {
+      поз[k * 3] = (Math.random() * 2 - 1) * р.bx; поз[k * 3 + 1] = 0.2 + Math.random() * 4.2; поз[k * 3 + 2] = р.zT + Math.random() * (р.zB - р.zT);
+      return { ф: Math.random() * 100, с: 0.5 + Math.random() };
+    });
+    const г = new THREE.BufferGeometry();
+    г.setAttribute("position", new THREE.BufferAttribute(поз, 3)); г.setAttribute("color", new THREE.BufferAttribute(цв, 3));
+    атм.точки = new THREE.Points(г, new THREE.PointsMaterial({ size: н.размер, map: тексКруга, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    атм.точки.frustumCulled = false; сцена.add(атм.точки);
+  }
+  function атмосфераКадр(dt: number, t: number) {
+    const А = ИВЕНТЫ.кости.атмосфера, н = А[ключТемы];
+    // лампа дрожит (у торговца — нервно), без частиц тоже
+    лампа.intensity = тема.силаЛампы * (А.включена ? 1 - н.лампа * (0.5 + 0.3 * Math.sin(t * 7.3) + 0.2 * Math.sin(t * 23.1) * Math.sin(t * 1.7)) : 1);
+    if (!атм.точки) return;
+    const поз = атм.точки.geometry.attributes.position as THREE.BufferAttribute, цв = атм.точки.geometry.attributes.color as THREE.BufferAttribute;
+    const ц = new THREE.Color(н.цвет);
+    атм.данные.forEach((д, k) => {
+      let x = поз.getX(k), y = поз.getY(k), z = поз.getZ(k);
+      y += н.подъём * д.с * dt; x += Math.sin(t * 0.4 * д.с + д.ф) * н.кружение * dt; z += Math.cos(t * 0.33 * д.с + д.ф * 1.3) * н.кружение * dt;
+      if (y > 4.6 || Math.abs(x) > р.bx + 0.5 || z < р.zT - 0.5 || z > р.zB + 0.5) { // улетела — снова у сукна
+        x = (Math.random() * 2 - 1) * р.bx; z = р.zT + Math.random() * (р.zB - р.zT); y = н.подъём > 0.2 ? 0.1 : 0.2 + Math.random() * 4.2;
+      }
+      поз.setXYZ(k, x, y, z);
+      // ярче в центре луча и у пола, гаснет к верху; мерцает
+      const луч = Math.max(0, 1 - Math.hypot(x / (р.bx * 1.3), (z - (р.zT + р.zB) / 2) / ((р.zB - р.zT) * 0.65)));
+      const я = н.яркость * луч * Math.min(1, (4.6 - y) / 1.5) * (1 - н.мерцание * 0.5 * (1 + Math.sin(t * 3 * д.с + д.ф)));
+      цв.setXYZ(k, ц.r * я, ц.g * я, ц.b * я);
+    });
+    поз.needsUpdate = true; цв.needsUpdate = true;
+  }
+  атмосфера();
 
   // ---------- Кости ----------
   const геом = new RoundedBoxGeometry(П.размер, П.размер, П.размер, 4, 0.12);
@@ -791,6 +831,11 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
       let мин = 0.12;
       кости.forEach((к, j) => { if (!к.меш.visible) return; const э = к.поз.clone().project(камера), d = Math.hypot(э.x - ((x / холст.clientWidth) * 2 - 1), э.y - (-(y / холст.clientHeight) * 2 + 1)); if (d < мин) { мин = d; i = j; } });
     }
+    if (i >= 0 && кости[i].где === "лоток") {
+      // тап по кости в лотке — она подпрыгивает и чуть проворачивается (отклик: «тебя заметили»)
+      const к = кости[i]; к.скор.y = 5.5;
+      к.кв.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9)));
+    }
     с.onТап?.(i, i < 0 ? "пусто" : кости[i].где === "стол" ? "стол" : "лоток");
   }
   function отпустили(x: number, y: number, отмена: boolean) {
@@ -995,6 +1040,7 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
       if (tt >= 1) { к.м.visible = false; continue; }
       к.м.scale.setScalar((0.4 + tt * 2.2) * к.сила); (к.м.material as THREE.MeshBasicMaterial).opacity = (1 - tt) * (1 - tt);
     }
+    атмосфераКадр(dt, тек / 1000);
     // волны: кольцо быстро расходится до радиуса взрыва и гаснет, шар света вспыхивает и тает
     for (const в of волны) {
       if (!в.кольцо.visible) continue;
@@ -1062,7 +1108,7 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
       if (сумма != null && (было?.сумма !== сумма || было?.нужно !== нужно)) { if (было && было.сумма !== сумма) счётУд = performance.now(); нарисоватьСчёт(); }
     },
     тема: (т) => {
-      тема = ТЕМЫ[т]; if (счётСейчас) нарисоватьСчёт();
+      тема = ТЕМЫ[т]; ключТемы = т; if (счётСейчас) нарисоватьСчёт(); атмосфера();
       сцена.background = new THREE.Color(тема.фон); (сцена.fog as THREE.Fog).color.set(тема.фон);
       небо.intensity = тема.небо; сцена.environmentIntensity = тема.окружение;
       лампа.color.set(тема.лампа); лампа.intensity = тема.силаЛампы; лампаЛотка.color.set(тема.лоток);
