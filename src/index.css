@@ -1205,6 +1205,14 @@ html, body { overflow-x: hidden; }
   background-size: 100% 60%; animation: cursed-embers 9s linear infinite; opacity: .8; }
 .cursed-embers::after { animation-duration: 14s; animation-delay: -6s; transform: scaleX(-1); opacity: .55; }
 @keyframes cursed-embers { from { transform: translateY(0); } to { transform: translateY(-60%); } }
+/* плашки очков проклятий вместо валют в шапке и категория на обложке игры */
+.pill-curse { background: linear-gradient(180deg, rgba(70,10,8,.85), rgba(30,4,4,.85)); border: 1px solid rgba(255,90,50,.35); color: #ffe2d6; }
+.pill-curse-rage { --curse: #ff6a3d; }
+.pill-curse-shadow { --curse: #6aa8ff; }
+.pill-curse-life { --curse: #5fdc8a; }
+.pill-curse { box-shadow: inset 0 -2px 0 var(--curse); }
+.curse-cat-tag { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #fff;
+  background: rgba(20,3,3,.82); border: 1px solid var(--curse); box-shadow: 0 0 8px color-mix(in srgb, var(--curse) 45%, transparent); }
 .cursed-points { display: flex; justify-content: space-between; gap: 6px; padding: 8px 10px; border-radius: 14px; background: rgba(40,4,4,.7); border: 1px solid rgba(255,70,40,.25); font-size: 13px; color: #ffd9cc; }
 .cursed-points b { font-weight: 900; color: #fff; }
 .cursed-points small { font-size: 10px; color: rgba(255,200,180,.6); }

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useUser } from "../store/UserContext";
-import { КСЮХА_РАН, ПЯТНАШКИ, ТРИ_В_РЯД, ДЖИРА_ФАЙТ, БАБКА_КРАШ, АССЕТЫ, МАСТЕРСТВО } from "../config";
+import { КСЮХА_РАН, ПЯТНАШКИ, ТРИ_В_РЯД, ДЖИРА_ФАЙТ, БАБКА_КРАШ, АССЕТЫ, МАСТЕРСТВО, ПРОКЛЯТЫЕ } from "../config";
 import { Картинка } from "../components/Icon";
 import { Т } from "../texts";
 import Эм from "../components/Emoji";
@@ -17,7 +17,7 @@ import { ПлашкаЗолота } from "../components/GoldenSlot";
 import { ПлашкаУдачи } from "../components/DiceStrip";
 import { хаптик } from "../lib/haptic";
 import { ПлашкаКостей } from "../components/DiceStrip";
-import { useПроклятыйРежим, проклятыеОткрыты, естьПроклятая, очкиПроклятий, КАТЕГОРИИ } from "../lib/curses";
+import { useПроклятыйРежим, проклятыеОткрыты, естьПроклятая } from "../lib/curses";
 import { состояниеБоя } from "../lib/fight";
 
 // Список мини-игр: сетка карточек в 2 колонки (по макету).
@@ -73,9 +73,6 @@ export default function MiniGames() {
           <button className={проклято ? "on cursed" : ""} onClick={() => { хаптик("medium"); setПроклято(true); }}>{Т.проклятые.проклятый}</button>
         </div>
         {проклято && <>
-          <div className="cursed-points mb-1">
-            {КАТЕГОРИИ.map((к) => <span key={к}>{Т.проклятые.категории[к].значок} <b>{очкиПроклятий(user)[к].toLocaleString("ru-RU")}</b> <small>{Т.проклятые.категории[к].название}</small></span>)}
-          </div>
           <p className="mb-3 text-[11px] leading-snug text-white/50">{Т.проклятые.подсказка}</p>
           <Link to="/games/merchant" className="fight-entry mb-3">
             <img src={`/assets/characters/${АССЕТЫ.персонажи.обмен}`} alt="" draggable={false} />
@@ -112,6 +109,11 @@ export default function MiniGames() {
               {(запертаИгра === и.id || разбить === и.id) && <Печать разбита={разбить === и.id} />}
               {проклято && <div className="cursed-cover-fx" aria-hidden />}
               {скоро && <div className="cursed-soon-tag">{Т.проклятые.скоро}</div>}
+              {проклято && !скоро && ПРОКЛЯТЫЕ.категория[и.id] && (
+                <div className={`curse-cat-tag pill-curse-${ПРОКЛЯТЫЕ.категория[и.id]}`}>
+                  {Т.проклятые.категории[ПРОКЛЯТЫЕ.категория[и.id]].значок} {Т.проклятые.категории[ПРОКЛЯТЫЕ.категория[и.id]].название}
+                </div>
+              )}
               <div className="absolute right-1.5 top-1.5 flex flex-col items-end gap-1">
                 {держатели.has(и.id) && <ПлашкаРекорда className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</ПлашкаРекорда>}
                 <ПлашкаЗолота className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
