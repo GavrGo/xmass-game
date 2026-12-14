@@ -113,6 +113,13 @@ export function КадрСпрайта({ src, s, кадр, className = "", style
 function Карта({ м, w, выбрана, спрайт, закрыта = false, взято = 0 }: { м: Материал; w: number; выбрана: boolean; спрайт?: string; закрыта?: boolean; взято?: number }) {
   const в = вероятности(м), макс = Math.max(...в);
   const т = Т.кости.материалы[м];
+  if (закрыта) return (
+    // не куплена: ни названия, ни свойств — только большой знак вопроса (прочитать можно на чёрном рынке)
+    <div className="dcard locked" style={{ width: w, height: w * 1.72 }}>
+      <div className="dcard-mystery">?</div>
+      <div className="dcard-lock-mini"><LockIcon className="h-4 w-4" /></div>
+    </div>
+  );
   return (
     <div className={`dcard dcard-${м} ${выбрана ? "on" : ""} ${закрыта ? "locked" : ""} ${взято ? "taken" : ""}`} style={{ width: w, height: w * 1.72 }}>
       <div className="dcard-stage" style={{ height: w * 0.55 }}>

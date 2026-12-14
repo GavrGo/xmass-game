@@ -181,7 +181,7 @@ function Кость({ d }: { d: ДК }) {
   const тень = <div className="dob-shadow" style={{ transform: `translate(${d.x - S / 2}px, ${d.y - S / 2 + 4}px) scale(${1 - Math.min(0.5, подъём / 160)})`, opacity: d.где === "палец" ? 0.25 : 0.5 }} />;
   if (спрайт) {
     const s = S * 1.5;
-    return <>{тень}<КадрСпрайта src={спрайт} s={s} кадр={((d.rx + d.ry * 0.6) / 360) * 96} className={d.свет ? "dob-glow" : ""}
+    return <>{тень}<КадрСпрайта src={спрайт} s={s} кадр={d.летит || d.где === "палец" ? ((d.rx + d.ry * 0.6) / 360) * 96 : 0 /* лежит или ждёт — кадр, где кость стоит ровно */} className={d.свет ? "dob-glow" : ""}
       style={{ position: "absolute", left: 0, top: 0, transform: `translate3d(${d.x - s / 2}px, ${d.y - s / 2 - подъём * 0.7}px, 0) scale(${масштаб}) rotateZ(${d.rz * 0.3}deg)` }} /></>;
   }
   return (
@@ -319,7 +319,7 @@ export default function ОбучениеКостей({ спокойно, спр�
             {л && (() => { // кость летит из карты в руку дугой
               const из = { x: W / 2 + (л.i - 1) * 84, y: 64 }, в = ЛОТОК(л.к), k = плавно(лк);
               const d = кость(КАРТЫ[л.i], лерп(из.x, в.x, k), лерп(из.y, в.y, k), 5, "стол");
-              d.h = Math.sin(Math.PI * k) * 50; d.rx = k * 540; d.ry = k * 360;
+              d.h = Math.sin(Math.PI * k) * 50; d.rx = k * 540; d.ry = k * 360; d.летит = k < 1;
               return <Кость d={d} />;
             })()}
             {шаг === 3 && <div className="dob-sum">{ТО.перебросов(с.перебросов)}</div>}

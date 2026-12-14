@@ -10,7 +10,7 @@
 // и выпадает заново. Бросок пишется в базу в момент начала — выйти и перебросить нельзя.
 // 3D-стол (проба, включается в админке на устройстве — костиВ3D): вместо CSS-стола и руки — сцена three.js + cannon-es
 // (src/lab/diceLab.ts, грузится отдельным куском): кости ждут в лотке внизу, бросок считается честной физикой.
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import ОбучениеКостей, { обучениеПройдено } from "../components/DiceOnboarding";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
@@ -105,6 +105,10 @@ export default function Dice() {
   const холст3D = useRef<HTMLCanvasElement>(null);
   const стол3D = useRef<Стол | null>(null);
   const [спрайты, setСпрайты] = useState<Record<string, string> | null>(null);
+  // 3D: площадка встаёт между шапкой и окном ставки — по его настоящей высоте (у броска удачи окно выше, чем у проклятья)
+  const окноСтавки = useRef<HTMLDivElement>(null);
+  const снизу3D = useRef(0);
+  const [лотокВерх, setЛотокВерх] = useState(0);
   // 3D: счётчик и итог — по событиям стола (кость легла / её сбили)
   const проверить3D = () => {
     const все = кости.current;
@@ -117,7 +121,7 @@ export default function Dice() {
     let жив = true, ст: Стол | null = null;
     import("../lab/diceLab").then((m) => {
       if (!жив || !холст3D.current) return;
-      ст = m.создатьСтол(холст3D.current, { тема: торговец ? "торговец" : "удача", сверху: top + 60, снизу: 286, события: {
+      ст = m.создатьСтол(холст3D.current, { тема: торговец ? "торговец" : "удача", сверху: top + 60, снизу: снизу3D.current || (торговец ? 286 : 336), события: {
         значение: (i) => бросить(кости.current[i].м ?? "wood"),
         onВзяли: () => хаптик("light"),
         onБросок: (i, резко) => { Object.assign(кости.current[i], { где: "стол", покой: false }); setПодсказка(false); хаптик(резко ? "heavy" : "medium"); перерисовать(); },
@@ -127,6 +131,7 @@ export default function Dice() {
         onУдар: (сила) => удар(сила > 12 ? "heavy" : сила > 6 ? "medium" : "light"),
       } });
       стол3D.current = ст;
+      setЛотокВерх(ст.лотокВерх());
       setTimeout(() => { if (жив) m.спрайтыКубиков([...ВСЕ_ОБЫЧНЫЕ, ...ОСОБЫЕ], (к) => { if (жив) setСпрайты(к); }); }, 0);
       // что уже есть (вернулись к прошлому броску или кости собраны) — на стол
       кости.current.forEach((к, i) => { if (!к.м) return; if (к.где === "стол" && фазаRef.current === "итог") ст!.наСтол(i, к.м, к.знач); else ст!.положить(i, к.м); });
@@ -136,6 +141,14 @@ export default function Dice() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { стол3D.current?.броски(фаза === "бросок"); }, [фаза]);
+  useLayoutEffect(() => {
+    if (!трёхмерно || фаза !== "ставка" || !окноСтавки.current) return;
+    const нужно = Math.ceil(window.innerHeight - окноСтавки.current.getBoundingClientRect().top + 14);
+    if (нужно <= снизу3D.current) return; // только растёт: площадка не прыгает между ставкой и итогом
+    снизу3D.current = нужно;
+    const ст = стол3D.current; if (!ст) return;
+    ст.поля(top + 60, нужно); setЛотокВерх(ст.лотокВерх());
+  });
   // 3D: крупный счёт на сукне — во время броска (сумма легших) и в итоге
   useEffect(() => {
     if (!трёхмерно) return;
@@ -581,10 +594,10 @@ export default function Dice() {
           </div>
         </div>}
 
-        <div className={трёхмерно && фаза === "ставка" ? "dice-3d-bottom" : ""}>
+        <div ref={окноСтавки} className={трёхмерно && фаза === "ставка" ? "dice-3d-bottom" : ""}>
         {фаза === "ставка" && торговец && (
           <div className="dice-panel dice-pop mt-6 text-center">
-            <div className="dice-swap-hint mb-2">{ТК.заменить}</div>
+            {!трёхмерно && <div className="dice-swap-hint mb-2">{ТК.заменить}</div>}
             <div className="text-[12px] font-bold uppercase tracking-wider text-white/45">{ТР.ставка}</div>
             <div className="dice-raid mt-1">{набег ? имяВыходки(набег.вид) : ТР.нетВыходки}</div>
             <div className="mt-4 flex justify-between text-[12px] font-bold">
@@ -601,7 +614,7 @@ export default function Dice() {
 
         {фаза === "ставка" && !торговец && (
           <div className="dice-panel dice-pop mt-6 text-center">
-            <div className="dice-swap-hint mb-2">{ТК.заменить}</div>
+            {!трёхмерно && <div className="dice-swap-hint mb-2">{ТК.заменить}</div>}
             <div className="dice-reward">{ТК.награда(Math.round(ш.бонус * 100))}</div>
             <div className="mt-1 text-[12px] text-white/50">{ТК.наЧас}</div>
             <input type="range" min={0} max={К.шкала.length - 1} step={1} value={s} className="dice-range mt-5"
@@ -663,6 +676,7 @@ export default function Dice() {
 
       {/* Рука: кости внизу экрана, их берут пальцем и бросают на стол */}
       {трёхмерно && броскаИдёт && подсказка && <div className="dice-3d-hint">{ТК.возьмите}</div>}
+      {трёхмерно && фаза === "ставка" && !драфт && лотокВерх > 0 && <div className="dice-3d-swap" style={{ top: лотокВерх - 44 }}>{ТК.заменить}</div>}
       {!трёхмерно && (броскаИдёт || фаза === "сбор") && (
         <div className="dice-hand" style={фаза === "сбор" ? { zIndex: 80 } : undefined}>
           {броскаИдёт && <div className="dice-hand-zone" onPointerDown={взятьИзЗоны} />}
