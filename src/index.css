@@ -918,7 +918,8 @@ html, body { overflow-x: hidden; }
 /* затенение грани — отдельным слоем: меняется только прозрачность, сама грань не перерисовывается */
 .die-face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: var(--shade, .3); pointer-events: none; will-change: opacity; }
 .die-pip { position: absolute; width: 19%; height: 19%; border-radius: 9999px; transform: translate(-50%, -50%); }
-.die-skull { position: absolute; inset: 14%; }
+/* размеры явно: у svg с position:absolute одних inset мало — он берёт свою ширину и съезжает с центра грани */
+.die-skull { position: absolute; left: 13%; top: 13%; width: 74%; height: 74%; display: block; }
 .die-wood    { background: radial-gradient(120% 80% at 20% 10%, rgba(255,220,170,.25), transparent 60%), repeating-linear-gradient(78deg, #8f5d2c 0 3px, #a06c37 3px 7px, #7d4f22 7px 9px, #94622f 9px 13px); }
 .die-wood .die-pip { background: #2b1606; box-shadow: inset 0 1px 2px rgba(0,0,0,.8), 0 1px 0 rgba(255,220,170,.35); }
 .die-gold    { background: linear-gradient(135deg, #fff4bd 0%, #f2c23c 30%, #b8820f 62%, #ffe07a 100%); }
@@ -931,7 +932,7 @@ html, body { overflow-x: hidden; }
 .die-obsidian .die-pip { background: #d9b8ff; box-shadow: 0 0 6px #a36bff, 0 0 2px #fff; }
 .die-face.die-top { box-shadow: inset 0 0 0 2px rgba(255,235,170,.95), inset 0 0 16px rgba(255,210,90,.7); }
 .die-face.die-top::after { opacity: 0 !important; }
-.die-skull path, .die-skull circle { fill: #1a0005; }
+.die-skull path, .die-skull rect { fill: #1a0005; }
 .die-face.skull-face { box-shadow: inset 0 0 0 1px rgba(255,80,100,.6), inset 0 0 14px rgba(255,0,40,.55), inset 0 -5px 9px rgba(0,0,0,.35); }
 .die-face.skull-face .die-skull { filter: drop-shadow(0 0 3px rgba(255,30,60,.9)); }
 .die-face.skull-face .die-skull path.bone { fill: #ffe9ec; }
@@ -1075,3 +1076,53 @@ html, body { overflow-x: hidden; }
   .dice-hand-hint, .dcard-cube,
   .dice-screen::before, .dice-spot, .dice-throw::after, .dice-rays, .dice-strip, .dice-strip::after, .dice-strip-icon, .dice-title, .dice-crit-text { animation: none !important; }
 }
+
+/* =========================================================================
+   КОСТИ: ОБУЧЕНИЕ (src/components/DiceOnboarding.tsx) — 4 шага, мини-стол с пальцем и свайпами.
+   Проклятый вид по умолчанию, .dob-calm — настольный («Бросок удачи»)
+   ========================================================================= */
+.dice-howto { flex-shrink: 0; border-radius: 9999px; padding: 7px 10px; font-size: 11px; font-weight: 800; color: #ffd9dc;
+  background: rgba(60,8,16,.85); border: 1px solid rgba(255,80,100,.45); }
+.dice-calm .dice-howto { color: #ffe3a3; background: rgba(40,28,14,.85); border-color: rgba(230,180,100,.5); }
+.dob { background: rgba(6,2,4,.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: dob-in .25s ease-out both; }
+@keyframes dob-in { from { opacity: 0; } to { opacity: 1; } }
+.dob-card { border-radius: 22px; padding: 16px; color: #fff; background: linear-gradient(165deg, rgba(58,10,20,.97), rgba(20,4,8,.98));
+  border: 1px solid rgba(255,80,100,.4); box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 30px rgba(255,30,60,.15); }
+.dob-calm .dob-card { background: linear-gradient(165deg, rgba(52,38,20,.97), rgba(22,16,9,.98)); border-color: rgba(230,180,100,.45); box-shadow: 0 20px 60px rgba(0,0,0,.6); color: #f6eedd; }
+.dob-dot { display: block; width: 18px; height: 5px; border-radius: 9999px; background: rgba(255,255,255,.15); transition: background .3s, width .3s; }
+.dob-dot.done { background: rgba(255,120,140,.55); }
+.dob-dot.on { width: 30px; background: #ff4d6a; }
+.dob-calm .dob-dot.done { background: rgba(240,180,60,.5); }
+.dob-calm .dob-dot.on { background: #f0b43c; }
+.dob-skip { font-size: 12px; font-weight: 700; opacity: .55; }
+.dob-stage-wrap { position: relative; display: flex; justify-content: center; }
+.dob-stage { position: absolute; top: 0; transform-origin: 50% 0; touch-action: none; -webkit-user-select: none; user-select: none; perspective: 700px; cursor: grab; }
+.dob-table { position: absolute; left: 0; right: 0; top: 0; border-radius: 16px;
+  background: radial-gradient(70% 80% at 50% 35%, #4a0f1c, #1d0509 75%); box-shadow: inset 0 0 0 3px #3a1a10, inset 0 0 0 5px #120604, inset 0 0 30px rgba(0,0,0,.7); }
+.dob-calm .dob-table { background: radial-gradient(70% 80% at 50% 35%, #2f6b45, #163a24 80%); box-shadow: inset 0 0 0 3px #6b4320, inset 0 0 0 5px #3a230f, inset 0 0 26px rgba(0,0,0,.5); }
+.dob-tray { position: absolute; left: 22px; right: 22px; bottom: 0; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,255,255,.16); }
+.dob-tray span { position: absolute; left: 8px; top: 4px; font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .35; }
+.dob-slot { position: absolute; width: 32px; height: 32px; border-radius: 7px; border: 1px dashed rgba(255,255,255,.18); }
+.dob-shadow { position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 9999px; background: radial-gradient(closest-side, rgba(0,0,0,.65), transparent); pointer-events: none; }
+.dob-stage .die { pointer-events: none; }
+.dob-glow .die-face { box-shadow: inset 0 0 0 2px rgba(255,235,170,.95), inset 0 0 14px rgba(255,210,90,.8) !important; }
+.dob-mcard { position: absolute; width: 68px; height: 88px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px;
+  font-size: 10px; font-weight: 800; background: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.2); transition: transform .15s; }
+.dob-mcard .dob-mcube { position: absolute; left: 21px; top: 20px; transform: rotateX(-22deg) rotateY(58deg); } /* к зрителю — пятёрка, не череп */
+.dob-mcard.tap { transform: scale(.92); border-color: rgba(255,220,140,.9); box-shadow: 0 0 14px rgba(255,200,90,.5); }
+.dob-finger { position: absolute; left: 0; top: 0; width: 36px; height: 36px; pointer-events: none; z-index: 5; }
+.dob-finger i { position: absolute; inset: 6px; border-radius: 9999px; background: rgba(255,255,255,.85); box-shadow: 0 2px 8px rgba(0,0,0,.5); transition: transform .12s; }
+.dob-finger.down i { transform: scale(.78); background: #fff; }
+.dob-finger.down::after { content: ""; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid rgba(255,255,255,.8); animation: dob-ring .5s ease-out both; }
+@keyframes dob-ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.dob-trail { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; }
+.dob-trail polyline { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; filter: blur(1px); }
+.dob-label { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); white-space: nowrap; border-radius: 9999px; padding: 4px 10px; font-size: 12px; font-weight: 900;
+  background: rgba(0,0,0,.55); color: #ffe3a3; animation: dob-label .35s cubic-bezier(.2,1.6,.4,1) both; z-index: 6; }
+.dob-label.fast { color: #fff; background: rgba(220,30,60,.85); }
+@keyframes dob-label { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.dob-sum { position: absolute; left: 50%; top: 186px; transform: translateX(-50%); font-size: 12px; font-weight: 900; opacity: .75; }
+.dob-back { border-radius: 14px; padding: 12px 16px; font-size: 14px; font-weight: 800; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); }
+.dob-next { border-radius: 14px; padding: 12px 0; font-size: 15px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #e8334f, #9c0f25); border: 1px solid #ff8a9b; box-shadow: 0 4px 0 #5a0613; }
+.dob-calm .dob-next { color: #2b1700; background: linear-gradient(180deg, #f0b43c, #b0700f); border-color: #ffe0a0; box-shadow: 0 4px 0 #6a4000; }
+@media (prefers-reduced-motion: reduce) { .dob, .dob-label, .dob-finger.down::after { animation: none; } }

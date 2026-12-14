@@ -7,7 +7,7 @@ import { трясти, меньшеДвижения } from "../lib/juice";
 import { Иконка, Картинка } from "./Icon";
 import { СейфКазны } from "./TreasurySafe";
 import { АССЕТЫ, ИВЕНТЫ } from "../config";
-import { отданоТорговцу, процентДолга } from "../lib/merchant";
+import { отданоТорговцу, набегСнят, усилениеНабега, пощажён } from "../lib/merchant";
 import { поСиле } from "../lib/economy";
 import { useКазна, ставкаНалога } from "../lib/treasury";
 import { useNavigate } from "react-router-dom";
@@ -69,7 +69,7 @@ function Баннер({ ивент }: { ивент: Ивент }) {
 
 /** Окно ивента: при старте (один раз), по тапу на плашку и с итогами после конца. */
 export default function ОкноИвента({ ивент, итог, onЗакрыть }: { ивент: Ивент; итог: boolean; onЗакрыть: () => void }) {
-  const { сейчас } = useИвенты();
+  const { сейчас, набег } = useИвенты();
   const сцена = useRef<HTMLDivElement>(null);
   // «Налог на роскошь» — свой сине-голубой «банковский» стиль, хоть он и враг
   const цвет = ивент.id === "tax" || ивент.id === "treasury" ? "#8FD3FF" : ивент.враг ? "#ff4a3a" : ивент.id === "fair" ? "#7CFFB2" : "#FFD54A";
@@ -87,7 +87,6 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
   const личное = итог ? null
     : ивент.id === "golden-slot" ? ТИ.дляВас[ивент.id](Math.round(поСиле(ИВЕНТЫ.золотойСлот.множительВыплат) * 100) / 100, Math.round(поСиле(ИВЕНТЫ.золотойСлот.бонусМиниИгр) * 100))
     : ивент.id === "tax" ? ТИ.дляВас[ивент.id](ставкаНалога())
-    : ивент.id === "angry-merchant" ? ТИ.дляВас[ивент.id](процентДолга())
     : ивент.id === "fair" ? ТИ.дляВас[ивент.id](Math.round(поСиле(ИВЕНТЫ.ярмарка.скидкаПрокачкиПроц)))
     : null;
   // Рождественская казна: сумма, мой налог и выигрыш
@@ -169,6 +168,18 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                     <p className="event-personal mt-2 text-sm font-bold" style={{ color: цвет }}>{личное}</p>
                     {ивент.id !== "tax" && <p className="mt-0.5 text-[11px] leading-snug text-white/45">{ивент.id === "golden-slot" ? ТИ.силаПодсказкаЗолото : ТИ.силаПодсказка}</p>}
                   </>
+                )}
+                {/* «Месть торговца»: какое проклятье действует сейчас */}
+                {ивент.id === "angry-merchant" && набег && (
+                  <div className="mt-3 rounded-2xl border border-red-500/30 bg-red-950/40 p-2.5">
+                    <div className="text-[11px] uppercase tracking-wide text-red-200/60">{ТИ.проклятьеСейчас}</div>
+                    <div className="mt-0.5 text-lg font-black text-red-200">😈 {ТИ.набеги[набег.вид]}</div>
+                    <p className="mt-0.5 text-xs leading-snug text-white/70">{ТИ.набегиОписание[набег.вид]}</p>
+                    {(набегСнят() || усилениеНабега() > 1 || ((набег.вид === "exchange-closed" || набег.вид === "no-records") && пощажён())) && (
+                      <p className="mt-1 text-xs font-bold text-amber-200">{набегСнят() ? ТИ.проклятьеСнято : усилениеНабега() > 1 ? ТИ.проклятьеУсилено : ТИ.проклятьеПощада}</p>
+                    )}
+                    <div className="mt-1 text-[11px] text-white/50">{ТИ.проклятьеДо}: <b className="tabular-nums">{времяДо(набег.конец - сейчас)}</b></div>
+                  </div>
                 )}
                 {казнаСобытие && казна.банк !== null && (
                   <div className="mt-3 rounded-2xl bg-white/5 p-2">

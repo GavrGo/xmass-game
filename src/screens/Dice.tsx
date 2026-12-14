@@ -9,6 +9,7 @@
 // Грань решается в момент броска по весам материала, вращение в конце сводится к ней. Кость, в которую врезались, сбивается
 // и выпадает заново. Бросок пишется в базу в момент начала — выйти и перебросить нельзя.
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import ОбучениеКостей, { обучениеПройдено } from "../components/DiceOnboarding";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { ИВЕНТЫ } from "../config";
@@ -72,6 +73,7 @@ export default function Dice() {
   });
   const [вспышка, setВспышка] = useState<{ вид: Итог; k: number } | null>(null);
   const [правила, setПравила] = useState(false);
+  const [обучение, setОбучение] = useState(() => !обучениеПройдено()); // первый вход — обучение, потом по «Как играть?»
   const [подсказка, setПодсказка] = useState(true);
   const [счёт, setСчёт] = useState(0); // сумма легших костей во время броска
   const счётRef = useRef(0);
@@ -476,8 +478,8 @@ export default function Dice() {
       <div className="relative z-[2] mx-auto max-w-md px-4 pb-8" style={{ paddingTop: top + 10 }}>
         <div className={`flex items-center justify-between transition-opacity duration-300 ${броскаИдёт ? "pointer-events-none opacity-0" : ""}`}>
           <button onClick={() => navigate(куда)} className="rounded-full border border-white/15 bg-[#1E1F24]/85 px-3.5 py-2 text-[12px] font-bold text-white/80 active:scale-95">{Т.общее.выйтиИзЗабега}</button>
-          <div className="dice-title min-w-0 flex-1 truncate px-2 text-center" style={торговец ? { fontSize: 18 } : undefined}>{торговец ? ТР.заголовок : ТК.заголовок}</div>
-          <button onClick={() => setПравила(true)} className="dice-btn-round" aria-label={ТК.правила}>?</button>
+          <div className="dice-title min-w-0 flex-1 truncate px-1 text-center" style={{ fontSize: 15, letterSpacing: ".02em" }}>{торговец ? ТР.заголовок : ТК.заголовок}</div>
+          <button onClick={() => setОбучение(true)} className="dice-howto">{ТК.какИграть}</button>
         </div>
 
         {/* Стол: во время броска крупнее и ниже (интерфейс убран) */}
@@ -579,6 +581,8 @@ export default function Dice() {
           onВыбор={выбранМатериал}
           onОтмена={драфт.причина === "сбор" ? undefined : () => setДрафт(null)} />
       )}
+
+      {обучение && <ОбучениеКостей спокойно={!торговец} onГотово={() => setОбучение(false)} onПравила={() => { setОбучение(false); setПравила(true); }} />}
 
       {правила && (
         <Модалка onClose={() => setПравила(false)}>
