@@ -1156,3 +1156,20 @@ html, body { overflow-x: hidden; }
 .dice-3d-hint { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 236px); z-index: 2; text-align: center; pointer-events: none;
   font-size: 13px; font-weight: 800; color: rgba(255, 240, 210, .85); text-shadow: 0 1px 8px #000; animation: dice-3d-pulse 1.6s ease-in-out infinite; }
 @keyframes dice-3d-pulse { 50% { opacity: .45; } }
+
+/* КОСТИ: выбор — стикер «взята», замок особых костей, тренировка */
+.dcard-sticker { position: absolute; top: 5px; right: 5px; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 1px; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px;
+  background: linear-gradient(180deg, #5ef08a, #18a34a); color: #fff; font-size: 15px; font-weight: 900; line-height: 1; border: 2px solid #fff;
+  box-shadow: 0 3px 8px rgba(0,0,0,.55); transform: rotate(-10deg); animation: dcard-sticker .42s cubic-bezier(.3,1.7,.5,1) both; }
+.dcard-sticker small { font-size: 11px; font-weight: 900; }
+@keyframes dcard-sticker { 0% { transform: rotate(-40deg) scale(2.2); opacity: 0; } 100% { transform: rotate(-10deg) scale(1); opacity: 1; } }
+.dcard.taken { box-shadow: 0 10px 22px rgba(0,0,0,.6), 0 0 20px rgba(80,240,130,.45), inset 0 0 0 2px rgba(120,255,160,.9); }
+.dcard.locked .dcard-sprite, .dcard.locked .dcard-cube { filter: brightness(.12) saturate(0) drop-shadow(0 0 1px rgba(255,255,255,.4)); }
+.dcard.locked { --glow: rgba(150,80,255,.25); --rim: rgba(160,110,255,.45); }
+.dcard.locked .dcard-name { color: rgba(255,255,255,.75); }
+.dcard.locked .dcard-desc { font-size: 15px; font-weight: 900; letter-spacing: .2em; color: rgba(200,170,255,.45); margin-top: 8px; }
+.dcard-lock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(220,200,255,.9); filter: drop-shadow(0 2px 4px #000); }
+.dice-train { width: 38%; flex: none; background: rgba(255,255,255,.08); backdrop-filter: blur(4px); }
+.dice-throw:disabled { filter: grayscale(1) brightness(.55); box-shadow: none !important; }
+.dice-throw:disabled::after { display: none; }
+.dice-swap-hint { font-size: 11.5px; font-weight: 700; color: rgba(255,255,255,.5); }

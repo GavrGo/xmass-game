@@ -407,14 +407,16 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
     if (!счётСейчас) { текСчёта.needsUpdate = true; return; }
     const { сумма, нужно } = счётСейчас, хватает = нужно != null && сумма >= нужно;
     const цвет = хватает ? "#fff2b8" : тема.барьер;
-    const большое = String(сумма), малое = нужно != null ? ` / ${нужно}` : "";
-    c.font = "900 400px system-ui, -apple-system, sans-serif"; const w1 = c.measureText(большое).width;
-    c.font = "800 150px system-ui, -apple-system, sans-serif"; const w2 = c.measureText(малое).width;
-    const x0 = (W - w1 - w2) / 2, базовая = 410;
-    c.textBaseline = "alphabetic"; c.shadowColor = цвет; c.shadowBlur = 40;
-    c.font = "900 400px system-ui, -apple-system, sans-serif"; c.fillStyle = цвет; c.globalAlpha = 0.9; c.fillText(большое, x0, базовая);
-    c.shadowBlur = 0; c.lineWidth = 6; c.strokeStyle = "rgba(255,255,255,.55)"; c.strokeText(большое, x0, базовая);
-    c.font = "800 150px system-ui, -apple-system, sans-serif"; c.globalAlpha = 0.55; c.fillText(малое, x0 + w1, базовая);
+    const большое = String(сумма), малое = нужно != null ? `/${нужно}` : "";
+    // подогнать под ширину площадки: число и «/порог» вместе — во всю ширину (и не выше холста)
+    const шрифт = (px: number, вес: number) => `${вес} ${px}px system-ui, -apple-system, sans-serif`;
+    c.font = шрифт(100, 900); const w1 = c.measureText(большое).width;
+    c.font = шрифт(42, 800); const w2 = c.measureText(малое).width;
+    const k = Math.min((W * 0.96) / (w1 + w2 + 8), (H * 1.25) / 100);
+    const x0 = (W - (w1 + w2 + 8) * k) / 2, базовая = H / 2 + 36 * k;
+    c.textBaseline = "alphabetic"; c.shadowColor = цвет; c.shadowBlur = 50; c.fillStyle = цвет;
+    c.font = шрифт(100 * k, 900); c.globalAlpha = 0.9; c.fillText(большое, x0, базовая);
+    c.font = шрифт(42 * k, 800); c.globalAlpha = 0.5; c.fillText(малое, x0 + (w1 + 8) * k, базовая);
     c.globalAlpha = 1; текСчёта.needsUpdate = true;
   }
 
@@ -457,7 +459,8 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
     // туман — за площадкой: сама площадка чистая, стол уходит в темноту
     const туман = сцена.fog as THREE.Fog; туман.near = D * 1.05; туман.far = D * 1.75;
     const zc = (р.zT + р.zB) / 2, полДлины = (р.zB - р.zT) / 2;
-    const шТабло = р.bx * 2 * 0.78; табло.scale.set(шТабло, шТабло, 1); табло.position.set(0, 0.008, р.zT + Math.min(полДлины * 0.62, шТабло * 0.32 + 0.5));
+    // счёт — в нижней части площадки, во всю её ширину
+    const шТабло = р.bx * 2 * 0.98; табло.scale.set(шТабло, шТабло, 1); табло.position.set(0, 0.008, р.zB - Math.min(шТабло * 0.25, полДлины) - 0.05);
     лампа.position.set(0, 17, zc + 0.6); лампа.target.position.set(0, 0, zc);
     лампа.angle = Math.atan((Math.max(р.bx * 1.2, полДлины) * тема.уголЛампы) / 17);
     лампа.shadow.camera.far = 40;
@@ -996,7 +999,7 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
     // счёт на сукне: проявляется, при смене числа — толчок
     счётПоказ += ((счётСейчас ? 0.5 : 0) - счётПоказ) * Math.min(1, dt * 6);
     (табло.material as THREE.MeshBasicMaterial).opacity = счётПоказ; табло.visible = счётПоказ > 0.01;
-    const уд = Math.max(0, 1 - (тек - счётУд) / 380), шТ = р.bx * 2 * 0.78 * (1 + 0.12 * уд * уд);
+    const уд = Math.max(0, 1 - (тек - счётУд) / 380), шТ = р.bx * 2 * 0.98 * (1 + 0.06 * уд * уд);
     табло.scale.set(шТ, шТ, 1);
     // встряска камеры от взрыва
     const тряска = тек < тряскаДо ? тряскаСила * ((тряскаДо - тек) / 380) : 0;

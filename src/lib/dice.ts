@@ -8,9 +8,9 @@
 // перезайти посреди броска и бросить заново нельзя (не долетевшие кости при возврате выпадают случайно).
 //   dice:<json>        — бросок удачи  { t — время броска (серверное), s — шаг шкалы, m — материалы, v — грани (0 — не легла), r — перебросов осталось }
 //   dice-curse:<json>  — кости торговца { …то же, н — id выходки, на которую ставили, вн — её вид }
-import { ИВЕНТЫ } from "../config";
+import { ИВЕНТЫ, ЧЁРНЫЙ_РЫНОК } from "../config";
 import { сейчас, тестИвента, состояние, РАСПИСАНИЕ, type ВидНабега } from "./events";
-import { итог, выгодаИтога, бросить, type Материал, type Итог } from "../game/dice";
+import { итог, выгодаИтога, бросить, ОСОБЫЕ, type Материал, type Итог } from "../game/dice";
 import type { User } from "../types";
 
 const К = ИВЕНТЫ.кости;
@@ -33,7 +33,11 @@ export function идётБросокУдачи(): boolean {
   return сейчас() >= КОНЕЦ_МЕСТИ;
 }
 /** Какой вид костей сейчас открыт (null — никакой). */
-export const режимКостей = (): РежимКостей | null => (идутКостиТорговца() ? "торговец" : идётБросокУдачи() ? "удача" : null);
+export const режимКостей = (): РежимКостей | null => режимТеста() ?? (идутКостиТорговца() ? "торговец" : идётБросокУдачи() ? "удача" : null);
+// Тест из админки: открыть нужный вид костей прямо сейчас (до перезапуска приложения)
+const КЛЮЧ_РЕЖИМА = "100hp_dice_mode_test";
+function режимТеста(): РежимКостей | null { try { const р = sessionStorage.getItem(КЛЮЧ_РЕЖИМА); return р === "удача" || р === "торговец" ? р : null; } catch { return null; } }
+export const задатьРежимТеста = (р: РежимКостей | null) => { try { if (р) sessionStorage.setItem(КЛЮЧ_РЕЖИМА, р); else sessionStorage.removeItem(КЛЮЧ_РЕЖИМА); } catch { /* нет */ } };
 /** Открыт хоть какой-то вид. */
 export const идутКости = () => режимКостей() !== null;
 
@@ -41,6 +45,22 @@ export const идутКости = () => режимКостей() !== null;
 const КЛЮЧ_3D = "100hp_dice_3d";
 export const костиВ3D = () => { try { return localStorage.getItem(КЛЮЧ_3D) === "1"; } catch { return false; } };
 export const задатьКостиВ3D = (да: boolean) => { try { if (да) localStorage.setItem(КЛЮЧ_3D, "1"); else localStorage.removeItem(КЛЮЧ_3D); } catch { /* нет */ } };
+// Особые кости: покупаются на чёрном рынке ("die:<id>" в users.artifacts); для теста в админке — все открыты на этом устройстве
+export const ПРЕФИКС_КОСТИ = "die:";
+const КЛЮЧ_ОСОБЫХ = "100hp_dice_special_all";
+export const всеОсобыеОткрыты = () => { try { return localStorage.getItem(КЛЮЧ_ОСОБЫХ) === "1"; } catch { return false; } };
+export const задатьВсеОсобыеОткрыты = (да: boolean) => { try { if (да) localStorage.setItem(КЛЮЧ_ОСОБЫХ, "1"); else localStorage.removeItem(КЛЮЧ_ОСОБЫХ); } catch { /* нет */ } };
+export const купленныеКости = (artifacts: string[] | null | undefined): string[] =>
+  (artifacts ?? []).filter((a) => a.startsWith(ПРЕФИКС_КОСТИ)).map((a) => a.slice(ПРЕФИКС_КОСТИ.length));
+/** Какие особые кости игроку открыты. */
+export const открытыеОсобые = (artifacts: string[] | null | undefined): Материал[] =>
+  всеОсобыеОткрыты() ? [...ОСОБЫЕ] : ОСОБЫЕ.filter((id) => купленныеКости(artifacts).includes(id));
+/** Цена особой кости: доля хэпэшек игрока (не меньше минимума, не больше потолка). */
+export function ценаКости(id: string, хэпэшки: number, наценка: (n: number) => number = (n) => n): number {
+  const к = ЧЁРНЫЙ_РЫНОК.кости, потолок = Math.floor(хэпэшки * к.потолок);
+  const база = Math.max(к.минимум, Math.round(хэпэшки * (к.доля[id] ?? к.потолок)));
+  return Math.max(1, Math.min(потолок, наценка(база)));
+}
 
 export function бросокИгрока(u: Pick<User, "artifacts"> | null | undefined, режим: РежимКостей = "удача"): Бросок | null {
   const с = u?.artifacts?.find((a) => a.startsWith(ПРЕФ[режим]));

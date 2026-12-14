@@ -20,7 +20,7 @@ import { getSafeTop } from "../lib/telegram";
 import { useИвенты, сейчас, состояние } from "../lib/events";
 import { свойстваМатериала, ОСОБЫЕ, МАТЕРИАЛЫ as ВСЕ_ОБЫЧНЫЕ, бросить, итог, сумма, шансы, type Материал, type Итог } from "../game/dice";
 import type { Стол } from "../lab/diceLab";
-import { костиВ3D, порогПроклятья, бросокИгрока, записатьБросок, можноПеребросить, доСледующего, осталосьДействия, режимКостей, полный, дозаполнить, шаг as шагБроска, type Бросок, type РежимКостей } from "../lib/dice";
+import { костиВ3D, открытыеОсобые, порогПроклятья, бросокИгрока, записатьБросок, можноПеребросить, доСледующего, осталосьДействия, режимКостей, полный, дозаполнить, шаг as шагБроска, type Бросок, type РежимКостей } from "../lib/dice";
 import { трясти, хаптикСерия, меньшеДвижения, useСчётчик } from "../lib/juice";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { useNoSwipes } from "../lib/useNoSwipes";
@@ -79,6 +79,10 @@ export default function Dice() {
   const [обучение, setОбучение] = useState(() => !обучениеПройдено()); // первый вход — обучение, потом по «Как играть?»
   const [подсказка, setПодсказка] = useState(true);
   const [счёт, setСчёт] = useState(0); // сумма легших костей во время броска
+  // Тренировка: бросок «понарошку» — в базу не пишется, награды нет; доступна всегда (и когда попытка часа потрачена)
+  const [тренировка, setТренировкаState] = useState(false);
+  const тренировкаRef = useRef(false);
+  const setТренировка = (да: boolean) => { тренировкаRef.current = да; setТренировкаState(да); };
   const счётRef = useRef(0);
 
   // Состояние костей — в ref (60 кадров в секунду без React); React перерисовывается, когда кость меняет место
@@ -162,6 +166,7 @@ export default function Dice() {
     бросок.current = null;
     if (трёхмерно) [0, 1, 2, 3].forEach((i) => стол3D.current?.положить(i, null));
     setВспышка(null);
+    setТренировка(false);
     setФаза("сбор");
     setДрафт({ i: 0, причина: "сбор" });
     перерисовать();
@@ -205,7 +210,7 @@ export default function Dice() {
       const б = бросок.current; if (!б || б.r <= 0) return;
       const нов: Бросок = { ...б, m: б.m.map((x, j) => (j === д.i ? м : x)), v: б.v.map((x, j) => (j === д.i ? 0 : x)), r: б.r - 1 };
       бросок.current = нов;
-      записатьБросок(change, нов, режим).catch(() => {});
+      if (!тренировкаRef.current) записатьБросок(change, нов, режим).catch(() => {});
       вРуку([д.i], м);
       return;
     }
@@ -234,15 +239,17 @@ export default function Dice() {
     перерисовать();
   }
 
-  const броситьКости = () => {
-    if (фазаRef.current !== "ставка" || !user || режимКостей() !== режим || доСледующего(бросокИгрока(user, режим)) > 0) return;
+  const броситьКости = (трен = false) => {
+    if (фазаRef.current !== "ставка" || !user || режимКостей() !== режим) return;
+    if (!трен && доСледующего(бросокИгрока(user, режим)) > 0) return;
     if (!кости.current.every((к) => к.м)) return;
     // кости торговца: ставка — выходка, что идёт прямо сейчас
     const н = торговец ? состояние().набег : null;
-    if (торговец && !н) return;
+    if (торговец && !н && !трен) return;
     const нов: Бросок = { t: Math.round(сейчас()), s: торговец ? 0 : s, m: кости.current.map((к) => к.м!), v: [0, 0, 0, 0], r: К.перебросов, ...(н ? { н: н.id, вн: н.вид } : {}) };
     бросок.current = нов;
-    записатьБросок(change, нов, режим).catch(() => {});
+    setТренировка(трен);
+    if (!трен) записатьБросок(change, нов, режим).catch(() => {});
     хаптик("medium");
     вРуку([0, 1, 2, 3]);
   };
@@ -331,7 +338,7 @@ export default function Dice() {
     const v = кости.current.map((к) => к.знач);
     const нов: Бросок = { ...б, v, m: кости.current.map((к) => к.м!) };
     бросок.current = нов;
-    записатьБросок(change, нов, режим).catch(() => {});
+    if (!тренировкаRef.current) записатьБросок(change, нов, режим).catch(() => {});
     const и = итог(v, шагБроска(нов).порог);
     setВспышка({ вид: и, k: Date.now() });
     if (и === "успех") { хаптикУведомление("success"); хаптикСерия(["medium", "heavy", "light"], 120); }
@@ -342,8 +349,15 @@ export default function Dice() {
   const оставить = () => {
     const б = бросок.current; if (!б) return;
     const нов = { ...б, r: 0 }; бросок.current = нов;
-    записатьБросок(change, нов, режим).catch(() => {});
+    if (!тренировкаRef.current) записатьБросок(change, нов, режим).catch(() => {});
     перерисовать();
+  };
+  /** После тренировки — снова к ставке с теми же костями. */
+  const кСтавке = () => {
+    бросок.current = null; setТренировка(false); setВспышка(null);
+    if (трёхмерно) { стол3D.current?.вЛоток([0, 1, 2, 3]); кости.current.forEach((к) => Object.assign(к, { где: "рука", покой: true })); проверить3D(); }
+    else кости.current.forEach((к, i) => уронить(i, к.м!));
+    setФаза("ставка"); перерисовать();
   };
 
   const тапКостиRef = useRef<(i: number) => void>(() => {});
@@ -534,6 +548,7 @@ export default function Dice() {
   const счётчик = useСчётчик(вспышка?.вид === "успех" ? бонусПроц : 0, { мс: 900, задержка: 200 });
   const ждать = доСледующего(б);
   const броскаИдёт = фаза === "бросок";
+  const потрачено = !!user && доСледующего(бросокИгрока(user, режим)) > 0; // попытка часа потрачена — в зачёт нельзя, тренировка можно
 
   return (
     <div className={`dice-screen ${торговец ? "" : "dice-calm"} ${трёхмерно ? "dice-3d" : ""}`} style={броскаИдёт ? { overflow: "hidden" } : undefined}>
@@ -569,19 +584,24 @@ export default function Dice() {
         <div className={трёхмерно && фаза === "ставка" ? "dice-3d-bottom" : ""}>
         {фаза === "ставка" && торговец && (
           <div className="dice-panel dice-pop mt-6 text-center">
+            <div className="dice-swap-hint mb-2">{ТК.заменить}</div>
             <div className="text-[12px] font-bold uppercase tracking-wider text-white/45">{ТР.ставка}</div>
             <div className="dice-raid mt-1">{набег ? имяВыходки(набег.вид) : ТР.нетВыходки}</div>
             <div className="mt-4 flex justify-between text-[12px] font-bold">
               <span className="text-white/60">{ТК.нужно(ш.порог)}</span>
               {шанс && <span className="text-rose-200/80">{ТК.шанс(Math.round(шанс.успех * 100))}</span>}
             </div>
-            <button className="dice-throw mt-5" disabled={!набег} onClick={броситьКости}>{ТК.бросить}</button>
+            <div className="mt-5 flex gap-2">
+              <button className="dice-ghost dice-train" onClick={() => броситьКости(true)}>{ТК.тренировка}</button>
+              <button className="dice-throw flex-1" disabled={!набег || потрачено} onClick={() => броситьКости()}>{ТК.бросить}</button>
+            </div>
             <div className="mt-2.5 text-[11px] leading-snug text-white/40">{ТР.риск(Math.round(К.торговец.усилениеКраха * 100 - 100))}</div>
           </div>
         )}
 
         {фаза === "ставка" && !торговец && (
           <div className="dice-panel dice-pop mt-6 text-center">
+            <div className="dice-swap-hint mb-2">{ТК.заменить}</div>
             <div className="dice-reward">{ТК.награда(Math.round(ш.бонус * 100))}</div>
             <div className="mt-1 text-[12px] text-white/50">{ТК.наЧас}</div>
             <input type="range" min={0} max={К.шкала.length - 1} step={1} value={s} className="dice-range mt-5"
@@ -590,8 +610,11 @@ export default function Dice() {
               <span className="text-white/60">{ТК.нужно(ш.порог)}</span>
               {шанс && <span className="text-rose-200/80">{ТК.шанс(Math.round(шанс.успех * 100))}</span>}
             </div>
-            <button className="dice-throw mt-5" onClick={броситьКости}>{ТК.бросить}</button>
-            <div className="mt-2.5 text-[11px] text-white/35">{ТК.разВЧас}</div>
+            <div className="mt-5 flex gap-2">
+              <button className="dice-ghost dice-train" onClick={() => броситьКости(true)}>{ТК.тренировка}</button>
+              <button className="dice-throw flex-1" disabled={потрачено} onClick={() => броситьКости()}>{ТК.бросить}</button>
+            </div>
+            <div className="mt-2.5 text-[11px] text-white/35">{потрачено ? ТК.ждать(мм(доСледующего(бросокИгрока(user, режим)))) : ТК.разВЧас}</div>
           </div>
         )}
         </div>
@@ -601,19 +624,27 @@ export default function Dice() {
           <div className="dice-panel mt-6 text-center">
             <div key={вспышка?.k ?? 0} className="dice-pop">
               <div className="dice-sum">{сумма(б.v)}<span className="ml-1.5 text-xl text-white/35">/ {шагБроска(б).порог}</span></div>
-              {итогБр === "успех" && <><div className="dice-win-text mt-2 text-xl font-black">{торговец ? ТР.снята : ТК.успех}</div><div className="mt-1 text-sm font-bold text-amber-100/90">{торговец ? ТР.снятаПодпись(имяВыходки(б.вн)) : ТК.успехПодпись(вспышка?.вид === "успех" ? счётчик : бонусПроц)}</div></>}
+              {тренировка && <div className="mt-1 text-[12px] font-black uppercase tracking-wider text-sky-200/80">{ТК.тренировкаИтог}</div>}
+              {итогБр === "успех" && тренировка && <div className="dice-win-text mt-2 text-xl font-black">{ТК.успех}</div>}
+              {итогБр === "успех" && !тренировка && <><div className="dice-win-text mt-2 text-xl font-black">{торговец ? ТР.снята : ТК.успех}</div><div className="mt-1 text-sm font-bold text-amber-100/90">{торговец ? ТР.снятаПодпись(имяВыходки(б.вн)) : ТК.успехПодпись(вспышка?.вид === "успех" ? счётчик : бонусПроц)}</div></>}
               {итогБр === "провал" && <div className="mt-2 text-xl font-black text-white/80">{ТК.провал}</div>}
-              {итогБр === "крах" && <><div className="dice-crit-text mt-2 text-2xl font-black">{ТК.крах}</div><div className="mt-1 text-sm font-bold text-rose-200">{торговец ? (б.r > 0 ? ТР.крахМожно : ТР.крахПодпись(имяВыходки(б.вн), Math.round(К.торговец.усилениеКраха * 100 - 100))) : ТК.крахПодпись(Math.round(К.штрафКраха * 100))}</div></>}
+              {итогБр === "крах" && тренировка && <div className="dice-crit-text mt-2 text-2xl font-black">{ТК.крах}</div>}
+              {итогБр === "крах" && !тренировка && <><div className="dice-crit-text mt-2 text-2xl font-black">{ТК.крах}</div><div className="mt-1 text-sm font-bold text-rose-200">{торговец ? (б.r > 0 ? ТР.крахМожно : ТР.крахПодпись(имяВыходки(б.вн), Math.round(К.торговец.усилениеКраха * 100 - 100))) : ТК.крахПодпись(Math.round(К.штрафКраха * 100))}</div></>}
             </div>
             {можноПеребросить(б) ? (
               <div className={трёхмерно ? "mt-2 space-y-2" : "mt-5 space-y-3"}>
                 <div className="text-[13px] font-bold text-amber-100/90">{ТК.перебросов(б.r)}</div>
                 <button className="dice-ghost" onClick={оставить}>{ТК.забрать}</button>
               </div>
+            ) : тренировка ? (
+              <div className="mt-3 flex items-center gap-2 [&>*]:flex-1">
+                <button className="dice-throw" onClick={кСтавке}>{ТК.кСтавке}</button>
+                <button className="dice-ghost" onClick={() => navigate(куда)}>{торговец ? ТР.вОбменник : ТК.кМиниИграм}</button>
+              </div>
             ) : (
               <div className={трёхмерно ? "mt-3 flex items-center gap-2 [&>*]:flex-1" : "mt-5 space-y-3"}>
                 {ждать > 0
-                  ? <div className="text-[12px] text-white/45">{ТК.ждать(мм(ждать))}</div>
+                  ? <><div className="text-[12px] text-white/45">{ТК.ждать(мм(ждать))}</div><button className="dice-ghost" onClick={начатьСбор}>{ТК.тренировка}</button></>
                   : <button className="dice-throw" onClick={начатьСбор}>{ТК.снова}</button>}
                 <button className="dice-ghost" onClick={() => navigate(куда)}>{торговец ? ТР.вОбменник : ТК.кМиниИграм}</button>
               </div>
@@ -650,11 +681,13 @@ export default function Dice() {
           спокойно={!торговец}
           спрайты={спрайты}
           особые={трёхмерно}
+          закрыты={трёхмерно ? ОСОБЫЕ.filter((м) => !открытыеОсобые(user?.artifacts).includes(м)) : []}
+          выбраны={драфт.причина === "сбор" ? кости.current.map((к) => к.м) : []}
           onВыбор={выбранМатериал}
           onОтмена={драфт.причина === "сбор" ? undefined : () => setДрафт(null)} />
       )}
 
-      {обучение && <ОбучениеКостей спокойно={!торговец} onГотово={() => setОбучение(false)} onПравила={() => { setОбучение(false); setПравила(true); }} />}
+      {обучение && (!трёхмерно || спрайты?.emerald) && <ОбучениеКостей спокойно={!торговец} спрайты={трёхмерно ? спрайты : null} onГотово={() => setОбучение(false)} onПравила={() => { setОбучение(false); setПравила(true); }} />}
 
       {правила && (
         <Модалка onClose={() => setПравила(false)}>

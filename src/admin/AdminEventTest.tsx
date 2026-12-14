@@ -1,9 +1,9 @@
 // Админка, вкладка «События»: все события по расписанию в одном списке — статус, даты, тест для себя
 // (только это устройство) и то, что относится к событию: казна у налога и розыгрыша, проклятья и престиж у «Мести торговца».
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { РАСПИСАНИЕ, тестИвента, задатьТест, сейчас, ВИДЫ_НАБЕГОВ, type IdИвента, type ВидНабега, type Ивент } from "../lib/events";
-import { порогПроклятья, костиВ3D, задатьКостиВ3D } from "../lib/dice";
+import { порогПроклятья, костиВ3D, задатьКостиВ3D, задатьРежимТеста, всеОсобыеОткрыты, задатьВсеОсобыеОткрыты } from "../lib/dice";
 import { Т } from "../texts";
 import { useUser } from "../store/UserContext";
 import КазнаАдмина from "./AdminTreasury";
@@ -16,6 +16,8 @@ const ЦВЕТ = { прошло: "bg-white/10 text-white/45", идёт: "bg-emer
 
 export default function ТестИвентов() {
   const [кости3D, setКости3D] = useState(костиВ3D);
+  const [всеОсобые, setВсеОсобые] = useState(всеОсобыеОткрыты);
+  const navigate = useNavigate();
   const { change } = useUser();
   // Залог хранится в профиле (artifacts): сбросить, чтобы снова увидеть печать и окно «Залог»
   const сброситьЗалог = () => change({}, (u: any) => ({ artifacts: (u.artifacts ?? []).filter((a: string) => !/^seal(-base|-free)?:angry-merchant:/.test(a)) })).catch(() => {});
@@ -39,6 +41,13 @@ export default function ТестИвентов() {
         <Link to="/lab/dice3d" className="block flex-1 rounded-xl bg-amber-500/20 p-2.5 text-center text-xs font-bold text-amber-200">🎲 {Т.стендКубика.кнопка}</Link>
         <button onClick={() => { задатьКостиВ3D(!кости3D); setКости3D(!кости3D); }}
           className={`flex-1 rounded-xl p-2.5 text-xs font-bold ${кости3D ? "bg-emerald-500/30 text-emerald-200" : "bg-white/10 text-white/70"}`}>{Т.стендКубика.вИгре(кости3D)}</button>
+      </div>
+      {/* кости — открыть нужный вид прямо сейчас (до перезапуска приложения), не трогая события */}
+      <div className="mb-3 flex gap-2">
+        <button onClick={() => { задатьРежимТеста("удача"); navigate("/games/dice"); }} className="flex-1 rounded-xl bg-emerald-500/20 p-2.5 text-xs font-bold text-emerald-200">{Т.стендКубика.удача}</button>
+        <button onClick={() => { задатьРежимТеста("торговец"); navigate("/games/dice"); }} className="flex-1 rounded-xl bg-red-500/20 p-2.5 text-xs font-bold text-red-200">{Т.стендКубика.торговец}</button>
+        <button onClick={() => { задатьВсеОсобыеОткрыты(!всеОсобые); setВсеОсобые(!всеОсобые); }}
+          className={`flex-1 rounded-xl p-2.5 text-xs font-bold ${всеОсобые ? "bg-purple-500/30 text-purple-200" : "bg-white/10 text-white/70"}`}>{Т.стендКубика.всеОсобые(всеОсобые)}</button>
       </div>
       <p className="mb-3 px-1 text-[11px] text-white/45">{ТТ.подсказка}</p>
 

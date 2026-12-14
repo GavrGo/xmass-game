@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { Т } from "../texts";
 import { поворотГрани, type Материал } from "../game/dice";
-import { Кубик, тени, надпись } from "./DiceParts";
+import { Кубик, КадрСпрайта, тени, надпись } from "./DiceParts";
 import { хаптик } from "../lib/haptic";
 import { меньшеДвижения } from "../lib/juice";
 
@@ -168,15 +168,25 @@ function перебросить(с: Сцена, i: number) {
 }
 
 // ---------- Отрисовка кости ----------
+// 3D-стол: кость — кадры настоящей 3D-кости (спрайт), без CSS-кубика из 6 граней (тот тормозит)
+let спрайтыОбучения: Record<string, string> | null = null;
 function Кость({ d }: { d: ДК }) {
   const грани = useRef<(HTMLDivElement | null)[]>([]);
+  const спрайт = спрайтыОбучения?.[d.м];
   useLayoutEffect(() => {
+    if (спрайт) return;
     тени(d.rx, d.ry, d.rz).forEach((т, j) => грани.current[j]?.style.setProperty("--shade", т.toFixed(2)));
   });
   const подъём = d.где === "палец" ? 14 : d.h, масштаб = 1 + подъём / 220;
+  const тень = <div className="dob-shadow" style={{ transform: `translate(${d.x - S / 2}px, ${d.y - S / 2 + 4}px) scale(${1 - Math.min(0.5, подъём / 160)})`, opacity: d.где === "палец" ? 0.25 : 0.5 }} />;
+  if (спрайт) {
+    const s = S * 1.5;
+    return <>{тень}<КадрСпрайта src={спрайт} s={s} кадр={((d.rx + d.ry * 0.6) / 360) * 96} className={d.свет ? "dob-glow" : ""}
+      style={{ position: "absolute", left: 0, top: 0, transform: `translate3d(${d.x - s / 2}px, ${d.y - s / 2 - подъём * 0.7}px, 0) scale(${масштаб}) rotateZ(${d.rz * 0.3}deg)` }} /></>;
+  }
   return (
     <>
-      <div className="dob-shadow" style={{ transform: `translate(${d.x - S / 2}px, ${d.y - S / 2 + 4}px) scale(${1 - Math.min(0.5, подъём / 160)})`, opacity: d.где === "палец" ? 0.25 : 0.5 }} />
+      {тень}
       <Кубик м={d.м} s={S} className={d.свет ? "dob-glow" : ""} refГрани={(j, эл) => { грани.current[j] = эл; }}
         style={{ transform: `translate3d(${d.x - S / 2}px, ${d.y - S / 2 - подъём * 0.7}px, 0) scale(${масштаб}) rotateZ(${d.rz}deg) rotateX(${d.rx}deg) rotateY(${d.ry}deg)` }} />
     </>
@@ -190,7 +200,8 @@ function шагиФизики(с: Сцена, dt: number) {
   for (let i = 0; i < n; i++) шагФизики(с, dt / n);
 }
 
-export default function ОбучениеКостей({ спокойно, onГотово, onПравила }: { спокойно: boolean; onГотово: () => void; onПравила: () => void }) {
+export default function ОбучениеКостей({ спокойно, спрайты = null, onГотово, onПравила }: { спокойно: boolean; спрайты?: Record<string, string> | null; onГотово: () => void; onПравила: () => void }) {
+  спрайтыОбучения = спрайты;
   const [шаг, setШаг] = useState(0);
   const сц = useRef<Сцена>(новаяСцена(0));
   const [, обновить] = useReducer((x: number) => x + 1, 0);
@@ -299,7 +310,7 @@ export default function ОбучениеКостей({ спокойно, onГо�
             <div className="dob-tray" style={{ top: СТОЛ + 10 }}>{шаг > 0 && шаг < 3 && <span>{ТО.рука}</span>}</div>
             {шаг === 0 && КАРТЫ.map((м, i) => (
               <div key={м} className={`dob-mcard dob-mcard-${м} ${с.тапКарты === i ? "tap" : ""}`} style={{ left: W / 2 + (i - 1) * 84 - 34, top: 70 - 44 }}>
-                <Кубик м={м} s={26} className="dob-mcube" />
+                {спрайты?.[м] ? <КадрСпрайта src={спрайты[м]} s={34} кадр={10} /> : <Кубик м={м} s={26} className="dob-mcube" />}
                 <span>{Т.кости.материалы[м].название}</span>
               </div>
             ))}

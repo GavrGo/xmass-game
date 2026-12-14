@@ -12,6 +12,8 @@ import { Иконка, Картинка } from "./Icon";
 import Искры from "./Sparks";
 import { сНаценкой, useНабег } from "../lib/merchant";
 import { ЦенаСНаценкой } from "./MerchantSeal";
+import { ОСОБЫЕ } from "../game/dice";
+import { костиВ3D, купленныеКости, ценаКости, ПРЕФИКС_КОСТИ } from "../lib/dice";
 
 const ТЧ = Т.чёрныйРынок;
 
@@ -24,6 +26,7 @@ export default function ЧёрныйРынок() {
   const [ошибка, setОшибка] = useState("");
   const [новый, setНовый] = useState<КлючАртефакта | null>(null);
   const [новаяКарта, setНоваяКарта] = useState<ИдБуста | null>(null);
+  const [новыйКубик, setНовыйКубик] = useState<string | null>(null);
   if (!user) return null;
 
   const купить = async (ключ: КлючАртефакта) => {
@@ -35,6 +38,25 @@ export default function ЧёрныйРынок() {
       await change({ hearts: -цена }, { artifacts: [...(user.artifacts ?? []), ключ] });
       setНовый(ключ);
       звук.sfx("прокачка"); // ← куплен товар с чёрного рынка
+      хаптик("medium");
+    } catch (e: any) {
+      setОшибка(ТЧ.ошибка(e?.message ?? ""));
+      звук.sfx("ошибка");
+    }
+    setЗанят(false);
+  };
+
+  // Особые кости — только для 3D-стола (пока он включается в админке), цена — доля хэпэшек игрока
+  const костиКуплены = купленныеКости(user.artifacts);
+  const купитьКость = async (id: string) => {
+    const цена = ценаКости(id, user.hearts, сНаценкой);
+    if (занят || костиКуплены.includes(id) || user.hearts < цена) return;
+    setЗанят(true);
+    setОшибка("");
+    try {
+      await change({ hearts: -цена }, { artifacts: [...(user.artifacts ?? []), ПРЕФИКС_КОСТИ + id] });
+      setНовыйКубик(id);
+      звук.sfx("прокачка");
       хаптик("medium");
     } catch (e: any) {
       setОшибка(ТЧ.ошибка(e?.message ?? ""));
@@ -109,6 +131,36 @@ export default function ЧёрныйРынок() {
               </div>
             );
           })}
+
+          {костиВ3D() && <>
+            <div className="mt-2 px-1">
+              <div className="bm-title text-sm font-extrabold tracking-wide">{ТЧ.костиЗаголовок}</div>
+              <div className="text-[11px] leading-snug text-purple-200/60">{ТЧ.костиПодпись}</div>
+            </div>
+            {ОСОБЫЕ.map((id) => {
+              const цена = ценаКости(id, user.hearts, сНаценкой);
+              const есть = костиКуплены.includes(id);
+              const т = Т.кости.материалы[id];
+              return (
+                <div key={id} className={`relative flex items-center gap-3 rounded-2xl border bg-black/40 p-3 ${новыйКубик === id ? "bm-bought border-amber-300/60" : "border-purple-400/20"}`}>
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-purple-900/30 text-3xl ring-1 ring-purple-300/20">{ТЧ.кости[id]?.значок ?? "🎲"}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold leading-tight">{т.название}</div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-purple-100/60">{т.описание}</p>
+                  </div>
+                  {есть ? (
+                    <span className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-purple-200">{ТЧ.куплено}</span>
+                  ) : (
+                    <button onClick={() => купитьКость(id)} disabled={занят || user.hearts < цена}
+                      className="btn bm-buy flex shrink-0 items-center gap-1.5 !rounded-xl !px-3 !py-2 text-sm disabled:opacity-35 disabled:saturate-0 disabled:shadow-none">
+                      <Иконка имя="хэпэшки" размер={16} />
+                      {цена}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </>}
 
           <div className="mt-2 px-1">
             <div className="bm-title text-sm font-extrabold tracking-wide">{ТЧ.картыЗаголовок}</div>
