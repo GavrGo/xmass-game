@@ -1,7 +1,7 @@
 // Бой с торговцем (/games/merchant): лавка проклятий (колода за очки проклятий) и пошаговый бой на картах.
 // Логика — src/game/merchantFight.ts, состояние и награды — src/lib/fight.ts, числа — ПРОКЛЯТЫЕ.бой / ПРОКЛЯТЫЕ.карты,
 // тексты — Т.бой, стили — «БОЙ С ТОРГОВЦЕМ» в src/index.css.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { Т } from "../texts";
@@ -156,6 +156,48 @@ function НамерениеВид({ н, б }: { н: Намерение; б: Бо
 
 type Цифра = { id: number; кто: "игрок" | "торг"; текст: string; класс: string };
 
+// ===== Анимации руки (в духе Balatro / Slay the Spire) =====
+// Числа анимаций — ПРОКЛЯТЫЕ.бой.анимация в config.
+const А = () => ПРОКЛЯТЫЕ.бой.анимация;
+let следующийКлюч = 0;
+/** Ключи карт руки: те же карты сохраняют ключ (не пересдаются), новые — получают новый (прилетают из колоды). */
+function ключиРуки(было: { рука: string[]; ключи: string[]; ход: number } | null, рука: string[], ход: number): string[] {
+  if (!было || было.ход !== ход) return рука.map(() => `k${++следующийКлюч}`);
+  const res: string[] = []; let j = 0;
+  for (const id of рука) {
+    let k = j;
+    while (k < было.рука.length && было.рука[k] !== id) k++;
+    if (k < было.рука.length) { res.push(было.ключи[k]); j = k + 1; } else res.push(`k${++следующийКлюч}`);
+  }
+  return res;
+}
+/** Карта бьёт по торговцу (летит в него) или на себя (уходит в игрока). */
+const картаАтаки = (id: string) => { const к = карта(id); return !!(к.урон || к.яд || к.слабость); };
+const центр = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight / 2 }; };
+
+/** Карта в веере руки: прилетает из колоды при появлении, плавно переезжает при перестройке веера. */
+function КартаВРуке({ ключ, x, y, угол, задержка, колода, регистрация, children }: {
+  ключ: string; x: number; y: number; угол: number; задержка: number; колода: React.RefObject<HTMLDivElement>;
+  регистрация: (ключ: string, el: HTMLDivElement | null) => void; children: React.ReactNode;
+}) {
+  const внутр = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = внутр.current; if (!el) return;
+    const к = центр(колода.current), я = центр(el);
+    el.animate([
+      { transform: `translate(${к.x - я.x}px, ${к.y - я.y}px) rotate(-25deg) scale(.35)`, opacity: 0 },
+      { opacity: 1, offset: 0.25 },
+      { transform: "translate(0,0) rotate(0) scale(1.08)", offset: 0.8 },
+      { transform: "none", opacity: 1 },
+    ], { duration: А().раздача, delay: задержка, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
+  }, []);
+  return (
+    <div className="fhand-pos" style={{ transform: `translate(${x}px, ${y}px) rotate(${угол}deg)` }}>
+      <div ref={(el) => { (внутр as React.MutableRefObject<HTMLDivElement | null>).current = el; регистрация(ключ, el); }} className="fhand-card">{children}</div>
+    </div>
+  );
+}
+
 export default function MerchantFight() {
   const { user, change, telegramId } = useUser();
   const navigate = useNavigate();
@@ -172,6 +214,16 @@ export default function MerchantFight() {
   const [занято, setЗанято] = useState(false);
   const торгRef = useRef<HTMLDivElement>(null);
   const игрокRef = useRef<HTMLDivElement>(null);
+  const колодаRef = useRef<HTMLDivElement>(null);
+  const сбросRef = useRef<HTMLDivElement>(null);
+  const сценаRef = useRef<HTMLDivElement>(null);
+  const картыEl = useRef(new Map<string, HTMLDivElement>());
+  const рукаКлючи = useRef<{ рука: string[]; ключи: string[]; ход: number } | null>(null);
+  const бойRef = useRef<Бой | null>(null);
+  бойRef.current = бой;
+  const занятАнимацией = useRef(false);
+  const [скрыта, setСкрыта] = useState<string | null>(null); // карта, которая сейчас летит (в веере её нет)
+  const [удар, setУдар] = useState(0); // вспышка торговца при попадании
   const счёт = useRef(0);
   const записано = useRef(false);
 
@@ -215,19 +267,80 @@ export default function MerchantFight() {
     if (б.журнал.some((с) => с.кто === "игрок" && с.что === "урон" && с.n > 0)) { трясти(игрокRef.current, 8, 320); хаптик("heavy"); }
   };
 
-  const играть = (i: number) => {
-    if (!бой || ждём || !можноСыграть(бой, i)) { хаптик("light"); return; }
-    const нов = сыграть(бой, i);
+  /** Разыграть карту: выхватывается из веера, взлетает к центру, бьёт торговца (или уходит в игрока), улетает в сброс. */
+  const играть = (i: number, ключ: string) => {
+    const б = бойRef.current;
+    if (!б || ждём || занятАнимацией.current || б.итог || !можноСыграть(б, i)) { хаптик("light"); return; }
+    const el = картыEl.current.get(ключ);
+    const сцена = сценаRef.current;
+    const id = б.рука[i];
+    const нов = сыграть(б, i);
     хаптик("medium");
-    setБой(нов); показать(нов);
+    занятАнимацией.current = true;
+    const применить = () => {
+      setБой(нов); показать(нов); setСкрыта(null);
+      if (картаАтаки(id)) { setУдар((x) => x + 1); хаптик("heavy"); }
+      занятАнимацией.current = false;
+      // ходить больше нечем — ход заканчивается сам
+      if (!нов.итог && нов.рука.every((_, k) => !можноСыграть(нов, k))) setTimeout(() => ход(), А().паузаПередКонцом);
+    };
+    if (!el || !сцена) { применить(); return; }
+    const r = el.getBoundingClientRect();
+    const копия = el.cloneNode(true) as HTMLDivElement;
+    копия.className = "fhand-fly";
+    Object.assign(копия.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    сцена.appendChild(копия);
+    setСкрыта(ключ);
+    const сер = { x: innerWidth / 2 - (r.left + r.width / 2), y: innerHeight * 0.5 - (r.top + r.height / 2) };
+    const цель = картаАтаки(id) ? центр(торгRef.current) : центр(игрокRef.current);
+    const ц = { x: цель.x - (r.left + r.width / 2), y: цель.y - (r.top + r.height / 2) };
+    const сб = центр(сбросRef.current);
+    const с2 = { x: сб.x - (r.left + r.width / 2), y: сб.y - (r.top + r.height / 2) };
+    const t = А().розыгрыш;
+    const ан = копия.animate([
+      { transform: "translate(0,0) scale(1)", offset: 0 },
+      { transform: `translate(${сер.x * 0.3}px, ${-40}px) scale(1.25) rotate(-4deg)`, offset: 0.16 },
+      { transform: `translate(${сер.x}px, ${сер.y}px) scale(1.45) rotate(0)`, offset: 0.42 },
+      { transform: `translate(${сер.x}px, ${сер.y + 14}px) scale(1.5) rotate(0)`, offset: 0.52 },
+      картаАтаки(id)
+        ? { transform: `translate(${ц.x}px, ${ц.y}px) scale(.8) rotate(8deg)`, offset: 0.66, opacity: 1 }
+        : { transform: `translate(${ц.x}px, ${ц.y}px) scale(.6) rotate(0)`, offset: 0.66, opacity: 0.85 },
+      { transform: `translate(${(ц.x + с2.x) / 2}px, ${Math.min(ц.y, с2.y) - 40}px) scale(.45) rotate(90deg)`, offset: 0.84, opacity: 0.8 },
+      { transform: `translate(${с2.x}px, ${с2.y}px) scale(.2) rotate(180deg)`, offset: 1, opacity: 0 },
+    ], { duration: t, easing: "cubic-bezier(.45,.05,.4,1)", fill: "forwards" });
+    setTimeout(применить, t * 0.66);
+    ан.onfinish = () => копия.remove();
   };
+  /** Конец хода: оставшиеся карты веером улетают в сброс, торговец делает свой ход, потом сдаётся новая рука. */
   const ход = () => {
-    if (!бой || ждём || бой.итог) return;
+    const б = бойRef.current;
+    if (!б || б.итог || занятАнимацией.current) return;
+    занятАнимацией.current = true;
     setЖдём(true);
+    const сб = центр(сбросRef.current);
+    const карты = [...картыEl.current.values()];
+    карты.forEach((el, k) => {
+      const я = центр(el);
+      el.animate([
+        { transform: "none", opacity: 1 },
+        { transform: `translate(${(сб.x - я.x) * 0.4}px, -30px) rotate(${10 + k * 6}deg) scale(.9)`, offset: 0.35 },
+        { transform: `translate(${сб.x - я.x}px, ${сб.y - я.y}px) rotate(${120 + k * 20}deg) scale(.2)`, opacity: 0 },
+      ], { duration: А().сброс, delay: k * А().шагСброса, easing: "cubic-bezier(.5,0,.6,1)", fill: "forwards" });
+    });
+    const послеСброса = А().сброс + карты.length * А().шагСброса;
     setTimeout(() => {
-      setБой((б) => { if (!б) return б; const нов = конецХода(б); показать(нов); return нов; });
-      setЖдём(false);
-    }, 380);
+      const т = торгRef.current;
+      const атака = б.намерение.вид === "атака" || б.намерение.вид === "атакаБроня" || б.намерение.вид === "тяжёлая";
+      if (т && атака) т.animate([
+        { transform: "none" }, { transform: "translateY(-10px) scale(.97)", offset: 0.35 },
+        { transform: "translateY(46px) scale(1.12)", offset: 0.6 }, { transform: "none" },
+      ], { duration: А().торговец, easing: "ease-in-out" });
+      setTimeout(() => {
+        const нов = конецХода(бойRef.current!);
+        setБой(нов); показать(нов);
+        setTimeout(() => { setЖдём(false); занятАнимацией.current = false; }, А().раздача * 0.6 + нов.рука.length * А().шагРаздачи);
+      }, атака ? А().торговец * 0.6 : 200);
+    }, послеСброса);
   };
   const вБой = async () => {
     if (занято) return;
@@ -267,7 +380,8 @@ export default function MerchantFight() {
           {/* торговец */}
           <div className="relative mt-2 flex flex-col items-center px-4">
             <НамерениеВид н={бой.намерение} б={бой} />
-            <div ref={торгRef} className={`fight-merchant ${ждём ? "acting" : ""} ${т.hp <= 0 ? "dead" : ""}`}>
+            <div ref={торгRef} className={`fight-merchant ${т.hp <= 0 ? "dead" : ""}`}>
+              {удар > 0 && <span key={удар} className="fhit-flash" aria-hidden />}
               <img src={`/assets/characters/${АССЕТЫ.персонажи.обмен}`} alt="" draggable={false} />
               {цифры.filter((ц) => ц.кто === "торг").map((ц, k) => <span key={ц.id} className={`ffloat ${ц.класс}`} style={{ left: `${45 + ((k * 17) % 30) - 15}%` }}>{ц.текст}</span>)}
             </div>
@@ -294,19 +408,38 @@ export default function MerchantFight() {
             </div>
           </div>
 
-          {/* рука */}
-          <div className="fight-hand">
-            {бой.рука.map((id, i) => (
-              <div key={`${бой.ход}-${id}-${бой.рука.slice(0, i).filter((x) => x === id).length}`} className="fight-hand-slot" style={{ animationDelay: `${i * 50}ms` }}>
-                <Карта id={id} б={бой} w={Math.min(84, (window.innerWidth - 24) / Math.max(5, бой.рука.length) - 4)} тусклая={!можноСыграть(бой, i) || ждём} onClick={() => играть(i)} />
+          {/* рука — веером */}
+          {(() => {
+            const ключи = ключиРуки(рукаКлючи.current, бой.рука, бой.ход);
+            рукаКлючи.current = { рука: бой.рука, ключи, ход: бой.ход };
+            const живые = new Set(ключи);
+            for (const к of [...картыEl.current.keys()]) if (!живые.has(к)) картыEl.current.delete(к);
+            const видимые = ключи.map((к, i) => ({ к, i })).filter((x) => x.к !== скрыта);
+            const n = видимые.length;
+            const w = Math.min(92, innerWidth * 0.23);
+            const шаг = n > 1 ? Math.min(w * 0.9, (Math.min(innerWidth, 480) - 44 - w) / (n - 1)) : 0;
+            return (
+              <div className="fight-hand">
+                {видимые.map(({ к, i }, j) => {
+                  const о = j - (n - 1) / 2;
+                  return (
+                    <КартаВРуке key={к} ключ={к} колода={колодаRef} задержка={j * А().шагРаздачи}
+                      x={о * шаг} y={о * о * 3} угол={о * 3}
+                      регистрация={(ключ, el) => { if (el) картыEl.current.set(ключ, el); else картыEl.current.delete(ключ); }}>
+                      <Карта id={бой.рука[i]} б={бой} w={w} тусклая={!можноСыграть(бой, i) || ждём} onClick={() => играть(i, к)} />
+                    </КартаВРуке>
+                  );
+                })}
               </div>
-            ))}
-          </div>
+            );
+          })()}
           <div className="flex items-center gap-3 px-4 pb-5 pt-2">
+            <div ref={колодаRef} className="fpile" title={ТБ.добор(бой.добор.length)}><span>🂠</span><b>{бой.добор.length}</b></div>
             <div className="fight-energy"><b>{бой.энергия}</b><small>/{ПРОКЛЯТЫЕ.бой.энергия}</small></div>
-            <div className="text-[11px] leading-tight text-white/45">{ТБ.добор(бой.добор.length)}<br />{ТБ.сброс(бой.сброс.length)}</div>
-            <button className="fight-end ml-auto" disabled={ждём || !!бой.итог} onClick={ход}>{ТБ.конецХода}</button>
+            <div ref={сбросRef} className="fpile fpile-discard ml-auto" title={ТБ.сброс(бой.сброс.length)}><span>🂠</span><b>{бой.сброс.length}</b></div>
+            <button className="fight-end" disabled={ждём || !!бой.итог} onClick={ход}>{ТБ.конецХода}</button>
           </div>
+          <div ref={сценаRef} className="fhand-stage" aria-hidden />
         </div>
 
         {итог && (

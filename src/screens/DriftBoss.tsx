@@ -98,6 +98,50 @@ const hash = (n: number) => {
   return v - Math.floor(v);
 };
 const STAMP_HOLD = 2.4;
+
+// Проклятье: дорога за машиной рушится осколками (Voronoi fracture). Координаты осколка — (s, v):
+// s — номер сегмента трассы с дробной частью (сегмент ≈ 8 px), v — поперёк от -1 до 1 (≈ полширины дороги).
+// Семена раскиданы блоками по БЛОК сегментов; t — на каком обвале (номер сегмента) осколок падает.
+type Осколок = { p: [number, number][]; t: number; h: number };
+const БЛОК = 4;            // сегментов в блоке семян
+const СЕМЯН_В_БЛОКЕ = 3;
+const ЗОНА_ОБВАЛА = 8;     // сколько сегментов перед краем уже треснуло на осколки
+const ГЛУБИНА_ПАДЕНИЯ = 10; // за сколько сегментов обвала упавший осколок тонет совсем
+const ПОПЕРЁК = (55 / 8) ** 2; // v в 55 px, s в 8 px — метрика для честных (не вытянутых) осколков
+const семя = (b: number, k: number): [number, number] => [
+  (b + (k + 0.1 + 0.8 * hash(b * 5.13 + k * 1.7)) / СЕМЯН_В_БЛОКЕ) * БЛОК,
+  -0.85 + 1.7 * hash(b * 3.71 + k * 9.3 + 0.5),
+];
+const осколкиКэш = new Map<number, Осколок[]>();
+function осколкиБлока(b: number): Осколок[] {
+  const есть = осколкиКэш.get(b);
+  if (есть) return есть;
+  const соседи: [number, number][] = [];
+  for (let bb = b - 2; bb <= b + 2; bb++) for (let k = 0; k < СЕМЯН_В_БЛОКЕ; k++) соседи.push(семя(bb, k));
+  const res: Осколок[] = [];
+  for (let k = 0; k < СЕМЯН_В_БЛОКЕ; k++) {
+    const [ax, ay] = семя(b, k);
+    let p: [number, number][] = [[b * БЛОК - 8, -1], [b * БЛОК + 12, -1], [b * БЛОК + 12, 1], [b * БЛОК - 8, 1]];
+    for (const [bx, by] of соседи) {
+      if (bx === ax && by === ay) continue;
+      // остаётся полуплоскость ближе к своему семени
+      const mx = (ax + bx) / 2, my = (ay + by) / 2;
+      const f = (q: [number, number]) => (q[0] - mx) * (bx - ax) + (q[1] - my) * (by - ay) * ПОПЕРЁК;
+      const out: [number, number][] = [];
+      for (let i = 0; i < p.length; i++) {
+        const c = p[i], d = p[(i + 1) % p.length], fc = f(c), fd = f(d);
+        if (fc <= 0) out.push(c);
+        if ((fc <= 0) !== (fd <= 0)) { const t = fc / (fc - fd); out.push([c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t]); }
+      }
+      p = out;
+      if (p.length < 3) break;
+    }
+    if (p.length >= 3) res.push({ p, t: ax + (hash(b * 13.1 + k * 2.9) - 0.5) * 4, h: hash(b * 7.7 + k) });
+  }
+  if (осколкиКэш.size > 400) осколкиКэш.clear();
+  осколкиКэш.set(b, res);
+  return res;
+}
 const CHIP = new Image();
 CHIP.src = "/assets/icons/slot-chip.png";
 const WRENCH = new Image();
@@ -117,15 +161,16 @@ type Local = [number, number, number];
 type Face = { pts: [number, number][]; color: string; depth: number; vd: number[] };
 
 // проклятье: сгоревшая полицейская машина-заслон
+// сгоревшая машина, подсвеченная собственным огнём: крыша и бока в рыже-красных отсветах
 const BURNT_PAL: Palette = {
-  top: "#2a2422",
-  cabin: "#221c1b",
-  side: "#151111",
-  end: "#0e0b0b",
-  glass: "#0a0808",
-  stripe: "#3a2a24",
-  light: "#5a3a2a",
-  tail: "#3a0e0a",
+  top: "#6a3a26",
+  cabin: "#4e2a1e",
+  side: "#3a1e16",
+  end: "#2a1510",
+  glass: "#ff8a30",
+  stripe: "#a0441c",
+  light: "#ffb347",
+  tail: "#ff3a12",
 };
 
 const COP_PAL: Palette = {
@@ -456,12 +501,14 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
   };
   // проклятье: дорога позади обвалилась — рисуем её от точки обвала
   const rf = проклятыйЗаезд && !учебка ? Math.min(to, Math.max(from, g.обвал)) : from;
+  // целая дорога начинается за зоной осколков (там дорога рисуется кусками)
+  const rfs = проклятыйЗаезд && !учебка && g.обвал > from ? Math.min(to, rf + ЗОНА_ОБВАЛА) : rf;
   const roadPath = (dz: number) => {
     ctx.beginPath();
-    for (let i = rf; i < to; i++) {
+    for (let i = rfs; i < to; i++) {
       for (const arr of routesAt(i)) {
         addQuad(segQuad(arr, i, dz));
-        if (i > rf && bendsAt(arr, i)) addQuad(capQuad(arr[i], dz));
+        if (i > rfs && bendsAt(arr, i)) addQuad(capQuad(arr[i], dz));
       }
     }
   };
@@ -778,31 +825,53 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     }
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = "lighter";
-    for (let k = 0; k < 5; k++) {
-      const ox = (k - 2) * 4.5 * s;
-      const h = (12 + 9 * Math.abs(Math.sin(time * 9 + seed + k * 1.9))) * s * (k === 0 || k === 4 ? 0.65 : 1);
-      const w = 3.6 * s;
+    for (let k = 0; k < 7; k++) {
+      const ox = (k - 3) * 4 * s;
+      const h = (18 + 13 * Math.abs(Math.sin(time * 9 + seed + k * 1.9))) * s * (k === 0 || k === 6 ? 0.6 : 1);
+      const w = 4.2 * s;
       const tip = ox + h * 0.35 + Math.sin(time * 13 + k + seed) * w * 0.5;
       ctx.beginPath();
       ctx.moveTo(bx + ox - w, by);
       ctx.quadraticCurveTo(bx + ox - w + h * 0.15, by - h * 0.55, bx + tip, by - h);
       ctx.quadraticCurveTo(bx + ox + w + h * 0.15, by - h * 0.55, bx + ox + w, by);
       ctx.closePath();
-      ctx.fillStyle = k % 2 ? "rgba(255,110,25,0.65)" : "rgba(255,195,70,0.6)";
+      ctx.fillStyle = k % 2 ? "rgba(255,110,25,0.85)" : "rgba(255,200,80,0.8)";
+      ctx.fill();
+      // светлая сердцевина языка
+      ctx.beginPath();
+      ctx.moveTo(bx + ox - w * 0.45, by);
+      ctx.quadraticCurveTo(bx + ox + h * 0.1, by - h * 0.4, bx + ox + (tip - ox) * 0.6, by - h * 0.6);
+      ctx.quadraticCurveTo(bx + ox + w * 0.45 + h * 0.1, by - h * 0.3, bx + ox + w * 0.45, by);
+      ctx.fillStyle = "rgba(255,245,200,0.55)";
       ctx.fill();
     }
-    const grd = ctx.createRadialGradient(bx, by - 6 * s, 0, bx, by - 6 * s, 34 * s);
-    grd.addColorStop(0, "rgba(255,120,30,0.35)");
+    const мерц = 0.85 + 0.15 * Math.sin(time * 17 + seed * 9);
+    const grd = ctx.createRadialGradient(bx, by - 8 * s, 0, bx, by - 8 * s, 60 * s);
+    grd.addColorStop(0, `rgba(255,150,50,${(0.55 * мерц).toFixed(3)})`);
+    grd.addColorStop(0.4, `rgba(255,90,20,${(0.25 * мерц).toFixed(3)})`);
     grd.addColorStop(1, "rgba(255,60,0,0)");
     ctx.fillStyle = grd;
     ctx.beginPath();
-    ctx.arc(bx, by - 6 * s, 34 * s, 0, Math.PI * 2);
+    ctx.arc(bx, by - 8 * s, 60 * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalCompositeOperation = "source-over";
   };
 
   const drawPoliceCar = (pr: Prop) => {
     ctx.globalAlpha = alpha;
+    if (проклятыйЗаезд) {
+      // пятно света от огня на асфальте под машиной
+      const [gx, gy] = P(pr.x, pr.y, pr.lift);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.translate(gx, gy); ctx.scale(1, 0.55);
+      const пятно = ctx.createRadialGradient(0, 0, 0, 0, 0, 70 * s);
+      пятно.addColorStop(0, `rgba(255,110,30,${(0.45 + 0.08 * Math.sin(time * 15 + pr.idx)).toFixed(3)})`);
+      пятно.addColorStop(1, "rgba(255,60,0,0)");
+      ctx.fillStyle = пятно;
+      ctx.beginPath(); ctx.arc(0, 0, 70 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     drawVehicle({ x: pr.x, y: pr.y, z: pr.lift, h: policeAxis(pr.dir), roll: pr.tilt, pitch: 0, ground: pr.lift, air: false }, проклятыйЗаезд ? BURNT_PAL : COP_PAL, !проклятыйЗаезд);
     if (проклятыйЗаезд) горит(pr.x, pr.y, pr.lift + 9, pr.idx * 0.37);
   };
@@ -1047,24 +1116,60 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
   for (const c of g.cops) if (behindCop(c)) drawVehicle(c, COP_PAL, true);
 
   if (!учебка) {
-    // обломки обвалившейся дороги тонут в лаве
-    if (rf > from) {
-      for (let i = Math.max(from, rf - 6); i < rf; i++) {
-        const d = rf - i;
-        for (const arr of routesAt(i)) {
-          for (let k = 0; k < 3; k++) {
-            const u = 0.2 + 0.6 * hash(i * 3 + k);
-            const v = -0.8 + 1.6 * hash(i * 7 + k * 3);
-            const sz = (0.18 + 0.12 * hash(i + k * 11)) * (1 - d / 7);
-            const z = -WALL_H - d * 3.5;
-            const q = [segPoint(arr, i, u - sz, v - sz * 2, z), segPoint(arr, i, u + sz, v - sz * 2, z), segPoint(arr, i, u + sz, v + sz * 2, z), segPoint(arr, i, u - sz, v + sz * 2, z)];
-            ctx.globalAlpha = alpha * (1 - d / 7);
-            poly(q, "#1d1210");
-          }
+    // зона обвала: дорога трескается на осколки, они по одному проваливаются в лаву
+    const осколки: { arr: Pt[]; о: Осколок; d: number }[] = [];
+    if (rfs > rf) {
+      for (let b = Math.floor((rf - ГЛУБИНА_ПАДЕНИЯ - 6) / БЛОК); b <= Math.floor((rfs + 4) / БЛОК); b++) {
+        const j = Math.max(0, Math.min(to - 1, b * БЛОК));
+        for (const о of осколкиБлока(b)) {
+          const d = rf - о.t; // >0 — сколько сегментов назад упал
+          if (d > ГЛУБИНА_ПАДЕНИЯ) continue;
+          for (const arr of routesAt(j)) осколки.push({ arr, о, d });
         }
       }
-      ctx.globalAlpha = alpha;
     }
+    const точка = (arr: Pt[], q: [number, number], dz: number) => {
+      const i = Math.max(0, Math.min(arr.length - 2, Math.floor(q[0])));
+      return segPoint(arr, i, q[0] - i, q[1], dz);
+    };
+    const контур = (arr: Pt[], p: [number, number][], dz: number) => {
+      const out: [number, number][] = [];
+      for (let k = 0; k < p.length; k++) {
+        const a = p[k], b = p[(k + 1) % p.length];
+        const n = Math.max(1, Math.ceil(Math.abs(b[0] - a[0]) / 0.3));
+        for (let m = 0; m < n; m++) out.push(точка(arr, [a[0] + (b[0] - a[0]) * m / n, a[1] + (b[1] - a[1]) * m / n], dz));
+      }
+      return out;
+    };
+    // упавшие — тонут, тускнеют и наклоняются
+    for (const { arr, о, d } of осколки) {
+      if (d <= 0) continue;
+      const k = d / ГЛУБИНА_ПАДЕНИЯ;
+      const z = -WALL_H - d * d * 0.7 - d * 2;
+      ctx.globalAlpha = alpha * (1 - k);
+      poly(контур(arr, о.p, z - WALL_H), "#120806");
+      poly(контур(arr, о.p, z), `rgb(${Math.round(42 + 120 * (1 - k) * о.h)},${Math.round(30 + 20 * (1 - k))},${Math.round(30 - 10 * k)})`);
+    }
+    ctx.globalAlpha = alpha;
+    // целые — боковина и асфальт, у самого края — раскалённые трещины
+    for (const { arr, о, d } of осколки) {
+      if (d > 0) continue;
+      const дрожь = d > -2 ? Math.sin(time * 40 + о.h * 50) * (2 + d) * 0.5 : 0;
+      poly(контур(arr, о.p, -WALL_H + дрожь), "#140806");
+      poly(контур(arr, о.p, дрожь), "#2a2324");
+    }
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineJoin = "round";
+    for (const { arr, о, d } of осколки) {
+      if (d > 0 || d < -ЗОНА_ОБВАЛА) continue;
+      const k = Math.max(0, 1 + d / ЗОНА_ОБВАЛА);
+      const q = контур(arr, о.p, 0);
+      ctx.beginPath(); addQuad(q);
+      ctx.strokeStyle = `rgba(255,${Math.round(80 + 90 * k)},30,${(0.25 + 0.6 * k * (0.75 + 0.25 * Math.sin(time * 9 + о.h * 20))).toFixed(3)})`;
+      ctx.lineWidth = (0.8 + 1.6 * k) * s;
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = "source-over";
     roadPath(-WALL_H);
     ctx.fillStyle = проклятыйЗаезд ? "#140806" : WALL;
     ctx.fill();
@@ -1075,21 +1180,9 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     ctx.stroke();
     ctx.fillStyle = проклятыйЗаезд ? "#2a2324" : ASPHALT;
     ctx.fill();
-    if (rf > from) {
-      // край обвала: асфальт трескается и светится
-      ctx.globalCompositeOperation = "lighter";
-      for (let i = rf; i < Math.min(to, rf + 6); i++) {
-        const k = 1 - (i - rf) / 6;
-        ctx.beginPath();
-        for (const arr of routesAt(i)) addQuad(segQuad(arr, i, 0));
-        ctx.fillStyle = `rgba(255,${Math.round(70 + 60 * k)},20,${(0.42 * k * (0.8 + 0.2 * Math.sin(time * 8 + i))).toFixed(3)})`;
-        ctx.fill();
-      }
-      ctx.globalCompositeOperation = "source-over";
-    }
     for (const light of [false, true]) {
       ctx.beginPath();
-      for (let i = rf; i < to; i++) {
+      for (let i = rfs; i < to; i++) {
         for (const arr of routesAt(i)) {
           for (let j = 0; j < 6; j++) {
             if (hash(i * 11 + j) > 0.5 !== light) continue;
@@ -1130,7 +1223,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
   const CREST_BANDS = 10;
   for (let b = 1; b <= (учебка ? 0 : CREST_BANDS); b++) {
     ctx.beginPath();
-    for (let i = rf; i < to; i++) {
+    for (let i = rfs; i < to; i++) {
       for (const arr of routesAt(i)) {
         const crest = clamp01(((arr[i].lift + arr[i + 1].lift) / 2) / DRIFT.rampHeight);
         if (Math.ceil(crest * CREST_BANDS) !== b) continue;

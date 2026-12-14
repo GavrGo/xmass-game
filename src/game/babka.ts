@@ -65,6 +65,23 @@ function перекрас(img: HTMLImageElement, цвет: string, доля: num
   }
   return c;
 }
+/** Проклятье: оранжевый контурный свет сверху по силуэту спрайта (как inner shadow) — машина отбивается от тёмного фона. */
+function контурСверху(img: HTMLImageElement, цвет: string, доля: number): HTMLCanvasElement {
+  const ключ = "rim" + img.src + цвет + доля;
+  let c = ПЕРЕКРАС.get(ключ);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext("2d")!;
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = "source-in";
+    x.fillStyle = цвет; x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = "destination-out";
+    x.drawImage(img, 0, Math.max(2, Math.round(c.height * доля))); // остаётся только верхняя кромка силуэта
+    ПЕРЕКРАС.set(ключ, c);
+  }
+  return c;
+}
 const ИСКРЫ_ЦВЕТА = ["#ffd27a", "#ff8a2b", "#fff3c4"];
 
 // ---------- АНИМАЦИИ БАБКИ ----------
@@ -593,7 +610,7 @@ export class БабкаДвижок {
     return позаБ(Б_ЛЕЖИТ, { зеркало, dx, подъём: 3 * отскок, sx: 1 + 0.05 * отскок, sy: 1 - 0.07 * отскок });
   }
 
-  /** Проклятье: остывшие трещины (ассет crack.png, подкрашен) и живые лавовые разломы с ветками, пузырями и жаром. */
+  /** Проклятье: остывшие трещины асфальта (ассет crack.png, подкрашен) с мерцающей тлеющей кромкой. */
   private рисоватьЛаву(ctx: CanvasRenderingContext2D, i: number, W: number, yc: number, LH: number) {
     const сл = (n: number) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
     const t = this.время;
@@ -612,45 +629,6 @@ export class БабкаДвижок {
       ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 0.95;
       ctx.drawImage(тр, -w / 2, -h / 2, w, h);
       ctx.restore();
-    }
-    // живые разломы: ломаная с ветками, толще в середине; свет течёт вдоль разлома
-    ctx.lineCap = "round"; ctx.lineJoin = "round";
-    const разломов = 1 + Math.floor(сл(9) * 2);
-    for (let т = 0; т < разломов; т++) {
-      const x0 = сл(т * 7) * W * 0.8, длина = W * (0.25 + сл(т * 7 + 1) * 0.35), y0 = yc + (сл(т * 7 + 2) - 0.5) * LH * 0.5;
-      const точки: [number, number][] = [];
-      for (let k = 0; k <= 7; k++) точки.push([x0 + (длина * k) / 7, y0 + (сл(т * 7 + k + 3) - 0.5) * LH * 0.3]);
-      const ветки: [number, number, number, number][] = [];
-      for (let k = 2; k <= 5; k += 3) {
-        const [bx, by] = точки[k], вверх = сл(т * 11 + k) > 0.5 ? -1 : 1;
-        ветки.push([bx, by, bx + (сл(т * 13 + k) - 0.3) * 22, by + вверх * (6 + сл(т * 17 + k) * 9)]);
-      }
-      const путь = () => {
-        ctx.beginPath();
-        точки.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-        for (const [a, b, c, d] of ветки) { ctx.moveTo(a, b); ctx.lineTo(c, d); }
-      };
-      const пульс = 0.7 + 0.3 * Math.sin(t * 2 + т * 2.1 + i);
-      // тёмная кромка (выломанный асфальт)
-      путь(); ctx.strokeStyle = "rgba(8,3,3,0.85)"; ctx.lineWidth = 7; ctx.stroke();
-      ctx.globalCompositeOperation = "lighter";
-      путь(); ctx.strokeStyle = `rgba(255,60,10,${(0.22 * пульс).toFixed(3)})`; ctx.lineWidth = 14; ctx.stroke();
-      путь(); ctx.strokeStyle = `rgba(255,120,30,${(0.85 * пульс).toFixed(3)})`; ctx.lineWidth = 4; ctx.stroke();
-      // бегущий горячий блик вдоль разлома
-      const g = ctx.createLinearGradient(x0, 0, x0 + длина, 0);
-      const ф = (t * 0.35 + сл(т * 5 + 8)) % 1;
-      g.addColorStop(Math.max(0, ф - 0.15), "rgba(255,230,140,0)");
-      g.addColorStop(ф, "rgba(255,240,170,0.95)");
-      g.addColorStop(Math.min(1, ф + 0.15), "rgba(255,230,140,0)");
-      путь(); ctx.strokeStyle = g; ctx.lineWidth = 1.8; ctx.stroke();
-      // пузыри лавы: вспухают и лопаются
-      for (let k = 0; k < 2; k++) {
-        const [bx, by] = точки[1 + Math.floor(сл(т * 19 + k) * 6)];
-        const фаза = (t * 0.8 + сл(т * 23 + k) * 3) % 1;
-        ctx.fillStyle = `rgba(255,200,90,${(0.8 * (1 - фаза)).toFixed(3)})`;
-        ctx.beginPath(); ctx.arc(bx, by, 1 + фаза * 3.2, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.globalCompositeOperation = "source-over";
     }
     ctx.restore();
   }
@@ -696,7 +674,7 @@ export class БабкаДвижок {
       ctx.fillStyle = "rgba(255,235,170,0.35)";
       ctx.beginPath(); ctx.ellipse(о.x, о.y - о.r * 0.08, о.r * 0.45, о.r * 0.14, 0, 0, Math.PI * 2); ctx.fill();
       const гл = ctx.createRadialGradient(о.x, о.y - о.r * 0.3, 0, о.x, о.y - о.r * 0.3, о.r * 1.7);
-      гл.addColorStop(0, "rgba(255,110,30,0.16)"); гл.addColorStop(1, "rgba(255,60,10,0)");
+      гл.addColorStop(0, "rgba(255,120,40,0.3)"); гл.addColorStop(1, "rgba(255,60,10,0)");
       ctx.fillStyle = гл; ctx.beginPath(); ctx.arc(о.x, о.y - о.r * 0.3, о.r * 1.7, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalCompositeOperation = "source-over";
@@ -760,7 +738,7 @@ export class БабкаДвижок {
         ctx.drawImage(островИмг, 0, yc - высотаОстрова / 2, W, высотаОстрова);
         if (пр) {
           // выжженная трава
-          ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "#6a3224";
+          ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "#a86a52";
           ctx.fillRect(0, yc - высотаОстрова / 2, W, высотаОстрова); ctx.restore();
         }
       } else {
@@ -825,7 +803,15 @@ export class БабкаДвижок {
       ctx.save();
       ctx.translate(в.x, yc);
       if (зеркало) ctx.scale(-1, 1);
-      ctx.drawImage(пр ? перекрас(карт, "#140908", 0.8) : карт, -ш / 2, -вы / 2, ш, вы);
+      ctx.drawImage(пр ? перекрас(карт, "#1a0a08", 0.58) : карт, -ш / 2, -вы / 2, ш, вы);
+      if (пр) {
+        // оранжевый свет по верхней кромке и внутренний отсвет огня
+        ctx.globalCompositeOperation = "lighter";
+        ctx.drawImage(контурСверху(карт, "#ff8a2a", 0.14), -ш / 2, -вы / 2, ш, вы);
+        ctx.globalAlpha *= 0.22;
+        ctx.drawImage(перекрас(карт, "#ff6a1a", 1), -ш / 2, -вы / 2, ш, вы);
+        ctx.globalCompositeOperation = "source-over";
+      }
       ctx.restore();
       // огонь на крыше (середина машины), клонится против хода
       if (пр) огни.push({ x: в.x, y: yc + вы * 0.08, r: вы * 0.5, k: (в.s ?? в.вид) * 9.7, ход: зеркало ? -1 : 1 });
