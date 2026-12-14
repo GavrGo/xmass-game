@@ -1012,11 +1012,25 @@ html, body { overflow-x: hidden; }
 .dcard-emerald { --glow: rgba(60,255,160,.4);   --rim: rgba(120,255,190,.65); }
 .dcard-plastic { --glow: rgba(255,60,80,.45);   --rim: rgba(255,120,130,.65); }
 .dcard-obsidian { --glow: rgba(150,90,255,.45); --rim: rgba(190,150,255,.65); }
+/* Особые кости (3D-стол): яркая «редкая» карта в духе карточных рогаликов — толстая кромка, фольга-перелив поверх */
+.dcard-explosive { --glow: rgba(255,90,30,.6);  --rim: #ff7a2e; }
+.dcard-duplicate { --glow: rgba(120,220,255,.5); --rim: #9ee7ff; }
+.dcard-phoenix   { --glow: rgba(255,170,40,.6);  --rim: #ffc23a; }
+.dcard-ghost     { --glow: rgba(170,140,255,.5); --rim: #c9b8ff; }
+.dcard-explosive, .dcard-duplicate, .dcard-phoenix, .dcard-ghost {
+  box-shadow: 0 8px 18px rgba(0,0,0,.6), inset 0 0 0 2.5px var(--rim), inset 0 0 0 5px rgba(0,0,0,.45), inset 0 0 18px var(--glow); }
+.dcard-foil { position: absolute; inset: 0; pointer-events: none; z-index: 3; mix-blend-mode: color-dodge; opacity: .38; border-radius: inherit;
+  background: linear-gradient(115deg, transparent 20%, rgba(255,80,120,.55) 32%, rgba(255,230,90,.55) 40%, rgba(90,255,170,.55) 48%, rgba(80,170,255,.55) 56%, rgba(200,90,255,.55) 64%, transparent 76%);
+  background-size: 260% 100%; animation: dcard-foil 3.2s ease-in-out infinite alternate; }
+@keyframes dcard-foil { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .dcard-stage { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; perspective: 300px; }
 .dcard-cube { position: relative !important; animation: dcard-spin 6s linear infinite; }
 .dcard-cube .die-face { --shade: .12; }
+/* 3D-стол: кадры настоящей 3D-кости (лента кадров, src/lab/diceLab.ts → спрайтыКубиков) */
+.dcard-sprite { background-repeat: no-repeat; filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); }
 @keyframes dcard-spin { from { transform: rotateX(-24deg) rotateY(0deg); } to { transform: rotateX(-24deg) rotateY(360deg); } }
 .dcard-name { margin-top: 2px; font-size: 14px; font-weight: 900; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.6); }
+.dcard-desc { margin-top: 3px; padding: 0 3px; font-size: 9px; line-height: 1.18; font-weight: 600; text-align: center; color: rgba(255,255,255,.78); }
 .dcard-short { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: rgba(255,220,225,.65); text-transform: uppercase; }
 .dcard-bars { margin-top: auto; display: flex; align-items: flex-end; gap: 3px; height: 30px; width: 86%; }
 .dcard-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
@@ -1126,3 +1140,19 @@ html, body { overflow-x: hidden; }
 .dob-next { border-radius: 14px; padding: 12px 0; font-size: 15px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #e8334f, #9c0f25); border: 1px solid #ff8a9b; box-shadow: 0 4px 0 #5a0613; }
 .dob-calm .dob-next { color: #2b1700; background: linear-gradient(180deg, #f0b43c, #b0700f); border-color: #ffe0a0; box-shadow: 0 4px 0 #6a4000; }
 @media (prefers-reduced-motion: reduce) { .dob, .dob-label, .dob-finger.down::after { animation: none; } }
+
+/* ============================================================
+   КОСТИ: 3D-СТОЛ (проба, src/lab/diceLab.ts) — холст на весь экран под интерфейсом; интерфейс пропускает пальцы к столу.
+   ============================================================ */
+.dice-3d::before, .dice-3d::after { display: none; }
+.dice-3d-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; touch-action: none; }
+.dice-3d > .relative { pointer-events: none; }
+.dice-3d .dice-panel, .dice-3d .dice-head:not(.pointer-events-none) { pointer-events: auto; }
+.dice-3d .dice-panel { background: rgba(14, 10, 8, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* площадка и лоток — наверху экрана, окна (ставка, итог) — внизу, под пальцем */
+.dice-3d-bottom { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 3; max-width: 26rem; margin: 0 auto; }
+.dice-3d-bottom .dice-panel { margin-top: 0; padding-top: 14px; padding-bottom: 14px; }
+.dice-3d-bottom .dice-sum { font-size: 40px; line-height: 1; }
+.dice-3d-hint { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 236px); z-index: 2; text-align: center; pointer-events: none;
+  font-size: 13px; font-weight: 800; color: rgba(255, 240, 210, .85); text-shadow: 0 1px 8px #000; animation: dice-3d-pulse 1.6s ease-in-out infinite; }
+@keyframes dice-3d-pulse { 50% { opacity: .45; } }

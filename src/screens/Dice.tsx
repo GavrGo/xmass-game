@@ -8,6 +8,8 @@
 // (материал — картами), потом уходят «в руку» вниз экрана: кость берут пальцем, трясут (крутится с инерцией) и бросают на стол.
 // Грань решается в момент броска по весам материала, вращение в конце сводится к ней. Кость, в которую врезались, сбивается
 // и выпадает заново. Бросок пишется в базу в момент начала — выйти и перебросить нельзя.
+// 3D-стол (проба, включается в админке на устройстве — костиВ3D): вместо CSS-стола и руки — сцена three.js + cannon-es
+// (src/lab/diceLab.ts, грузится отдельным куском): кости ждут в лотке внизу, бросок считается честной физикой.
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import ОбучениеКостей, { обучениеПройдено } from "../components/DiceOnboarding";
 import { useNavigate } from "react-router-dom";
@@ -16,8 +18,9 @@ import { ИВЕНТЫ } from "../config";
 import { Т } from "../texts";
 import { getSafeTop } from "../lib/telegram";
 import { useИвенты, сейчас, состояние } from "../lib/events";
-import { бросить, итог, сумма, шансы, type Материал, type Итог } from "../game/dice";
-import { порогПроклятья, бросокИгрока, записатьБросок, можноПеребросить, доСледующего, осталосьДействия, режимКостей, полный, дозаполнить, шаг as шагБроска, type Бросок, type РежимКостей } from "../lib/dice";
+import { свойстваМатериала, ОСОБЫЕ, МАТЕРИАЛЫ as ВСЕ_ОБЫЧНЫЕ, бросить, итог, сумма, шансы, type Материал, type Итог } from "../game/dice";
+import type { Стол } from "../lab/diceLab";
+import { костиВ3D, порогПроклятья, бросокИгрока, записатьБросок, можноПеребросить, доСледующего, осталосьДействия, режимКостей, полный, дозаполнить, шаг as шагБроска, type Бросок, type РежимКостей } from "../lib/dice";
 import { трясти, хаптикСерия, меньшеДвижения, useСчётчик } from "../lib/juice";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { useNoSwipes } from "../lib/useNoSwipes";
@@ -94,6 +97,47 @@ export default function Dice() {
   const тряска = useRef<HTMLDivElement>(null);
   const указатель = useRef<{ i: number; id: number; x: number; y: number; история: { x: number; y: number; t: number }[] } | null>(null);
   useNoSwipes(); // иначе свайп вверх/вниз ловит Telegram и отменяет касание
+  const трёхмерно = useMemo(костиВ3D, []);
+  const холст3D = useRef<HTMLCanvasElement>(null);
+  const стол3D = useRef<Стол | null>(null);
+  const [спрайты, setСпрайты] = useState<Record<string, string> | null>(null);
+  // 3D: счётчик и итог — по событиям стола (кость легла / её сбили)
+  const проверить3D = () => {
+    const все = кости.current;
+    const сум = все.reduce((с, к) => с + (к.где === "стол" && к.покой ? к.знач : 0), 0);
+    if (сум !== счётRef.current) { счётRef.current = сум; setСчёт(сум); }
+    if (фазаRef.current === "бросок" && все.every((к) => к.где === "стол" && к.покой)) { фазаRef.current = "итог"; итогRef.current(); }
+  };
+  useEffect(() => {
+    if (!трёхмерно) return;
+    let жив = true, ст: Стол | null = null;
+    import("../lab/diceLab").then((m) => {
+      if (!жив || !холст3D.current) return;
+      ст = m.создатьСтол(холст3D.current, { тема: торговец ? "торговец" : "удача", сверху: top + 60, снизу: 286, события: {
+        значение: (i) => бросить(кости.current[i].м ?? "wood"),
+        onВзяли: () => хаптик("light"),
+        onБросок: (i, резко) => { Object.assign(кости.current[i], { где: "стол", покой: false }); setПодсказка(false); хаптик(резко ? "heavy" : "medium"); перерисовать(); },
+        onЛегла: (i, n) => { Object.assign(кости.current[i], { знач: n, покой: true }); удар("rigid"); проверить3D(); },
+        onСдвинулась: (i) => { кости.current[i].покой = false; проверить3D(); },
+        onТап: (i) => { if (i >= 0) тапКостиRef.current(i); },
+        onУдар: (сила) => удар(сила > 12 ? "heavy" : сила > 6 ? "medium" : "light"),
+      } });
+      стол3D.current = ст;
+      setTimeout(() => { if (жив) m.спрайтыКубиков([...ВСЕ_ОБЫЧНЫЕ, ...ОСОБЫЕ], (к) => { if (жив) setСпрайты(к); }); }, 0);
+      // что уже есть (вернулись к прошлому броску или кости собраны) — на стол
+      кости.current.forEach((к, i) => { if (!к.м) return; if (к.где === "стол" && фазаRef.current === "итог") ст!.наСтол(i, к.м, к.знач); else ст!.положить(i, к.м); });
+      ст.броски(фазаRef.current === "бросок");
+    }).catch(() => {});
+    return () => { жив = false; ст?.уничтожить(); стол3D.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { стол3D.current?.броски(фаза === "бросок"); }, [фаза]);
+  // 3D: крупный счёт на сукне — во время броска (сумма легших) и в итоге
+  useEffect(() => {
+    if (!трёхмерно) return;
+    const б = бросок.current;
+    стол3D.current?.счёт(б && (фаза === "бросок" || фаза === "итог") ? (фаза === "итог" ? сумма(б.v) : счёт) : null, б ? шагБроска(б).порог : undefined);
+  });
 
   useEffect(() => { try { localStorage.setItem(КЛЮЧ_ШАГА, String(s)); } catch {} }, [s]);
 
@@ -116,6 +160,7 @@ export default function Dice() {
   function начатьСбор() {
     кости.current = [новая(), новая(), новая(), новая()];
     бросок.current = null;
+    if (трёхмерно) [0, 1, 2, 3].forEach((i) => стол3D.current?.положить(i, null));
     setВспышка(null);
     setФаза("сбор");
     setДрафт({ i: 0, причина: "сбор" });
@@ -125,6 +170,7 @@ export default function Dice() {
   // Кость падает на стол на своё место (при сборе и смене материала)
   function уронить(i: number, м: Материал) {
     const к = кости.current[i], п = местоВРяду(W, i);
+    if (трёхмерно) { Object.assign(к, { м, где: "рука", покой: true, знач: бросить(м) }); стол3D.current?.положить(i, м); return; } // 3D: кость — в лоток
     Object.assign(к, {
       м, где: "стол", покой: false, скользит: false, садится: null, знач: бросить(м), x: п.x + случ(-6, 6), y: п.y + случ(-6, 6), z: 170, vx: 0, vy: 0, vz: 0,
       wx: случ(-500, 500), wy: случ(-500, 500), wz: случ(-120, 120),
@@ -133,6 +179,13 @@ export default function Dice() {
 
   const выбранМатериал = (м: Материал, откуда: DOMRect | null) => {
     const д = драфт; if (!д) return;
+    if (д.причина === "сбор" && трёхмерно) {
+      // 3D: карта → кость сразу в лоток
+      уронить(д.i, м); хаптик("light"); перерисовать();
+      if (д.i < 3) setДрафт({ i: д.i + 1, причина: "сбор" });
+      else { setДрафт(null); setTimeout(() => setФаза("ставка"), 450); }
+      return;
+    }
     if (д.причина === "сбор") {
       // карта → кость сразу в руку; после четвёртой все четыре падают на стол
       const к = кости.current[д.i];
@@ -163,6 +216,14 @@ export default function Dice() {
 
   // Кости уходят «в руку»: с того места на экране, где они сейчас, вниз к игроку
   function вРуку(номера: number[], новыйМатериал?: Материал) {
+    if (трёхмерно) {
+      for (const i of номера) { const к = кости.current[i]; if (новыйМатериал) к.м = новыйМатериал; к.где = "рука"; к.покой = true; }
+      стол3D.current?.вЛоток(номера);
+      if (новыйМатериал) номера.forEach((i) => стол3D.current?.положить(i, новыйМатериал));
+      проверить3D();
+      setВспышка(null); setФаза("бросок"); перерисовать();
+      return;
+    }
     for (const i of номера) {
       const к = кости.current[i], r = элКуб.current[i]?.getBoundingClientRect();
       Object.assign(к, { где: "рука", покой: true, садится: null, hx: r ? r.left + r.width / 2 : window.innerWidth / 2, hy: r ? r.top + r.height / 2 : window.innerHeight / 2, hvx: 0, hvy: 0 });
@@ -236,7 +297,7 @@ export default function Dice() {
       if (vy < -0.15 && ст && к.м) {
         // Бросок: кость входит в стол с ближнего края там, где её отпустили, и летит туда, куда смахнули.
         // Резкий свайп — быстро и почти по прямой (отскакивает от бортов, сбивает кости); медленный — высокой дугой и недалеко.
-        const мт = К.материалы[к.м];
+        const мт = свойстваМатериала(к.м);
         const x = Math.max(S, Math.min(W - S, ((к.hx - ст.left) / ст.width) * W));
         const скорость = Math.hypot(vx, vy), резкость = Math.max(0, Math.min(1, (скорость - 0.4) / 2));
         const наСтоле = 260 + 1300 * Math.pow(резкость, 0.85);
@@ -285,6 +346,8 @@ export default function Dice() {
     перерисовать();
   };
 
+  const тапКостиRef = useRef<(i: number) => void>(() => {});
+  тапКостиRef.current = (i) => тапКости(i);
   const тапКости = (i: number) => {
     const ф = фазаRef.current;
     if (ф === "сбор" || ф === "ставка") { if (кости.current[i].м) setДрафт((д) => д ?? { i, причина: "смена" }); }
@@ -293,6 +356,7 @@ export default function Dice() {
 
   // ---------- Физика и отрисовка: каждый кадр ----------
   useEffect(() => {
+    if (трёхмерно) return; // 3D: физику и картинку ведёт стол
     let кадр = 0, пред = performance.now();
     const шагФизики = (dt: number, тек: number) => {
       const r = S / 2 + 10;
@@ -311,7 +375,7 @@ export default function Dice() {
           const былоX = к.hvx;
           к.hx += к.hvx * dt; к.hy += к.hvy * dt;
           if (к.где === "держим" && Math.sign(былоX) !== Math.sign(к.hvx) && Math.abs(былоX) > 350) удар("soft"); // трясут в руке — постукивает
-          const вр = к.м ? К.материалы[к.м].вращение : 1;
+          const вр = к.м ? свойстваМатериала(к.м).вращение : 1;
           к.wx += к.hvy * 4 * вр * dt; к.wy -= к.hvx * 4 * вр * dt;
           к.wx *= Math.pow(0.15, dt); к.wy *= Math.pow(0.15, dt); к.wz *= Math.pow(0.2, dt);
           const покачивание = к.где === "рука" ? 1 : 0;
@@ -327,7 +391,7 @@ export default function Dice() {
           if (t >= 1) { к.садится = null; к.покой = true; удар("rigid"); }
           continue;
         }
-        const мт = К.материалы[к.м!];
+        const мт = свойстваМатериала(к.м!);
         к.vz -= ГРАВИТАЦИЯ * dt;
         к.x += к.vx * dt; к.y += к.vy * dt; к.z += к.vz * dt;
         if (к.z <= 0) {
@@ -379,7 +443,7 @@ export default function Dice() {
         // Сильный удар — кость переворачивается и выпадает заново; слабый — просто отъезжает
         const сбить = (жертва: Кость, удар: number, знак: number) => {
           if (!жертва.покой || !жертва.м) return;
-          const мт = К.материалы[жертва.м];
+          const мт = свойстваМатериала(жертва.м);
           if (удар >= К.сбитьСкорость) {
             Object.assign(жертва, {
               покой: false, скользит: false, садится: null, знач: бросить(жертва.м), vz: 220 + удар * 0.35 * (0.6 + мт.отскок),
@@ -472,18 +536,19 @@ export default function Dice() {
   const броскаИдёт = фаза === "бросок";
 
   return (
-    <div className={`dice-screen ${торговец ? "" : "dice-calm"}`} style={броскаИдёт ? { overflow: "hidden" } : undefined}>
+    <div className={`dice-screen ${торговец ? "" : "dice-calm"} ${трёхмерно ? "dice-3d" : ""}`} style={броскаИдёт ? { overflow: "hidden" } : undefined}>
+      {трёхмерно && <canvas ref={холст3D} className="dice-3d-canvas" />}
       {вспышка?.вид === "успех" && !меньшеДвижения() && <div key={вспышка.k} className="dice-flash-win" />}
       {вспышка?.вид === "крах" && <div key={вспышка.k} className="dice-flash-crit" />}
       <div className="relative z-[2] mx-auto max-w-md px-4 pb-8" style={{ paddingTop: top + 10 }}>
-        <div className={`flex items-center justify-between transition-opacity duration-300 ${броскаИдёт ? "pointer-events-none opacity-0" : ""}`}>
+        <div className={`dice-head flex items-center justify-between transition-opacity duration-300 ${броскаИдёт ? "pointer-events-none opacity-0" : ""}`}>
           <button onClick={() => navigate(куда)} className="rounded-full border border-white/15 bg-[#1E1F24]/85 px-3.5 py-2 text-[12px] font-bold text-white/80 active:scale-95">{Т.общее.выйтиИзЗабега}</button>
           <div className="dice-title min-w-0 flex-1 truncate px-1 text-center" style={{ fontSize: 15, letterSpacing: ".02em" }}>{торговец ? ТР.заголовок : ТК.заголовок}</div>
           <button onClick={() => setОбучение(true)} className="dice-howto">{ТК.какИграть}</button>
         </div>
 
         {/* Стол: во время броска крупнее и ниже (интерфейс убран) */}
-        <div className="dice-stage" style={{ transform: броскаИдёт ? `translateY(${Math.round(window.innerHeight * 0.1)}px) scale(1.12)` : "none" }}>
+        {!трёхмерно && <div className="dice-stage" style={{ transform: броскаИдёт ? `translateY(${Math.round(window.innerHeight * 0.1)}px) scale(1.12)` : "none" }}>
           <div ref={тряска}>
             <div className="dice-camera mt-4" style={{ height: H * 0.9 }}>
               <div className="dice-spot" />
@@ -499,8 +564,9 @@ export default function Dice() {
               </div>
             </div>
           </div>
-        </div>
+        </div>}
 
+        <div className={трёхмерно && фаза === "ставка" ? "dice-3d-bottom" : ""}>
         {фаза === "ставка" && торговец && (
           <div className="dice-panel dice-pop mt-6 text-center">
             <div className="text-[12px] font-bold uppercase tracking-wider text-white/45">{ТР.ставка}</div>
@@ -528,8 +594,10 @@ export default function Dice() {
             <div className="mt-2.5 text-[11px] text-white/35">{ТК.разВЧас}</div>
           </div>
         )}
+        </div>
 
         {фаза === "итог" && б && итогБр && (
+          <div className={трёхмерно ? "dice-3d-bottom" : ""}>
           <div className="dice-panel mt-6 text-center">
             <div key={вспышка?.k ?? 0} className="dice-pop">
               <div className="dice-sum">{сумма(б.v)}<span className="ml-1.5 text-xl text-white/35">/ {шагБроска(б).порог}</span></div>
@@ -538,12 +606,12 @@ export default function Dice() {
               {итогБр === "крах" && <><div className="dice-crit-text mt-2 text-2xl font-black">{ТК.крах}</div><div className="mt-1 text-sm font-bold text-rose-200">{торговец ? (б.r > 0 ? ТР.крахМожно : ТР.крахПодпись(имяВыходки(б.вн), Math.round(К.торговец.усилениеКраха * 100 - 100))) : ТК.крахПодпись(Math.round(К.штрафКраха * 100))}</div></>}
             </div>
             {можноПеребросить(б) ? (
-              <div className="mt-5 space-y-3">
+              <div className={трёхмерно ? "mt-2 space-y-2" : "mt-5 space-y-3"}>
                 <div className="text-[13px] font-bold text-amber-100/90">{ТК.перебросов(б.r)}</div>
                 <button className="dice-ghost" onClick={оставить}>{ТК.забрать}</button>
               </div>
             ) : (
-              <div className="mt-5 space-y-3">
+              <div className={трёхмерно ? "mt-3 flex items-center gap-2 [&>*]:flex-1" : "mt-5 space-y-3"}>
                 {ждать > 0
                   ? <div className="text-[12px] text-white/45">{ТК.ждать(мм(ждать))}</div>
                   : <button className="dice-throw" onClick={начатьСбор}>{ТК.снова}</button>}
@@ -551,18 +619,20 @@ export default function Dice() {
               </div>
             )}
           </div>
+          </div>
         )}
       </div>
 
-      {/* Счётчик во время броска */}
-      {броскаИдёт && б && (
+      {/* Счётчик во время броска (в 3D — крупно на сукне) */}
+      {броскаИдёт && б && !трёхмерно && (
         <div className="dice-counter" style={{ top: top + 18 }}>
           <span key={счёт} className={счёт > 0 ? "dice-pop" : ""}>{счёт}</span><span className="dice-counter-of">/ {шагБроска(б).порог}</span>
         </div>
       )}
 
       {/* Рука: кости внизу экрана, их берут пальцем и бросают на стол */}
-      {(броскаИдёт || фаза === "сбор") && (
+      {трёхмерно && броскаИдёт && подсказка && <div className="dice-3d-hint">{ТК.возьмите}</div>}
+      {!трёхмерно && (броскаИдёт || фаза === "сбор") && (
         <div className="dice-hand" style={фаза === "сбор" ? { zIndex: 80 } : undefined}>
           {броскаИдёт && <div className="dice-hand-zone" onPointerDown={взятьИзЗоны} />}
           {броскаИдёт && подсказка && <div className="dice-hand-hint">{ТК.возьмите}</div>}
@@ -578,6 +648,8 @@ export default function Dice() {
           заголовок={драфт.причина === "сбор" ? ТК.костьИз(драфт.i + 1) : драфт.причина === "переброс" ? ТК.переброс : ТК.сменить}
           текущий={драфт.причина === "сбор" ? null : кости.current[драфт.i].м}
           спокойно={!торговец}
+          спрайты={спрайты}
+          особые={трёхмерно}
           onВыбор={выбранМатериал}
           onОтмена={драфт.причина === "сбор" ? undefined : () => setДрафт(null)} />
       )}

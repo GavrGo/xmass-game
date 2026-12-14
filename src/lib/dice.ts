@@ -37,6 +37,11 @@ export const режимКостей = (): РежимКостей | null => (ид
 /** Открыт хоть какой-то вид. */
 export const идутКости = () => режимКостей() !== null;
 
+// 3D-стол (честная физика, src/lab/diceLab.ts) — пока только для проверки: включается в админке на этом устройстве
+const КЛЮЧ_3D = "100hp_dice_3d";
+export const костиВ3D = () => { try { return localStorage.getItem(КЛЮЧ_3D) === "1"; } catch { return false; } };
+export const задатьКостиВ3D = (да: boolean) => { try { if (да) localStorage.setItem(КЛЮЧ_3D, "1"); else localStorage.removeItem(КЛЮЧ_3D); } catch { /* нет */ } };
+
 export function бросокИгрока(u: Pick<User, "artifacts"> | null | undefined, режим: РежимКостей = "удача"): Бросок | null {
   const с = u?.artifacts?.find((a) => a.startsWith(ПРЕФ[режим]));
   if (!с) return null;

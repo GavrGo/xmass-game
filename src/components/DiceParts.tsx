@@ -1,8 +1,8 @@
 // «Бросок удачи»: объёмный кубик (CSS 3D), свет на гранях и выбор материала картами (как выбор карт-усилителей).
 // Экран — src/screens/Dice.tsx, стили — раздел «БРОСОК УДАЧИ» в src/index.css.
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Т } from "../texts";
-import { МАТЕРИАЛЫ, вероятности, поворотГрани, type Материал } from "../game/dice";
+import { МАТЕРИАЛЫ, ОСОБЫЕ, вероятности, поворотГрани, type Материал } from "../game/dice";
 import { хаптик } from "../lib/haptic";
 
 // ---------- Грани ----------
@@ -84,16 +84,35 @@ export function тени(rx: number, ry: number, rz: number): number[] {
 }
 
 // ---------- Выбор материала картами ----------
-function Карта({ м, w, выбрана }: { м: Материал; w: number; выбрана: boolean }) {
+// Кадры 3D-кости: сетка 12×8 = 96 кадров (src/lab/diceLab.ts → спрайтыКубиков), листаются 30 раз в секунду
+const СПРАЙТ = { кол: 12, ряд: 8, fps: 30 };
+function Спрайт3D({ src, s }: { src: string; s: number }) {
+  const эл = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let id = 0; const t0 = performance.now() - Math.random() * 3000;
+    const кадр = (t: number) => {
+      const n = Math.floor(((t - t0) / 1000) * СПРАЙТ.fps) % (СПРАЙТ.кол * СПРАЙТ.ряд);
+      if (эл.current) эл.current.style.backgroundPosition = `${-(n % СПРАЙТ.кол) * s}px ${-Math.floor(n / СПРАЙТ.кол) * s}px`;
+      id = requestAnimationFrame(кадр);
+    };
+    id = requestAnimationFrame(кадр);
+    return () => cancelAnimationFrame(id);
+  }, [s]);
+  return <div ref={эл} className="dcard-sprite" style={{ width: s, height: s, backgroundImage: `url(${src})`, backgroundSize: `${s * СПРАЙТ.кол}px ${s * СПРАЙТ.ряд}px` }} />;
+}
+
+function Карта({ м, w, выбрана, спрайт }: { м: Материал; w: number; выбрана: boolean; спрайт?: string }) {
   const в = вероятности(м), макс = Math.max(...в);
   const т = Т.кости.материалы[м];
   return (
-    <div className={`dcard dcard-${м} ${выбрана ? "on" : ""}`} style={{ width: w, height: w * 1.42 }}>
-      <div className="dcard-stage" style={{ height: w * 0.62 }}>
-        <Кубик м={м} s={w * 0.34} className="dcard-cube" />
+    <div className={`dcard dcard-${м} ${выбрана ? "on" : ""}`} style={{ width: w, height: w * 1.72 }}>
+      <div className="dcard-stage" style={{ height: w * 0.55 }}>
+        {спрайт ? <Спрайт3D src={спрайт} s={Math.round(w * 0.58)} /> : <Кубик м={м} s={w * 0.32} className="dcard-cube" />}
+        {ОСОБЫЕ.includes(м) && <div className="dcard-foil" />}
       </div>
       <div className="dcard-name">{т.название}</div>
       <div className="dcard-short">{т.коротко}</div>
+      <div className="dcard-desc">{Т.кости.свойства[м]}</div>
       <div className="dcard-bars">
         {в.map((p, i) => (
           <div key={i} className="dcard-bar">
@@ -110,8 +129,11 @@ function Карта({ м, w, выбрана }: { м: Материал; w: number
  * Окно выбора материала: 5 карт, тап по карте — сразу выбор (без подтверждения).
  * остаётся — окно не закрывается после выбора (сбор 4 костей подряд: кость улетает в руку, карты остаются).
  */
-export function ВыборМатериала({ заголовок, текущий, остаётся = false, спокойно = false, onВыбор, onОтмена }: {
-  заголовок: string; текущий?: Материал | null; остаётся?: boolean; спокойно?: boolean; onВыбор: (м: Материал, откуда: DOMRect | null) => void; onОтмена?: () => void;
+export function ВыборМатериала({ заголовок, текущий, остаётся = false, спокойно = false, спрайты, особые = false, onВыбор, onОтмена }: {
+  заголовок: string; текущий?: Материал | null; остаётся?: boolean; спокойно?: boolean;
+  спрайты?: Record<string, string> | null; // 3D-стол: крутящиеся кадры настоящих 3D-костей вместо CSS-кубика
+  особые?: boolean;                          // 3D-стол: показать и особые кости (взрывная, дубликат…)
+  onВыбор: (м: Материал, откуда: DOMRect | null) => void; onОтмена?: () => void;
 }) {
   const [выбрана, setВыбрана] = useState<Материал | null>(текущий ?? null);
   const [вспышка, setВспышка] = useState<{ м: Материал; k: number } | null>(null);
@@ -120,7 +142,7 @@ export function ВыборМатериала({ заголовок, текущи�
   useEffect(() => { хаптик("light"); }, []);
   const взять = (м: Материал, эл: HTMLElement) => {
     if (уход) return;
-    const откуда = эл.querySelector(".dcard-cube")?.getBoundingClientRect() ?? null;
+    const откуда = эл.querySelector(".dcard-cube, .dcard-sprite")?.getBoundingClientRect() ?? null;
     хаптик("medium");
     if (остаётся) { setВспышка({ м, k: Date.now() }); onВыбор(м, откуда); return; }
     setВыбрана(м); setУход(true);
@@ -134,7 +156,7 @@ export function ВыборМатериала({ заголовок, текущи�
         <div className="mt-1 text-sm font-semibold text-white/60">{Т.кости.выберитеМатериал}</div>
       </div>
       <div className="relative mt-6 flex flex-wrap justify-center gap-3" style={{ maxWidth: w * 3 + 24 + 1 }}>
-        {МАТЕРИАЛЫ.map((м, i) => {
+        {(особые ? [...МАТЕРИАЛЫ, ...ОСОБЫЕ] : МАТЕРИАЛЫ).map((м, i) => {
           const это = выбрана === м;
           const сдвиг = i - 2;
           return (
@@ -142,7 +164,7 @@ export function ВыборМатериала({ заголовок, текущи�
               style={{ ["--dx" as string]: `${-сдвиг * 50}px`, ["--r0" as string]: `${сдвиг * 14 - 8}deg`, ["--ax" as string]: `${сдвиг * 60}vw`, ["--ay" as string]: "40vh", ["--ar" as string]: `${сдвиг * 40 + 20}deg`, animationDelay: уход ? undefined : `${80 + i * 90}ms` }}>
               <button onClick={(e) => взять(м, e.currentTarget)} className="active:scale-95" style={{ transition: "transform .12s" }}>
                 <div key={вспышка?.м === м ? вспышка.k : 0} className={вспышка?.м === м ? "bcard-pick" : !уход ? "bcard-float" : ""} style={{ ["--tilt" as string]: `${сдвиг * 1.2}deg`, animationDelay: `${i * 0.3}s` }}>
-                  <Карта м={м} w={w} выбрана={это && !остаётся} />
+                  <Карта м={м} w={w} выбрана={это && !остаётся} спрайт={спрайты?.[м]} />
                 </div>
               </button>
             </div>
