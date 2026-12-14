@@ -4,6 +4,7 @@ import { useUser } from "../store/UserContext";
 import { ОБМЕН, МАГАЗИН_ОБМЕННИКА, ОНБОРДИНГ, АССЕТЫ } from "../config";
 import { комиссияОбменаПроц, курсОбменаФишек } from "../game/effects";
 import { useНабег, комиссияСНабегом, пощажён } from "../lib/merchant";
+import { идутКостиТорговца } from "../lib/dice";
 import { посчитатьОбмен, Направление } from "../game/exchange";
 import { прочитатьКрутки, записатьКрутки } from "../game/emoji";
 import AvatarSpinModal from "../components/AvatarSpinModal";
@@ -139,6 +140,13 @@ export default function Exchange() {
       <MerchantStage процент={комиссия} высота={250} диск />
       <button onClick={() => { звук.sfx("клик"); navigate("/blackjack"); }} className="btn btn-primary mt-3 w-full">{Т.блэкджек.кнопка}</button>
       <p className="mb-4 mt-2 px-6 text-center text-[11px] leading-snug text-muted">{Т.блэкджек.подпись}</p>
+      {/* «Месть торговца»: кости против выходок (проклятые; после события — «Бросок удачи» в мини-играх) */}
+      {идутКостиТорговца() && (
+        <>
+          <button onClick={() => { звук.sfx("клик"); navigate("/games/dice"); }} className="dice-exchange-btn w-full">{Т.кости.торговец.кнопка}</button>
+          <p className="mb-4 mt-2 px-6 text-center text-[11px] leading-snug text-muted">{Т.кости.торговец.подпись}</p>
+        </>
+      )}
 
       {/* Панель обмена */}
       <div className="card relative overflow-hidden p-4">

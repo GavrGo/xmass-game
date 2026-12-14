@@ -370,25 +370,7 @@ html, body { overflow-x: hidden; }
 @keyframes golden-plate-flash { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .golden-plate, .golden-plate::after { animation: none; } }
 
-/* Проклятая плашка «Броска удачи» (src/components/DiceStrip.tsx): тёмно-багровая, с глитчем и красным свечением */
-.dice-plate {
-  overflow: hidden; white-space: nowrap;
-  background: linear-gradient(110deg, #2a030b 0%, #7a0b22 30%, #c8143a 48%, #6b0a1e 66%, #1c0207 100%);
-  background-size: 240% 100%;
-  color: #ffe6ea;
-  text-shadow: -1px 0 rgba(255,0,70,.9), 1px 0 rgba(0,230,255,.55);
-  border: 1px solid rgba(255,90,120,.85);
-  box-shadow: inset 0 1px 0 rgba(255,170,185,.45), inset 0 -2px 0 rgba(40,0,8,.7), 0 3px 0 #3a0610, 0 0 10px rgba(255,20,60,.75), 0 0 22px rgba(200,0,40,.45);
-  animation: golden-plate-shine 3s linear infinite, dice-plate-glitch 3.7s steps(1) infinite;
-}
-.dice-plate::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, transparent 40%, rgba(255,0,70,.4) 40% 47%, transparent 47% 64%, rgba(0,220,255,.25) 64% 68%, transparent 68%);
-  opacity: 0; animation: curse-glitch 3.7s steps(1) infinite; }
-.dice-plate-bad { background: linear-gradient(110deg, #0b0204 0%, #2a0509 40%, #4a0a12 55%, #0b0204 100%); background-size: 240% 100%; color: #ff5470; border-color: rgba(255,40,70,.7); }
-@keyframes dice-plate-glitch { 0%, 100% { transform: translate(0, 0); } 71% { transform: translate(-1px, 0) skewX(-6deg); } 73% { transform: translate(0, 0); } 88% { transform: translate(1px, 0) skewX(4deg); } 89% { transform: translate(0, 0); } }
-.dice-line { background: rgba(120,8,30,.35); color: #ffd0d8; box-shadow: inset 0 0 0 1px rgba(255,60,90,.55), 0 0 12px rgba(255,20,60,.25); text-shadow: -1px 0 rgba(255,0,70,.6), 1px 0 rgba(0,230,255,.35); }
-.dice-line-bad { background: rgba(30,0,6,.6); color: #ff6a82; }
-@media (prefers-reduced-motion: reduce) { .dice-plate, .dice-plate::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dice-plate, .dice-exchange-btn { animation: none; } }
 .golden-line {
   color: #fef3c7;
   background: linear-gradient(110deg, rgba(180, 83, 9, 0.35), rgba(253, 224, 71, 0.22), rgba(180, 83, 9, 0.35));
@@ -1040,6 +1022,54 @@ html, body { overflow-x: hidden; }
 .dcard-bar i { display: block; width: 100%; min-height: 0; border-radius: 2px 2px 0 0; background: rgba(255,230,200,.75); }
 .dcard-bar i.skull { background: #ff3355; box-shadow: 0 0 5px rgba(255,40,80,.8); }
 .dcard-bar span { font-size: 7.5px; font-weight: 900; line-height: 1; color: rgba(255,255,255,.5); }
+
+/* Кости торговца: кнопка в обменнике и название выходки на кону */
+.dice-exchange-btn { position: relative; padding: 13px 0; border-radius: 16px; font-size: 15px; font-weight: 900; color: #fff; overflow: hidden;
+  background: linear-gradient(180deg, #b3122d, #5a0614); border: 1px solid rgba(255,90,120,.8); box-shadow: 0 5px 0 #33030c, 0 0 18px rgba(255,20,60,.45);
+  text-shadow: -1px 0 rgba(255,0,70,.8), 1px 0 rgba(0,230,255,.45); animation: curse-aura 2.6s ease-in-out infinite; }
+.dice-exchange-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #33030c; }
+.dice-raid { font-size: 22px; font-weight: 900; line-height: 1.15; color: #ff8a9c; text-shadow: -1px 0 rgba(255,0,70,.8), 1px 0 rgba(0,230,255,.45), 0 0 16px rgba(255,30,70,.5); }
+
+/* ---------- «Бросок удачи» — спокойная настольная игра (после «Мести торговца»): сукно, дерево, тёплый свет ---------- */
+.dice-calm { color: #f3ead7; background: radial-gradient(90% 60% at 50% 28%, #2b2216 0%, #17120b 55%, #0b0805 100%); }
+.dice-calm::before { display: none; }
+.dice-calm::after { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0,0,0,.7) 100%); }
+.dice-calm .dice-title { color: #ffe3a3; text-shadow: 0 2px 0 rgba(90,50,0,.6), 0 0 14px rgba(255,190,90,.35); animation: none; }
+.dice-calm .dice-btn-round { color: #ffe3a3; background: rgba(40,28,14,.85); border-color: rgba(230,180,100,.5); box-shadow: none; }
+.dice-calm .dice-spot { background: radial-gradient(38% 60% at 50% 0%, rgba(255,230,180,.26), rgba(255,200,130,.08) 55%, transparent 75%); animation: none; }
+.dice-calm .dice-table {
+  background: radial-gradient(55% 60% at 50% 45%, rgba(170,230,170,.16), transparent 70%), radial-gradient(120% 120% at 50% 50%, #1f5a35 0%, #154428 60%, #0c2c19 100%);
+  box-shadow: inset 0 0 0 4px #6b4321, inset 0 0 0 8px #4a2c14, inset 0 0 0 9px rgba(255,210,140,.4), inset 0 0 50px rgba(0,0,0,.55); }
+.dice-calm .dice-table::before { opacity: .7; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 1px, transparent 1px 4px); }
+.dice-calm .dice-sigil { border-color: rgba(255,230,170,.16); box-shadow: none; }
+.dice-calm .dice-sigil::after { content: "🎲"; font-size: 40px; opacity: .14; filter: grayscale(1); color: inherit; }
+.dice-calm .dice-panel { background: linear-gradient(160deg, rgba(48,34,18,.94), rgba(24,17,9,.96)); border-color: rgba(230,180,100,.45); outline-color: rgba(255,220,160,.12);
+  box-shadow: 0 10px 24px rgba(0,0,0,.4), inset 0 0 18px rgba(0,0,0,.35); }
+.dice-calm .dice-throw { background: linear-gradient(180deg, #f0b43c, #b0700f); border-color: #ffe0a0; color: #2b1700; text-shadow: 0 1px 0 rgba(255,240,200,.6); box-shadow: 0 6px 0 #6a4000, 0 0 18px rgba(255,190,70,.35); }
+.dice-calm .dice-throw:active { box-shadow: 0 3px 0 #6a4000; }
+.dice-calm .dice-ghost { color: #f3ead7; }
+.dice-calm .dice-range { background: linear-gradient(90deg, #3f8f55, #e0b040 55%, #c8552e) !important; }
+.dice-calm .dice-range::-webkit-slider-thumb { background: radial-gradient(circle at 35% 30%, #fff, #ffe7b0 40%, #b0700f); border-color: #3a2408; }
+.dice-calm .dice-range::-moz-range-thumb { background: radial-gradient(circle at 35% 30%, #fff, #ffe7b0 40%, #b0700f); border-color: #3a2408; }
+.dice-calm .dice-crit-text { color: #ff8a6a; text-shadow: 0 2px 0 rgba(0,0,0,.4); animation: none; }
+.dice-calm .text-rose-200, .dice-calm .text-rose-200\/80 { color: #f6d9a8; }
+.dice-calm .dice-counter { text-shadow: 0 0 16px rgba(255,200,100,.45), 0 3px 0 rgba(0,0,0,.5); }
+.dice-calm .dice-hand::before { background: radial-gradient(70% 100% at 50% 100%, rgba(255,200,120,.16), transparent 70%), linear-gradient(0deg, rgba(0,0,0,.6), transparent); }
+.dice-calm .dice-hand-hint { color: rgba(255,240,215,.8); text-shadow: 0 0 10px rgba(255,190,90,.45); }
+.boost-swirl.dice-calm-swirl { background: conic-gradient(from 0deg, #1d4a2c, #0e0a05, #5a3a14, #0e0a05, #1d4a2c); opacity: .35; }
+/* плашка над списком мини-игр — настольная, без глитча */
+.dice-strip.dice-strip-calm { color: #f3ead7; animation: none;
+  background: radial-gradient(120% 160% at 0% 50%, rgba(40,120,70,.55), transparent 60%), linear-gradient(100deg, #10241a, #1b3a27 45%, #120d07);
+  border-color: rgba(230,180,100,.55); outline-color: rgba(255,220,160,.15); }
+.dice-strip.dice-strip-calm::after { display: none; }
+.dice-strip-calm .dice-strip-icon { filter: drop-shadow(0 0 6px rgba(255,200,100,.6)); }
+/* плашка бонуса на играх — настольная: зелёное сукно с золотом; крах — тёмная */
+.dice-plate { overflow: hidden; white-space: nowrap; color: #fff6dc; text-shadow: 0 1px 0 rgba(0,0,0,.45);
+  background: linear-gradient(110deg, #0f3a22 0%, #1f6b3e 35%, #3f9a5e 50%, #1f6b3e 65%, #0f3a22 100%); background-size: 240% 100%;
+  border: 1px solid #f0c060; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 #0a2414, 0 0 10px rgba(240,190,80,.45); animation: golden-plate-shine 3.2s linear infinite; }
+.dice-plate-bad { background: linear-gradient(110deg, #1a0c08 0%, #4a1d12 50%, #1a0c08 100%); background-size: 240% 100%; color: #ffb09a; border-color: rgba(255,130,100,.7); box-shadow: 0 3px 0 #120604; }
+.dice-line { background: rgba(31,107,62,.3); color: #f6e7c2; box-shadow: inset 0 0 0 1px rgba(240,192,96,.5); }
+.dice-line-bad { background: rgba(74,29,18,.45); color: #ffb09a; }
 
 @media (prefers-reduced-motion: reduce) {
   .dice-hand-hint, .dcard-cube,

@@ -109,8 +109,8 @@ function Карта({ м, w, выбрана }: { м: Материал; w: number
  * Окно выбора материала: 5 карт, тап по карте — сразу выбор (без подтверждения).
  * остаётся — окно не закрывается после выбора (сбор 4 костей подряд: кость улетает в руку, карты остаются).
  */
-export function ВыборМатериала({ заголовок, текущий, остаётся = false, onВыбор, onОтмена }: {
-  заголовок: string; текущий?: Материал | null; остаётся?: boolean; onВыбор: (м: Материал, откуда: DOMRect | null) => void; onОтмена?: () => void;
+export function ВыборМатериала({ заголовок, текущий, остаётся = false, спокойно = false, onВыбор, onОтмена }: {
+  заголовок: string; текущий?: Материал | null; остаётся?: boolean; спокойно?: boolean; onВыбор: (м: Материал, откуда: DOMRect | null) => void; onОтмена?: () => void;
 }) {
   const [выбрана, setВыбрана] = useState<Материал | null>(текущий ?? null);
   const [вспышка, setВспышка] = useState<{ м: Материал; k: number } | null>(null);
@@ -127,7 +127,7 @@ export function ВыборМатериала({ заголовок, текущи�
   };
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center px-4" onClick={(e) => { if (e.target === e.currentTarget && onОтмена) onОтмена(); }}>
-      <div className="boost-backdrop boost-fade-in overflow-hidden pointer-events-none"><div className="boost-swirl cursed" /></div>
+      <div className="boost-backdrop boost-fade-in overflow-hidden pointer-events-none"><div className={`boost-swirl ${спокойно ? "dice-calm-swirl" : "cursed"}`} /></div>
       <div className={`relative text-center transition-opacity ${уход ? "opacity-0" : ""}`}>
         <div className="dice-title">{заголовок}</div>
         <div className="mt-1 text-sm font-semibold text-white/60">{Т.кости.выберитеМатериал}</div>

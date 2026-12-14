@@ -13,7 +13,7 @@ export { рассчитатьСилу, type ДанныеЭкономики } fro
 export async function загрузитьЭкономику(): Promise<ДанныеЭкономики[]> {
   const боты = await ботыЕсть(); // боты (миграция 029) в силу игроков не идут
   const [u, s] = await Promise.all([
-    supabase.from("users").select(`telegram_id, nickname, hearts, chips, tickets, slot_spins, free_spin_level, salary_level, time_level, exchange_level, trash_level, created_at, banned${боты ? ", is_bot" : ""}`),
+    supabase.from("users").select(`telegram_id, nickname, hearts, chips, tickets, slot_spins, free_spin_level, salary_level, time_level, exchange_level, trash_level, created_at, updated_at, banned${боты ? ", is_bot" : ""}`),
     supabase.from("user_stats").select("telegram_id, chips_earned, tickets_earned, hearts_won"),
   ]);
   if (u.error) throw u.error;

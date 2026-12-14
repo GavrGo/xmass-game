@@ -1,4 +1,6 @@
-// «Бросок удачи» (/games/dice): раз в час 4 кости на бонус к фишкам мини-игр. Открывается с «Местью торговца» и остаётся.
+// Кости (/games/dice), раз в час 4 кости. Два вида (src/lib/dice.ts):
+//  • «Кости торговца» — проклятые, пока идёт «Месть торговца» (вход из обменника): ставка — текущая выходка;
+//  • «Бросок удачи» — спокойная настольная игра после «Мести», в списке мини-игр: бонус к фишкам мини-игр на час.
 // Логика — src/game/dice.ts, состояние игрока — src/lib/dice.ts, кубик и карты материалов — src/components/DiceParts.tsx,
 // числа — ИВЕНТЫ.кости, тексты — Т.кости, стили — «БРОСОК УДАЧИ» в index.css.
 //
@@ -6,15 +8,15 @@
 // (материал — картами), потом уходят «в руку» вниз экрана: кость берут пальцем, трясут (крутится с инерцией) и бросают на стол.
 // Грань решается в момент броска по весам материала, вращение в конце сводится к ней. Кость, в которую врезались, сбивается
 // и выпадает заново. Бросок пишется в базу в момент начала — выйти и перебросить нельзя.
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { ИВЕНТЫ } from "../config";
 import { Т } from "../texts";
 import { getSafeTop } from "../lib/telegram";
-import { useИвенты, сейчас } from "../lib/events";
+import { useИвенты, сейчас, состояние } from "../lib/events";
 import { бросить, итог, сумма, шансы, type Материал, type Итог } from "../game/dice";
-import { бросокИгрока, записатьБросок, можноПеребросить, доСледующего, осталосьДействия, идутКости, полный, дозаполнить, шаг as шагБроска, type Бросок } from "../lib/dice";
+import { порогПроклятья, бросокИгрока, записатьБросок, можноПеребросить, доСледующего, осталосьДействия, режимКостей, полный, дозаполнить, шаг as шагБроска, type Бросок, type РежимКостей } from "../lib/dice";
 import { трясти, хаптикСерия, меньшеДвижения, useСчётчик } from "../lib/juice";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { useNoSwipes } from "../lib/useNoSwipes";
@@ -56,7 +58,11 @@ const местоВРяду = (W: number, i: number) => ({ x: W / 2 + (i - 1.5) *
 export default function Dice() {
   const { user, change } = useUser();
   const navigate = useNavigate();
-  useИвенты(1000); // таймеры — налету
+  const { набег } = useИвенты(1000); // таймеры — налету
+  // Вид костей выбирается при входе: во время «Мести торговца» — проклятые против выходок, после — бросок удачи
+  const режим = useMemo<РежимКостей>(() => режимКостей() ?? "удача", []);
+  const торговец = режим === "торговец";
+  const куда = торговец ? "/exchange" : "/games";
   const top = getSafeTop();
   const W = Math.min(window.innerWidth - 32, 420);
   const [, перерисовать] = useReducer((x: number) => x + 1, 0);
@@ -91,8 +97,8 @@ export default function Dice() {
 
   // ---------- Старт экрана: прошлый бросок (результат в силе) или сбор новых костей ----------
   useEffect(() => {
-    let б = бросокИгрока(user);
-    if (б && !полный(б)) { б = дозаполнить(б); записатьБросок(change, б).catch(() => {}); } // вышли посреди броска
+    let б = бросокИгрока(user, режим);
+    if (б && !полный(б)) { б = дозаполнить(б); записатьБросок(change, б, режим).catch(() => {}); } // вышли посреди броска
     if (б && (доСледующего(б) > 0 || (осталосьДействия(б) > 0 && можноПеребросить(б)))) {
       const бб = б;
       бросок.current = бб;
@@ -102,8 +108,8 @@ export default function Dice() {
     } else начатьСбор();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Бросок удачи ещё закрыт (не началась «Месть торговца» и не идёт её тест) — назад к мини-играм
-  useEffect(() => { if (!идутКости()) navigate("/games", { replace: true }); });
+  // Этот вид костей закрыт (кости торговца — только во время «Мести», бросок удачи — после неё) — назад
+  useEffect(() => { if (режимКостей() !== режим) navigate(куда, { replace: true }); });
 
   function начатьСбор() {
     кости.current = [новая(), новая(), новая(), новая()];
@@ -144,7 +150,7 @@ export default function Dice() {
       const б = бросок.current; if (!б || б.r <= 0) return;
       const нов: Бросок = { ...б, m: б.m.map((x, j) => (j === д.i ? м : x)), v: б.v.map((x, j) => (j === д.i ? 0 : x)), r: б.r - 1 };
       бросок.current = нов;
-      записатьБросок(change, нов).catch(() => {});
+      записатьБросок(change, нов, режим).catch(() => {});
       вРуку([д.i], м);
       return;
     }
@@ -166,11 +172,14 @@ export default function Dice() {
   }
 
   const броситьКости = () => {
-    if (фазаRef.current !== "ставка" || !user || !идутКости() || доСледующего(бросокИгрока(user)) > 0) return;
+    if (фазаRef.current !== "ставка" || !user || режимКостей() !== режим || доСледующего(бросокИгрока(user, режим)) > 0) return;
     if (!кости.current.every((к) => к.м)) return;
-    const нов: Бросок = { t: Math.round(сейчас()), s, m: кости.current.map((к) => к.м!), v: [0, 0, 0, 0], r: К.перебросов };
+    // кости торговца: ставка — выходка, что идёт прямо сейчас
+    const н = торговец ? состояние().набег : null;
+    if (торговец && !н) return;
+    const нов: Бросок = { t: Math.round(сейчас()), s: торговец ? 0 : s, m: кости.current.map((к) => к.м!), v: [0, 0, 0, 0], r: К.перебросов, ...(н ? { н: н.id, вн: н.вид } : {}) };
     бросок.current = нов;
-    записатьБросок(change, нов).catch(() => {});
+    записатьБросок(change, нов, режим).catch(() => {});
     хаптик("medium");
     вРуку([0, 1, 2, 3]);
   };
@@ -259,7 +268,7 @@ export default function Dice() {
     const v = кости.current.map((к) => к.знач);
     const нов: Бросок = { ...б, v, m: кости.current.map((к) => к.м!) };
     бросок.current = нов;
-    записатьБросок(change, нов).catch(() => {});
+    записатьБросок(change, нов, режим).catch(() => {});
     const и = итог(v, шагБроска(нов).порог);
     setВспышка({ вид: и, k: Date.now() });
     if (и === "успех") { хаптикУведомление("success"); хаптикСерия(["medium", "heavy", "light"], 120); }
@@ -270,7 +279,7 @@ export default function Dice() {
   const оставить = () => {
     const б = бросок.current; if (!б) return;
     const нов = { ...б, r: 0 }; бросок.current = нов;
-    записатьБросок(change, нов).catch(() => {});
+    записатьБросок(change, нов, режим).catch(() => {});
     перерисовать();
   };
 
@@ -449,9 +458,11 @@ export default function Dice() {
 
   // ---------- Разметка ----------
   const б = бросок.current;
-  const ш = К.шкала[s];
+  const ш = торговец ? { порог: порогПроклятья(набег?.вид), бонус: 1 } : К.шкала[s];
   const все4 = кости.current.every((к) => к.м);
   const шанс = все4 && фаза === "ставка" ? шансы(кости.current.map((к) => к.м!), ш.порог, ш.бонус) : null;
+  const ТР = ТК.торговец;
+  const имяВыходки = (вид?: string) => (вид ? Т.ивенты.набеги[вид as keyof typeof Т.ивенты.набеги] : "");
   const итогБр: Итог | null = б && полный(б) ? итог(б.v, шагБроска(б).порог) : null;
   const бонусПроц = б ? Math.round(шагБроска(б).бонус * 100) : 0;
   const счётчик = useСчётчик(вспышка?.вид === "успех" ? бонусПроц : 0, { мс: 900, задержка: 200 });
@@ -459,13 +470,13 @@ export default function Dice() {
   const броскаИдёт = фаза === "бросок";
 
   return (
-    <div className="dice-screen" style={броскаИдёт ? { overflow: "hidden" } : undefined}>
+    <div className={`dice-screen ${торговец ? "" : "dice-calm"}`} style={броскаИдёт ? { overflow: "hidden" } : undefined}>
       {вспышка?.вид === "успех" && !меньшеДвижения() && <div key={вспышка.k} className="dice-flash-win" />}
       {вспышка?.вид === "крах" && <div key={вспышка.k} className="dice-flash-crit" />}
       <div className="relative z-[2] mx-auto max-w-md px-4 pb-8" style={{ paddingTop: top + 10 }}>
         <div className={`flex items-center justify-between transition-opacity duration-300 ${броскаИдёт ? "pointer-events-none opacity-0" : ""}`}>
-          <button onClick={() => navigate("/games")} className="rounded-full border border-white/15 bg-[#1E1F24]/85 px-3.5 py-2 text-[12px] font-bold text-white/80 active:scale-95">{Т.общее.выйтиИзЗабега}</button>
-          <div className="dice-title">{ТК.заголовок}</div>
+          <button onClick={() => navigate(куда)} className="rounded-full border border-white/15 bg-[#1E1F24]/85 px-3.5 py-2 text-[12px] font-bold text-white/80 active:scale-95">{Т.общее.выйтиИзЗабега}</button>
+          <div className="dice-title min-w-0 flex-1 truncate px-2 text-center" style={торговец ? { fontSize: 18 } : undefined}>{торговец ? ТР.заголовок : ТК.заголовок}</div>
           <button onClick={() => setПравила(true)} className="dice-btn-round" aria-label={ТК.правила}>?</button>
         </div>
 
@@ -488,7 +499,20 @@ export default function Dice() {
           </div>
         </div>
 
-        {фаза === "ставка" && (
+        {фаза === "ставка" && торговец && (
+          <div className="dice-panel dice-pop mt-6 text-center">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-white/45">{ТР.ставка}</div>
+            <div className="dice-raid mt-1">{набег ? имяВыходки(набег.вид) : ТР.нетВыходки}</div>
+            <div className="mt-4 flex justify-between text-[12px] font-bold">
+              <span className="text-white/60">{ТК.нужно(ш.порог)}</span>
+              {шанс && <span className="text-rose-200/80">{ТК.шанс(Math.round(шанс.успех * 100))}</span>}
+            </div>
+            <button className="dice-throw mt-5" disabled={!набег} onClick={броситьКости}>{ТК.бросить}</button>
+            <div className="mt-2.5 text-[11px] leading-snug text-white/40">{ТР.риск(Math.round(К.торговец.усилениеКраха * 100 - 100))}</div>
+          </div>
+        )}
+
+        {фаза === "ставка" && !торговец && (
           <div className="dice-panel dice-pop mt-6 text-center">
             <div className="dice-reward">{ТК.награда(Math.round(ш.бонус * 100))}</div>
             <div className="mt-1 text-[12px] text-white/50">{ТК.наЧас}</div>
@@ -507,9 +531,9 @@ export default function Dice() {
           <div className="dice-panel mt-6 text-center">
             <div key={вспышка?.k ?? 0} className="dice-pop">
               <div className="dice-sum">{сумма(б.v)}<span className="ml-1.5 text-xl text-white/35">/ {шагБроска(б).порог}</span></div>
-              {итогБр === "успех" && <><div className="dice-win-text mt-2 text-xl font-black">{ТК.успех}</div><div className="mt-1 text-sm font-bold text-amber-100/90">{ТК.успехПодпись(вспышка?.вид === "успех" ? счётчик : бонусПроц)}</div></>}
+              {итогБр === "успех" && <><div className="dice-win-text mt-2 text-xl font-black">{торговец ? ТР.снята : ТК.успех}</div><div className="mt-1 text-sm font-bold text-amber-100/90">{торговец ? ТР.снятаПодпись(имяВыходки(б.вн)) : ТК.успехПодпись(вспышка?.вид === "успех" ? счётчик : бонусПроц)}</div></>}
               {итогБр === "провал" && <div className="mt-2 text-xl font-black text-white/80">{ТК.провал}</div>}
-              {итогБр === "крах" && <><div className="dice-crit-text mt-2 text-2xl font-black">{ТК.крах}</div><div className="mt-1 text-sm font-bold text-rose-200">{ТК.крахПодпись(Math.round(К.штрафКраха * 100))}</div></>}
+              {итогБр === "крах" && <><div className="dice-crit-text mt-2 text-2xl font-black">{ТК.крах}</div><div className="mt-1 text-sm font-bold text-rose-200">{торговец ? (б.r > 0 ? ТР.крахМожно : ТР.крахПодпись(имяВыходки(б.вн), Math.round(К.торговец.усилениеКраха * 100 - 100))) : ТК.крахПодпись(Math.round(К.штрафКраха * 100))}</div></>}
             </div>
             {можноПеребросить(б) ? (
               <div className="mt-5 space-y-3">
@@ -521,7 +545,7 @@ export default function Dice() {
                 {ждать > 0
                   ? <div className="text-[12px] text-white/45">{ТК.ждать(мм(ждать))}</div>
                   : <button className="dice-throw" onClick={начатьСбор}>{ТК.снова}</button>}
-                <button className="dice-ghost" onClick={() => navigate("/games")}>{ТК.кМиниИграм}</button>
+                <button className="dice-ghost" onClick={() => navigate(куда)}>{торговец ? ТР.вОбменник : ТК.кМиниИграм}</button>
               </div>
             )}
           </div>
@@ -551,15 +575,16 @@ export default function Dice() {
         <ВыборМатериала key={драфт.причина === "сбор" ? "сбор" : драфт.i + драфт.причина} остаётся={драфт.причина === "сбор"}
           заголовок={драфт.причина === "сбор" ? ТК.костьИз(драфт.i + 1) : драфт.причина === "переброс" ? ТК.переброс : ТК.сменить}
           текущий={драфт.причина === "сбор" ? null : кости.current[драфт.i].м}
+          спокойно={!торговец}
           onВыбор={выбранМатериал}
           onОтмена={драфт.причина === "сбор" ? undefined : () => setДрафт(null)} />
       )}
 
       {правила && (
         <Модалка onClose={() => setПравила(false)}>
-          <div className="text-lg font-black">{ТК.заголовок}</div>
+          <div className="text-lg font-black">{торговец ? ТР.заголовок : ТК.заголовок}</div>
           <div className="mt-4 space-y-2.5 text-left">
-            {ТК.правилаТекст.map((п) => (
+            {(торговец ? ТР.правилаТекст : ТК.правилаТекст).map((п) => (
               <div key={п.заголовок} className="flex items-start gap-3 rounded-xl bg-black/25 px-3 py-2.5">
                 <span className="text-xl leading-none">{п.значок}</span>
                 <div><div className="text-[13px] font-black">{п.заголовок}</div><div className="mt-0.5 text-[12px] leading-snug text-white/70">{п.текст}</div></div>

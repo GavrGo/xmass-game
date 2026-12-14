@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { загрузитьЭкономику, рассчитатьСилу, поСиле, тестСилы, задатьТестСилы, type ДанныеЭкономики } from "../lib/economy";
 import { ИВЕНТЫ } from "../config";
-import { дневнойДоход, красиво } from "../game/strength";
+import { дневнойДоход, красиво, играет } from "../game/strength";
 import { коротко } from "../lib/format";
 import { Т } from "../texts";
 
@@ -10,7 +10,7 @@ const ТС = Т.ивенты.сила;
 const П = ИВЕНТЫ.торговец;
 
 export default function СилаИгроков() {
-  const [строки, setСтроки] = useState<{ д: ДанныеЭкономики; s: number }[] | null>(null);
+  const [строки, setСтроки] = useState<{ д: ДанныеЭкономики; s: number; иг: boolean }[] | null>(null);
   const [ошибка, setОшибка] = useState("");
   const [тест, setТест] = useState(тестСилы());
   const [ползунок, setПолзунок] = useState(Math.round((тестСилы() ?? 0.5) * 100));
@@ -19,7 +19,8 @@ export default function СилаИгроков() {
     загрузитьЭкономику()
       .then((список) => {
         const сила = рассчитатьСилу(список);
-        setСтроки(список.map((д) => ({ д, s: сила.get(д.telegram_id) ?? 0 })).sort((a, b) => b.s - a.s));
+        // не играющие — внизу, серым: в разброс силы не входят
+        setСтроки(список.map((д) => ({ д, s: сила.get(д.telegram_id) ?? 0, иг: играет(д) })).sort((a, b) => Number(b.иг) - Number(a.иг) || b.s - a.s));
       })
       .catch((e) => setОшибка(String(e?.message ?? e)));
   }, []);
@@ -56,10 +57,10 @@ export default function СилаИгроков() {
             </tr>
           </thead>
           <tbody>
-            {строки.map(({ д, s }) => (
-              <tr key={д.telegram_id} className="border-t border-white/5">
+            {строки.map(({ д, s, иг }) => (
+              <tr key={д.telegram_id} className={`border-t border-white/5 ${иг ? "" : "opacity-40"}`}>
                 <td className="max-w-[110px] truncate py-1">{д.nickname || `#${д.telegram_id}`}</td>
-                <td className="text-right font-bold">{s * 100 < П.пощадаСлабееПроц && <span title={ТС.пощада}>🛡 </span>}{Math.round(s * 100)}%</td>
+                <td className="text-right font-bold">{!иг ? <span title={ТС.неиграет}>💤 </span> : s * 100 < П.пощадаСлабееПроц && <span title={ТС.пощада}>🛡 </span>}{Math.round(s * 100)}%</td>
                 <td className="text-right text-yellow-300">×{Math.round(поСиле(ИВЕНТЫ.золотойСлот.множительВыплат, s) * 100) / 100}</td>
                 <td className="text-right text-red-300">{Math.round(поСиле(П.процентДолга, s))}%</td>
                 <td className="text-right text-red-300">{Math.round(поСиле(П.комиссияНабега, s))}%</td>

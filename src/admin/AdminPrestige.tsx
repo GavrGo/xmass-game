@@ -1,4 +1,4 @@
-// Админка, вкладка «События»: престиж мастерства — когда откроется и тест для себя (только это устройство).
+// Админка, вкладка «События»: престиж мастерства (открывается после «Мести торговца») — тест для себя, внутри карточки «Мести».
 import { useState } from "react";
 import { РАСПИСАНИЕ, задатьТестПрестижа, тестПрестижа } from "../lib/events";
 import { ПРЕСТИЖ } from "../config";
@@ -12,10 +12,10 @@ export default function ПрестижАдмина() {
   const когда = и ? new Date(и.конец).toLocaleString("ru-RU", { timeZone: "Europe/Moscow", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
   const переключить = () => { задатьТестПрестижа(!тест); setТест(!тест); };
   return (
-    <div className="card mt-4 p-3">
-      <div className="mb-1 text-sm font-bold">✦ {ТП.заголовок}</div>
-      <p className="mb-3 text-xs text-white/50">{ТП.подсказка(когда)}</p>
-      <button onClick={переключить} className={`w-full rounded-lg py-2 text-xs font-bold ${тест ? "bg-red-500/80" : "bg-fuchsia-600 text-white"}`}>
+    <div className="mt-2 rounded-lg bg-black/20 p-2">
+      <div className="text-[11px] font-bold text-white/80">✦ {ТП.заголовок}</div>
+      <p className="mt-0.5 text-[11px] text-white/45">{ТП.подсказка(когда)}</p>
+      <button onClick={переключить} className={`mt-1.5 w-full rounded-lg py-1.5 text-[11px] font-bold ${тест ? "bg-red-500/80" : "bg-fuchsia-600/80 text-white"}`}>
         {тест ? ТП.выкл : ТП.вкл}
       </button>
     </div>

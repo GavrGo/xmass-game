@@ -1,14 +1,14 @@
-// Плашка «Бросить кости» над списком мини-игр — только во время «Мести торговца» (экран — src/screens/Dice.tsx).
+// Плашка «Бросок удачи» над списком мини-игр — после «Мести торговца» насовсем (экран — src/screens/Dice.tsx).
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useИвенты } from "../lib/events";
 import { useUser } from "../store/UserContext";
 import { Т } from "../texts";
-import { бросокИгрока, бонусКостей, доСледующего, осталосьДействия, идутКости } from "../lib/dice";
+import { бросокИгрока, бонусКостей, доСледующего, осталосьДействия, идётБросокУдачи } from "../lib/dice";
 
 export function ПлашкаКостей() {
   const { user } = useUser();
-  if (!идутКости()) return null; // список мини-игр и так обновляется раз в секунду
+  if (!идётБросокУдачи()) return null; // только после «Мести торговца»; список мини-игр и так обновляется раз в секунду
   const б = бросокИгрока(user);
   const бонус = Math.round(бонусКостей(user) * 100);
   const ждать = доСледующего(б);
@@ -16,20 +16,20 @@ export function ПлашкаКостей() {
     : ждать > 0 ? Т.кости.плашкаЖдать(Math.ceil(ждать / 60000))
     : Т.кости.плашкаПодпись;
   return (
-    <Link to="/games/dice" className="dice-strip active:brightness-125">
+    <Link to="/games/dice" className="dice-strip dice-strip-calm active:brightness-125">
       <span className="dice-strip-icon">🎲</span>
       <div className="min-w-0 flex-1">
         <div className="text-[14px] font-black text-white">{Т.кости.плашка}</div>
         <div className={`truncate text-[11.5px] font-bold ${бонус > 0 ? "text-amber-200" : бонус < 0 ? "text-rose-300" : "text-rose-100/70"}`}>{подпись}</div>
       </div>
-      {ждать <= 0 && <span className="rounded-full bg-rose-600/80 px-2 py-0.5 text-[10px] font-black uppercase text-white">{Т.кости.плашкаМожно}</span>}
-      <span className="text-xl text-rose-200/70">›</span>
+      {ждать <= 0 && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black uppercase text-[#2b1700]">{Т.кости.плашкаМожно}</span>}
+      <span className="text-xl text-amber-100/60">›</span>
     </Link>
   );
 }
 
 /**
- * Проклятая плашка бонуса «Броска удачи» на карточках мини-игр и в меню игры (рядом с плашкой рекорда/золота):
+ * Плашка бонуса «Броска удачи» (настольная, зелёное сукно) на карточках мини-игр и в меню игры (рядом с плашкой рекорда/золота):
  * «🎲 +30%» после удачного броска, «−20%» после краха. Сама прячется, когда бонуса нет.
  */
 export function ПлашкаУдачи({ className = "", style }: { className?: string; style?: CSSProperties }) {

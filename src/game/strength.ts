@@ -1,5 +1,5 @@
 // Сила игрока в экономике — чистые формулы (без базы). Загрузка и «моя сила» — lib/economy.ts.
-// По каждому показателю берётся место игрока среди всех активных (перцентиль), потом среднее с весами.
+// По каждому показателю берётся место игрока среди всех играющих (перцентиль), потом среднее с весами.
 import { СИЛА_ИГРОКА, ОБМЕН, type ПоСиле } from "../config";
 
 export interface ДанныеЭкономики {
@@ -9,6 +9,7 @@ export interface ДанныеЭкономики {
   free_spin_level?: number; salary_level?: number; time_level?: number; exchange_level?: number; trash_level?: number;
   chips_earned?: number; tickets_earned?: number; hearts_won?: number;
   created_at?: string;
+  updated_at?: string; // последняя запись игрока в users — по ней видно, играет ли он
 }
 export type Показатель = keyof typeof СИЛА_ИГРОКА.веса;
 
@@ -24,12 +25,18 @@ export function показатели(д: ДанныеЭкономики): Record
   };
 }
 const активен = (д: ДанныеЭкономики) => н(д.slot_spins) > 0 || н(д.chips_earned) > 0 || н(д.tickets_earned) > 0 || н(д.hearts) > 0;
+/** Играет ли: есть след в экономике и что-то делал в игре за последние СИЛА_ИГРОКА.неиграющийПослеДней дней. */
+export function играет(д: ДанныеЭкономики, сейчас = Date.now()): boolean {
+  if (!активен(д)) return false;
+  const т = д.updated_at ? Date.parse(д.updated_at) : NaN;
+  return !Number.isFinite(т) || сейчас - т < СИЛА_ИГРОКА.неиграющийПослеДней * 86_400_000;
+}
 
-/** Сила всех игроков: telegram_id → 0…1. Неактивные — 0. */
-export function рассчитатьСилу(список: ДанныеЭкономики[]): Map<number, number> {
+/** Сила всех игроков: telegram_id → 0…1. Разброс — только среди играющих; не играющие — 0. */
+export function рассчитатьСилу(список: ДанныеЭкономики[], сейчас = Date.now()): Map<number, number> {
   const итог = new Map<number, number>();
-  const акт = список.filter(активен);
-  for (const д of список) if (!активен(д)) итог.set(д.telegram_id, 0);
+  const акт = список.filter((д) => играет(д, сейчас));
+  for (const д of список) if (!играет(д, сейчас)) итог.set(д.telegram_id, 0);
   if (акт.length === 0) return итог;
   if (акт.length === 1) { итог.set(акт[0].telegram_id, 0.5); return итог; }
   const знач = акт.map(показатели);
