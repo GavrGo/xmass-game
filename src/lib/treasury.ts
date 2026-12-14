@@ -7,9 +7,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { getTelegramId } from "./telegram";
-import { ИВЕНТЫ } from "../config";
+import { ИВЕНТЫ, ЗВЕЗДОПАД } from "../config";
 import { поСиле, сила } from "./economy";
-import { идётИвент, тестИвента, useИвенты } from "./events";
+import { идётИвент, идётПоРасписанию, пройтиЛично, тестИвента, useИвенты } from "./events";
 
 const К = ИВЕНТЫ.казна;
 const КЛЮЧ_ДОЛГА = "100hp_treasury_pending";
@@ -107,13 +107,17 @@ export async function загрузитьКазну(): Promise<Состояние
 /** Казна, мой налог и мои попытки; обновляется, пока идёт или объявлено событие казны. */
 export function useКазна(): СостояниеКазны & { обновить: () => void } {
   const { текущий, следующий } = useИвенты(5000);
-  const нужно = [текущий?.id, следующий?.id].some((id) => id === "tax" || id === "treasury");
+  const нужно = [текущий?.id, следующий?.id].some((id) => id === "tax" || id === "treasury") || идётПоРасписанию("treasury");
   const [с, setС] = useState<СостояниеКазны>({ банк: null, налог: 0, попытки: [], загружено: false });
   const [метка, setМетка] = useState(0);
   useEffect(() => {
     if (!нужно) return;
     let жив = true;
-    const загрузить = () => загрузитьКазну().then((н) => { if (жив) setС(н); }).catch(() => {});
+    const загрузить = () => загрузитьКазну().then((н) => {
+      // все попытки сыграны (в т.ч. на другом устройстве) — для игрока розыгрыш кончился: без плашки и оформления
+      if (н.попытки.length >= ЗВЕЗДОПАД.попыток && идётПоРасписанию("treasury") && !тестИвента()) пройтиЛично("treasury");
+      if (жив) setС(н);
+    }).catch(() => {});
     загрузить();
     const т = setInterval(загрузить, К.обновлятьКазнуСекунд * 1000);
     слушатели.add(загрузить);

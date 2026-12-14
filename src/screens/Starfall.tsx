@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
 import { ЗВЕЗДОПАД, путьКартинкиСимвола } from "../config";
 import { useNoSwipes } from "../lib/useNoSwipes";
-import { useИвенты } from "../lib/events";
+import { useИвенты, идётПоРасписанию, пройтиЛично } from "../lib/events";
 import { сила } from "../lib/economy";
 import { useКазна, начатьПопытку, закончитьПопытку, type ОтветКазны } from "../lib/treasury";
 import { новаяИгра, шаг, параметры, ЛИНИЯ_ЛОВЦА, РАДИУС, type Состояние, type ВидПредмета } from "../game/starfall";
@@ -176,7 +176,7 @@ function Правило({ картинки, виды, текст }: { карти
 export default function Starfall() {
   useNoSwipes();
   const navigate = useNavigate();
-  const { текущий } = useИвенты();
+  useИвенты(); // раз в секунду: кончилось ли событие
   const казна = useКазна();
   const [фаза, setФаза] = useState<Фаза>("старт");
   const [ошибка, setОшибка] = useState("");
@@ -195,7 +195,7 @@ export default function Starfall() {
 
   useEffect(() => { let жив = true; загрузитьКартинки().then((к) => { if (жив) setКартинки(к); }); return () => { жив = false; }; }, []);
 
-  const идёт = текущий?.id === "treasury";
+  const идёт = идётПоРасписанию("treasury"); // по расписанию: после последней попытки событие для игрока уже «пройдено»
   const банк = казна.банк ?? 0;
   const использовано = казна.попытки.length;
   const осталось = Math.max(0, ЗВЕЗДОПАД.попыток - использовано);
@@ -578,7 +578,7 @@ export default function Starfall() {
 
         {все ? (
           // все попытки сыграны (фишки сервер уже начислил) — «Забрать» ведёт на главный экран
-          <button onClick={() => navigate("/")} className="mt-4 w-full rounded-2xl bg-yellow-400 py-3 text-sm font-black text-black">{ТЗ.забрать}</button>
+          <button onClick={() => { пройтиЛично("treasury"); navigate("/"); }} className="mt-4 w-full rounded-2xl bg-yellow-400 py-3 text-sm font-black text-black">{ТЗ.забрать}</button>
         ) : (
           <div className="mt-4 flex gap-2">
             <button onClick={() => navigate(-1)} className="flex-1 rounded-2xl bg-white/10 py-3 text-sm font-bold">{ТЗ.выйти}</button>
