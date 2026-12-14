@@ -1,6 +1,6 @@
 // Движок Babka Crash: полосы с движением, шаг вперёд по тапу, столкновения, рисование на canvas.
 // Все числа берутся из config.ts (раздел БАБКА_КРАШ).
-import { БАБКА_КРАШ as К, КлючПерсонажа, ЭффектЗвука, ПЛЮС_НАВЫКИ } from "../config";
+import { БАБКА_КРАШ as К, КлючПерсонажа, ЭффектЗвука, ПЛЮС_НАВЫКИ, ПРОКЛЯТЫЕ } from "../config";
 import { Т } from "../texts";
 import { бонусЗарплатыПроц } from "./effects";
 import { видимаяРамка, видимыйПрямоугольник } from "../lib/spriteBox";
@@ -100,6 +100,7 @@ export class БабкаДвижок {
   safeTopCss = 0;
 
   персонаж: КлючПерсонажа = "babka";
+  проклятье = false;  // проклятая дорога: асфальт в трещинах с лавой, машины и деревья горят, пепел; машины чуть быстрее (ПРОКЛЯТЫЕ.babka)
   // Хук для звуков: экран подключает сюда звуковой менеджер (звук шага, поражения)
   событие: ((имя: ЭффектЗвука) => void) | null = null;
   полосы = new Map<number, Полоса>();
@@ -201,7 +202,7 @@ export class БабкаДвижок {
     л.номерДороги = this.дорогСоздано;
     const база = К.скорость.машины;
     const рост = Math.min(К.скорость.максМножитель, 1 + К.скорость.ростЗаДорогу * this.дорогСоздано);
-    л.скорость = база * рост * случайно(1 - К.скорость.разброс, 1 + К.скорость.разброс);
+    л.скорость = база * рост * случайно(1 - К.скорость.разброс, 1 + К.скорость.разброс) * (this.проклятье ? ПРОКЛЯТЫЕ.babka.множительСкорости : 1);
     л.шаг = this.новыйШаг(л.скорость, л.номерДороги);
     л.накоплено = случайно(0, л.шаг);
     if (this.навыки.has("repair") && --this.доРемонта <= 0) {
@@ -574,6 +575,71 @@ export class БабкаДвижок {
     return позаБ(Б_ЛЕЖИТ, { зеркало, dx, подъём: 3 * отскок, sx: 1 + 0.05 * отскок, sy: 1 - 0.07 * отскок });
   }
 
+  /** Проклятье: трещины с лавой на асфальте (у каждой полосы свои, по её номеру). */
+  private рисоватьЛаву(ctx: CanvasRenderingContext2D, i: number, W: number, yc: number, LH: number) {
+    const сл = (n: number) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
+    const пульс = 0.65 + 0.35 * Math.sin(this.время * 2.2 + i);
+    ctx.save();
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (let т = 0; т < 3; т++) {
+      const x0 = сл(т * 5) * W, длина = W * (0.18 + сл(т * 5 + 1) * 0.3), y0 = yc + (сл(т * 5 + 2) - 0.5) * LH * 0.6;
+      const путь = () => {
+        ctx.beginPath(); ctx.moveTo(x0, y0);
+        for (let k = 1; k <= 5; k++) ctx.lineTo(x0 + (длина * k) / 5, y0 + (сл(т * 5 + k + 3) - 0.5) * LH * 0.35);
+      };
+      путь(); ctx.strokeStyle = `rgba(255,70,20,${(0.28 * пульс).toFixed(3)})`; ctx.lineWidth = 9; ctx.stroke();
+      путь(); ctx.strokeStyle = `rgba(255,150,40,${(0.75 * пульс).toFixed(3)})`; ctx.lineWidth = 3.5; ctx.stroke();
+      путь(); ctx.strokeStyle = `rgba(255,235,150,${(0.8 * пульс).toFixed(3)})`; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Проклятье: огонь на машинах и деревьях, дым, сверху сыплются пепел и искры, по краям — красная тьма. */
+  private рисоватьПожар(ctx: CanvasRenderingContext2D, огни: { x: number; y: number; r: number; k: number; дым: boolean }[], W: number, H: number) {
+    const t = this.время;
+    ctx.save();
+    for (const о of огни) if (о.дым) for (let d = 0; d < 3; d++) {
+      const ф = ((t * 0.7 + d / 3 + о.k * 0.13) % 1);
+      ctx.globalAlpha = 0.35 * (1 - ф);
+      ctx.fillStyle = "#1a1214";
+      ctx.beginPath(); ctx.arc(о.x + Math.sin(о.k + d * 2 + t) * 6, о.y - о.r * 0.4 - ф * о.r * 2.4, о.r * (0.35 + ф * 0.6), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "lighter";
+    for (const о of огни) {
+      for (let k = 0; k < 4; k++) {
+        const bx = о.x + (k - 1.5) * о.r * 0.32;
+        const h = о.r * (0.75 + 0.45 * Math.abs(Math.sin(t * 9 + о.k + k * 1.9)));
+        const w = о.r * 0.26;
+        ctx.beginPath();
+        ctx.moveTo(bx - w, о.y);
+        ctx.quadraticCurveTo(bx - w * 1.2, о.y - h * 0.55, bx + Math.sin(t * 13 + k + о.k) * w * 0.5, о.y - h);
+        ctx.quadraticCurveTo(bx + w * 1.2, о.y - h * 0.55, bx + w, о.y);
+        ctx.closePath();
+        ctx.fillStyle = k % 2 ? "rgba(255,120,30,0.55)" : "rgba(255,200,70,0.5)";
+        ctx.fill();
+      }
+      const гл = ctx.createRadialGradient(о.x, о.y - о.r * 0.3, 0, о.x, о.y - о.r * 0.3, о.r * 1.6);
+      гл.addColorStop(0, "rgba(255,110,30,0.28)"); гл.addColorStop(1, "rgba(255,60,10,0)");
+      ctx.fillStyle = гл; ctx.beginPath(); ctx.arc(о.x, о.y - о.r * 0.3, о.r * 1.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // пепел и искры
+    for (let k = 0; k < ПРОКЛЯТЫЕ.babka.пепел; k++) {
+      const x = (k * 97.3 + t * (12 + (k % 5) * 6) + Math.sin(t + k) * 14) % W;
+      const y = (k * 53.7 + t * (26 + (k % 4) * 12)) % H;
+      const искра = k % 4 === 0;
+      ctx.globalAlpha = искра ? 0.55 + 0.4 * Math.sin(t * 6 + k) : 0.5;
+      ctx.fillStyle = искра ? "#ff8a3a" : "#8a8084";
+      ctx.fillRect(x, y, искра ? 2 : 2.5, искра ? 2 : 2.5);
+    }
+    ctx.globalAlpha = 1;
+    const виньетка = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    виньетка.addColorStop(0, "rgba(40,0,0,0)"); виньетка.addColorStop(1, "rgba(50,4,2,0.6)");
+    ctx.fillStyle = виньетка; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
   рисовать(ctx: CanvasRenderingContext2D, фаза: ФазаБабки) {
     const W = this.мирШирина, H = this.мирВысота, LH = К.мир.высотаПолосы;
     const якорь = H * К.мир.якорьЭкрана;
@@ -590,18 +656,21 @@ export class БабкаДвижок {
       ctx.translate(Math.sin(отУдара * 90) * сила, Math.cos(отУдара * 70) * сила * 0.6);
     }
 
-    ctx.fillStyle = "#727176";
+    const пр = this.проклятье;
+    const огни: { x: number; y: number; r: number; k: number; дым: boolean }[] = []; // проклятье: где горит (рисуем поверх всего)
+    ctx.fillStyle = пр ? "#2b2224" : "#727176";
     ctx.fillRect(-10, -10, W + 20, H + 20);
 
     for (let i = iМакс; i >= iМин; i--) {
       const л = this.полосы.get(i);
       if (!л?.дорога) continue;
       const yc = y(i);
-      ctx.fillStyle = i % 2 ? "#727176" : "#7D7C80";
+      ctx.fillStyle = пр ? (i % 2 ? "#2b2224" : "#332a2b") : i % 2 ? "#727176" : "#7D7C80";
       ctx.fillRect(0, yc - LH / 2, W, LH);
+      if (пр) this.рисоватьЛаву(ctx, i, W, yc, LH);
       if (л.закрыта) this.рисоватьРемонт(ctx, л, W, yc, LH);
       if (this.полосы.get(i + 1)?.дорога) {
-        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.setLineDash([18, 18]);
+        ctx.strokeStyle = пр ? "rgba(255,130,60,0.55)" : "#ffffff"; ctx.lineWidth = 3; ctx.setLineDash([18, 18]);
         ctx.beginPath(); ctx.moveTo(0, yc - LH / 2); ctx.lineTo(W, yc - LH / 2); ctx.stroke(); ctx.setLineDash([]);
       }
     }
@@ -613,6 +682,11 @@ export class БабкаДвижок {
       if (готова(островИмг)) {
         const высотаОстрова = W * островИмг.naturalHeight / островИмг.naturalWidth;
         ctx.drawImage(островИмг, 0, yc - высотаОстрова / 2, W, высотаОстрова);
+        if (пр) {
+          // выжженная трава
+          ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "#6a3224";
+          ctx.fillRect(0, yc - высотаОстрова / 2, W, высотаОстрова); ctx.restore();
+        }
       } else {
         ctx.fillStyle = i % 2 ? "#4caf50" : "#43a047";
         ctx.fillRect(0, yc - LH / 2, W, LH);
@@ -677,6 +751,7 @@ export class БабкаДвижок {
       if (зеркало) ctx.scale(-1, 1);
       ctx.drawImage(карт, -ш / 2, -вы / 2, ш, вы);
       ctx.restore();
+      if (пр) огни.push({ x: в.x + (зеркало ? 1 : -1) * ш * 0.12, y: yc - вы * 0.15, r: вы * 0.55, k: в.вид * 7 + Math.round(в.x / 40), дым: true });
     };
 
     const рисоватьДерево = (д: { x: number; вид: number }, yc: number) => {
@@ -685,6 +760,7 @@ export class БабкаДвижок {
       const высота = ДЕРЕВЬЯ_ВЫСОТА[д.вид];
       const ширина = высота * img.naturalWidth / img.naturalHeight;
       ctx.drawImage(img, д.x - ширина / 2, yc + 14 - высота, ширина, высота);
+      if (пр) огни.push({ x: д.x, y: yc + 14 - высота * 0.45, r: ширина * 0.42, k: д.вид * 13 + Math.round(д.x / 30), дым: false });
     };
 
     for (const п of this.пыль) {
@@ -713,6 +789,7 @@ export class БабкаДвижок {
       ctx.restore();
     }
     if (this.предмет) this.рисоватьПредмет(ctx, y(this.предмет.полоса), W);
+    if (пр) this.рисоватьПожар(ctx, огни, W, H);
 
     const hH = К.персонажи[this.персонаж].высота * 1.2;
     const cx = W / 2;

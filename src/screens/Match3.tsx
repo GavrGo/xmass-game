@@ -24,8 +24,11 @@ import { createPortal } from "react-dom";
 import { ПЛЮС_НАВЫКИ } from "../config";
 import {
   КОЛ, СТР, Поле, соседи, поменять, найтиСерии, разрушения, упасть, естьХод, начальноеПоле, перемешатьПоле,
-  очкиЗаШаг, цельЭтапа, ходовЭтапа, наградаЭтапа, ТЕКСТ_ЭФФЕКТА,
+  очкиЗаШаг, цельЭтапа, ходовЭтапа, наградаЭтапа, ТЕКСТ_ЭФФЕКТА, поставитьЧерепа, тикЧерепов, черепаРядом,
 } from "../game/match3";
+import { ПРОКЛЯТЫЕ } from "../config";
+import { проклятаяПартия, очкиЗаПартию, прибавкаОчков } from "../lib/curses";
+import { ПлашкаПроклятья, строкаПроклятья } from "../components/CursedTag";
 import { журнал } from "../lib/activity";
 import { useУходы } from "../lib/useLeaves";
 
@@ -38,6 +41,7 @@ interface Итог {
   фишек: number;
   личный: number;
   глобальный: Рекорд | null | "ошибка" | undefined;
+  очкиПроклятий: number; // проклятый 3 в ряд: очки 💚 Живучести за этапы
 }
 
 // Лёгкое покачивание иконки в покое (у каждой свой ритм)
@@ -54,7 +58,9 @@ export default function Match3() {
   const { user, change } = useUser();
   const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат, потолок } = useMastery("match3");
   const navigate = useNavigate();
-  const открытые = new Set(открытыеНавыки("match3", мастерство.уровень).map((н) => н.id));
+  const [проклято] = useState(() => проклятаяПартия("match3")); // черепа на поле, режим выбирают над списком игр
+  // в проклятой партии навыки не работают (ни больших взрывов, ни копилки, ни тактики)
+  const открытые = new Set(проклято ? [] : открытыеНавыки("match3", мастерство.уровень).map((н) => н.id));
   useNoSwipes(); // игра управляется только тапами
 
   const [фаза, setФаза] = useState<Фаза>("menu");
@@ -102,7 +108,7 @@ export default function Match3() {
   const тактикRef = useRef(0);
   const этапRef = useRef(1);
   const занято = useRef(false);
-  const сессия = useRef({ пройдено: 0, фишек: 0, сырых: 0, чистых: 0 }); // чистых — доход партии для мягкого потолка
+  const сессия = useRef({ пройдено: 0, фишек: 0, сырых: 0, чистых: 0, проклятых: 0 }); // чистых — доход партии для мягкого потолка
   const таймерТоста = useRef<ReturnType<typeof setTimeout>>();
   const свежее = useRef({ user, change });
   свежее.current = { user, change };
@@ -164,7 +170,7 @@ export default function Match3() {
     цельRef.current = цельЭтапа(n); setЦель(цельRef.current);
     ходыRef.current = ходовЭтапа(n); setХоды(ходыRef.current);
     очкиRef.current = переносRef.current; переносRef.current = 0; тактикRef.current = открытые.has("tacticPlus") ? 2 : 1; визРef.current = очкиRef.current; визТокен.current++; setОчки(очкиRef.current);
-    const п = начальноеПоле();
+    const п = проклято ? поставитьЧерепа(начальноеПоле(), ПРОКЛЯТЫЕ.match3.черепаНаСтарте) : начальноеПоле();
     полеRef.current = п; setПоле(п);
     setНовые(new Set()); setУдаляются(new Set()); setВыбранная(null);
     начатьЗабег();
@@ -174,7 +180,7 @@ export default function Match3() {
 
   const старт = () => {
     стат("plays_match3");
-    сессия.current = { пройдено: 0, фишек: 0, сырых: 0, чистых: 0 };
+    сессия.current = { пройдено: 0, фишек: 0, сырых: 0, чистых: 0, проклятых: 0 };
     setИтог(null);
     уходы.начать();
     начатьЭтап(1);
@@ -260,7 +266,7 @@ export default function Match3() {
     if (!u) return;
     const пройдено = сессия.current.пройдено;
     const личный = Math.max(u.best_match3 ?? 0, пройдено);
-    setИтог({ причина, пройдено, фишек: сессия.current.фишек, база: сессия.current.сырых, личный, глобальный: undefined });
+    setИтог({ причина, пройдено, фишек: сессия.current.фишек, база: сессия.current.сырых, личный, глобальный: undefined, очкиПроклятий: сессия.current.проклятых });
     setФаза("over");
     уходы.закончить({ уровней: пройдено });
     if (причина !== "выход" || сессия.current.фишек > 0) {
@@ -292,14 +298,16 @@ export default function Match3() {
     let сохранилось = true;
     let предупреждение: string | undefined;
     результат(1); // престиж: опыт — пройденные этапы
+    const очкиП = проклято ? очкиЗаПартию("match3", 1) : 0; // проклятье: очки Живучести за каждый этап
+    const прибавка = прибавкаОчков("match3", очкиП);
     try {
       начислитьМастерство(награда.итого);
-      await изменить(послеДолга({ chips: награда.итого }), н > рекорд ? { best_match3: н } : {});
+      await изменить(послеДолга({ chips: награда.итого }), н > рекорд ? { best_match3: н } : {}, прибавка);
     } catch (e: any) {
       if (н > рекорд && String(e?.message).includes("best_match3")) {
         try {
           начислитьМастерство(награда.итого);
-          await изменить(послеДолга({ chips: награда.итого }));
+          await изменить(послеДолга({ chips: награда.итого }), {}, прибавка);
           предупреждение = Т.предупреждения.match3;
         } catch { сохранилось = false; }
       } else { сохранилось = false; }
@@ -307,6 +315,7 @@ export default function Match3() {
     if (сохранилось) {
       сессия.current.фишек += награда.итого;
       сессия.current.сырых += сырая.итого * пт.k;
+      сессия.current.проклятых += очкиП;
     }
     сессия.current.пройдено = н;
     звук.sfx("этапПройден"); // ← этап пройден
@@ -366,6 +375,12 @@ export default function Match3() {
         const форма = открытые.has("boomPlus") ? { радиус: К.радиусБабахаПлюс, ромб: false } : открытые.has("boom") ? { радиус: К.радиусБабаха, ромб: true } : { радиус: К.радиусВзрыва, ромб: false };
         const р = разрушения(п, серии, центры, форма.радиус, форма.ромб);
         центры = [];
+        if (проклято) {
+          // Черепа рядом с собранной линией (и попавшие под взрыв) убираются вместе с ней
+          черепаРядом(п, серии).forEach((j) => р.индексы.add(j));
+          const снято = [...р.индексы].filter((j) => п[j]?.череп).length;
+          if (снято) { показатьТост(Т.проклятые.черепаСняты(снято)); хаптик("medium"); }
+        }
         const очкиБатча = очкиЗаШаг(р.индексы.size, каскад);
         очкиRef.current += очкиБатча;
         улететь(р.индексы, п, очкиБатча);
@@ -403,6 +418,13 @@ export default function Match3() {
 
         серии = найтиСерии(п);
         каскад++;
+      }
+
+      if (проклято) {
+        const т = тикЧерепов(п);
+        п = т.поле;
+        полеRef.current = п; setПоле(п);
+        if (т.заражены.length) { показатьТост(Т.проклятые.заражение); хаптикУведомление("warning"); await пауза(250); }
       }
 
       if (!естьХод(п)) {
@@ -532,7 +554,7 @@ export default function Match3() {
         <div
           ref={доскаRef}
           onPointerDown={нажатьКлетку}
-          className="absolute inset-0 isolate overflow-hidden rounded-xl bg-black/40 ring-2 ring-brand-yellow/60"
+          className={`absolute inset-0 isolate overflow-hidden rounded-xl ${проклято ? "m3-cursed" : "bg-black/40 ring-2 ring-brand-yellow/60"}`}
         >
           {поле.map((к, i) => {
             if (!к) return null;
@@ -553,12 +575,18 @@ export default function Match3() {
                 }}
               >
                 <div className={`h-full w-full p-[4%] transition-all duration-200 ${удал ? "scale-0 opacity-0" : ""} ${выбрана ? "scale-110" : ""}`}>
-                  <div className={`flex h-full w-full items-center justify-center rounded-lg ${выбрана ? "bg-white/30 ring-2 ring-brand-yellow" : "bg-white/10"}`}>
+                  <div className={`relative flex h-full w-full items-center justify-center rounded-lg ${выбрана ? "bg-white/30 ring-2 ring-brand-yellow" : к.череп ? "m3-skull-cell" : "bg-white/10"}`}>
                     {фото[сим.id] ? (
                       <img src={К.папка + сим.файл} alt="" draggable={false} data-sym className="h-[84%] w-[84%] object-contain" style={idle(к.id)} />
                     ) : (
                       <span data-sym className="inline-block" style={{ fontSize: "clamp(22px, 9vw, 52px)", lineHeight: 1, ...idle(к.id) }}>{сим.эмодзи}</span>
                     )}
+                    {к.череп ? (
+                      <>
+                        <span className="m3-skull">💀</span>
+                        <span className={`m3-skull-n ${к.череп <= 1 ? "m3-skull-hot" : ""}`}>{к.череп}</span>
+                      </>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -587,7 +615,7 @@ export default function Match3() {
       {/* ===== МЕНЮ ===== */}
       {фаза === "menu" && (
         <GameMenu
-          навыки={навыкиИгры("match3")}
+          навыки={проклято ? undefined : навыкиИгры("match3")}
           колонка="best_match3"
           название={Т.игры.три_в_ряд.название}
           форматРекорда={(n) => `Уровень ${n}`}
@@ -595,6 +623,7 @@ export default function Match3() {
           готово={готово}
           onСтарт={старт}
           onНазад={() => navigate("/games")}
+          сверху={проклято ? <ПлашкаПроклятья игра="match3" /> : undefined}
         />
       )}
 
@@ -618,6 +647,7 @@ export default function Match3() {
           лучшийПодпись="Лучший уровень"
           колонка="best_match3"
           форматРекорда={(n) => `Уровень ${n}`}
+          проклятье={строкаПроклятья("match3", итог.очкиПроклятий)}
           основная={{ подпись: Т.общее.игратьЕщё, onClick: старт }}
           вторичная={{ подпись: Т.общее.кСпискуИгр, onClick: () => navigate("/games") }}
         />
