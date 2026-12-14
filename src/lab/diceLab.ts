@@ -291,7 +291,7 @@ export function спрайтыКубиков(ключи: string[], готово:
   const св = new THREE.DirectionalLight("#fff4e0", 2.2); св.position.set(-2, 4, 3); сц.add(св, new THREE.HemisphereLight("#fff3dc", "#20160c", 0.4));
   const кам = new THREE.PerspectiveCamera(30, 1, 0.1, 20); кам.position.set(0, 0, 3.3); кам.lookAt(0, 0, 0);
   const меш = new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1, 4, 0.12), материалыКубика("wood")); сц.add(меш);
-  const ось = new THREE.Vector3(0.55, 1, 0.25).normalize(), база = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0.45, 0)); // кадр 0 — кость лежит ровно на грани (обучение показывает его, когда кость легла)
+  const ось = new THREE.Vector3(0.55, 1, 0.25).normalize(), база = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.6, 0, 0)); // кадр 0 — кость лежит ровно на грани (обучение показывает его, когда кость легла)
   const следующий = () => {
     const ключ = нужно.shift();
     if (!ключ) { env.dispose(); pm.dispose(); р.dispose(); р.forceContextLoss(); return; }
@@ -359,7 +359,7 @@ type Кость = {
   подсветка: THREE.Mesh; // свечение засчитанной (верхней) грани — дочерний к кости, переезжает, если кость перевернули
 };
 const ЧИСЕЛ = 14; // на кость в кадре: поз 3, кв 4, скор 3, угл 3, спит 1
-type ВидСобытия = "стол" | "кость" | "барьер" | "взрыв" | "феникс";
+type ВидСобытия = "стол" | "кость" | "барьер" | "взрыв" | "феникс" | "копия";
 type Запись = {
   кадры: Float64Array[]; номера: number[];
   события: { кадр: number; сила: number; вид: ВидСобытия; стена: number; x: number; y: number; z: number }[];
@@ -551,7 +551,39 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
     в.шар.position.set(x, 0.9, z); в.шар.material.color.set(цвет); в.шар.visible = true;
     тряскаДо = в.т0 + 380; тряскаСила = тряска;
   }
-  function вспышка(x: number, y: number, z: number, цвета: string[], сколько: number, сила: number) {
+  // столп света над костью, которой коснулся дубликат: следует за костью, быстро гаснет
+  const столпы = Array.from({ length: 4 }, () => {
+    const м = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color("#c6b2ff") }, uA: { value: 0 } },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uA; varying vec2 vUv;
+        void main() { float a = pow(1.0 - vUv.y, 1.6) * (0.55 + 0.45 * sin(vUv.x * 6.2832 * 3.0 + vUv.y * 8.0)) * uA; gl_FragColor = vec4(uColor * 1.8, a * 1.3); }`,
+    });
+    const меш = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 7, 28, 1, true), м);
+    меш.visible = false; меш.renderOrder = 5; сцена.add(меш);
+    return { меш, м, т0: -1e9, кость: -1 };
+  });
+  let следСтолп = 0;
+  function столп(i: number) {
+    if (!кости[i]) return;
+    const с = столпы[следСтолп++ % столпы.length]; с.т0 = performance.now(); с.кость = i; с.меш.visible = true;
+    const p = кости[i].меш.position;
+    вспышка(p.x, p.y + 0.4, p.z, ["#ffffff", "#dccbff", "#b9a2ff", "#c8ecff"], 26, 3.2, false);
+    волна(p.x, p.z, "#c6b2ff", 1.3, 0); // кольцо у основания — видно, даже если кость закрывает столп
+  }
+  function столпыКадр(тек: number) {
+    for (const с of столпы) {
+      if (!с.меш.visible) continue;
+      const т = (тек - с.т0) / 750;
+      if (т >= 1) { с.меш.visible = false; continue; }
+      const p = кости[с.кость].меш.position;
+      с.меш.position.set(p.x, 3.5 + 0.1, p.z);
+      const ш = 0.55 + 0.45 * Math.min(1, т * 6);
+      с.меш.scale.set(ш * (1 - т * 0.4), 1, ш * (1 - т * 0.4));
+      с.м.uniforms.uA.value = (т < 0.12 ? т / 0.12 : 1 - (т - 0.12) / 0.88) * 0.9;
+    }
+  }
+  function вспышка(x: number, y: number, z: number, цвета: string[], сколько: number, сила: number, удар = true) {
     for (let k = 0; k < сколько; k++) {
       const и = искра[следИскра++ % ИСКР];
       и.p.set(x, Math.max(0.3, y), z);
@@ -560,7 +592,7 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
       и.срок = 0.5 + Math.random() * 0.6; и.жизнь = и.срок; и.ц.set(цвета[k % цвета.length]);
     }
     свет.position.set(x, 1.6, z); свет.color.set(цвета[1] ?? цвета[0]); свет.intensity = 26; светДо = performance.now() + 420;
-    с.onУдар?.(30, "взрыв");
+    if (удар) с.onУдар?.(30, "взрыв");
   }
 
   // ---------- Атмосфера: частицы в свете лампы (пылинки / угли) и дрожание лампы — числа в ИВЕНТЫ.кости.атмосфера ----------
@@ -616,7 +648,11 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
     return { подсветка, мат: null, где: "нет", меш, пятно, поз: new THREE.Vector3(), скор: new THREE.Vector3(), кв: new THREE.Quaternion(), угл: new THREE.Vector3(),
       поправка: безПоправки(), лежит: true, знач: null };
   });
-  const гнездо = (i: number) => new THREE.Vector3((i - 1.5) * П.лоток.шагКостей, П.размер / 2, р.лотокZ);
+  // место в лотке: кости, что в лотке (и в руке), стоят рядом по центру — одна кость встаёт посередине
+  const гнездо = (i: number) => {
+    const ряд = кости.map((_, j) => j).filter((j) => j === i || кости[j].где === "лоток" || кости[j].где === "рука");
+    return new THREE.Vector3((ряд.indexOf(i) - (ряд.length - 1) / 2) * П.лоток.шагКостей, П.размер / 2, р.лотокZ);
+  };
   const физ = (к: Кость) => ИВЕНТЫ.кости.физика3D[к.мат ?? "wood"] ?? ИВЕНТЫ.кости.физика3D.wood;
   const поправкаСейчас = (к: Кость, тек: number) => {
     let q = к.поправка[0].от;
@@ -705,7 +741,11 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
       const сила = Math.abs(e.contact.getImpactVelocityAlongNormal());
       const друг = тела.indexOf(e.body);
       if (друг >= 0) {
-        if (кости[номера[н]].мат === "duplicate") касания.set(н, номера[друг]);
+        if (кости[номера[н]].мат === "duplicate" && касания.get(н) !== номера[друг]) {
+          // дубликат коснулся новой кости — столп света над ней (видно, чью грань он теперь скопирует); стена = номер кости
+          касания.set(н, номера[друг]);
+          события.push({ кадр: кадры.length, сила: 0, вид: "копия", стена: номера[друг], x: e.body.position.x, y: e.body.position.y, z: e.body.position.z });
+        }
         // взрывная: удар о кость — взрыв (не чаще раза в 0,3 с, не больше N за бросок)
         const вз = взрывов.get(н) ?? { сколько: 0, кадр: -999 };
         if (кости[номера[н]].мат === "explosive" && сила > 1.5 && вз.сколько < ОЭ().взрывовЗаБросок && кадры.length - вз.кадр > 36) {
@@ -962,8 +1002,9 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
       for (const соб of запись.события) if (соб.кадр > прошлыйКадр && соб.кадр <= n) {
         if (соб.вид === "барьер" && соб.сила > 1.5) импульс(соб.стена, соб.x, соб.y, соб.z, соб.сила);
         if (соб.вид === "взрыв") { вспышка(соб.x, соб.y, соб.z, ["#fff3b0", "#ffb030", "#ff5a1f", "#c41f12", "#2a0a05"], 90, 11); волна(соб.x, соб.z, "#ff8a2a", ОЭ().взрывРадиус, 0.22); }
+        if (соб.вид === "копия") столп(соб.стена);
         if (соб.вид === "феникс") { вспышка(соб.x, соб.y, соб.z, ["#fff8d0", "#ffd23a", "#ff8a1f", "#ff4a1a"], соб.сила > 20 ? 60 : 30, 6); волна(соб.x, соб.z, "#ffb03a", соб.сила > 20 ? 2.4 : 1.4, соб.сила > 20 ? 0.08 : 0); }
-        if (соб.сила > 2.5) с.onУдар?.(соб.сила, соб.вид);
+        if (соб.сила > 2.5 && соб.вид !== "копия") с.onУдар?.(соб.сила, соб.вид);
       }
       прошлыйКадр = n;
     }
@@ -1040,7 +1081,7 @@ export function создатьСтол(холст: HTMLCanvasElement, о: { те
       if (tt >= 1) { к.м.visible = false; continue; }
       к.м.scale.setScalar((0.4 + tt * 2.2) * к.сила); (к.м.material as THREE.MeshBasicMaterial).opacity = (1 - tt) * (1 - tt);
     }
-    атмосфераКадр(dt, тек / 1000);
+    атмосфераКадр(dt, тек / 1000); столпыКадр(тек);
     // волны: кольцо быстро расходится до радиуса взрыва и гаснет, шар света вспыхивает и тает
     for (const в of волны) {
       if (!в.кольцо.visible) continue;

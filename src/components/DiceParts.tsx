@@ -123,9 +123,9 @@ function Карта({ м, w, выбрана, спрайт, закрыта = fals
   );
   return (
     <div className={`dcard dcard-${м} ${выбрана ? "on" : ""} ${закрыта ? "locked" : ""} ${взято ? "taken" : ""}`} style={{ width: w, height: w * 1.72 }}>
+      {ОСОБЫЕ.includes(м) && <div className="dcard-foil" /> /* перелив — на всю карту, по её скруглённым краям */}
       <div className="dcard-stage" style={{ height: w * 0.55 }}>
         {спрайт ? <Спрайт3D src={спрайт} s={Math.round(w * 0.58)} /> : <div className="dcard-wait" style={{ width: w * 0.4, height: w * 0.4 }} />}
-        {ОСОБЫЕ.includes(м) && !закрыта && <div className="dcard-foil" />}
         {закрыта && <div className="dcard-lock"><LockIcon className="h-7 w-7" /></div>}
       </div>
       {взято > 0 && <div key={взято} className="dcard-sticker">✓{взято > 1 ? <small>×{взято}</small> : null}</div>}
