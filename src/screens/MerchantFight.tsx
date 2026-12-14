@@ -102,7 +102,7 @@ function НамерениеВид({ н, б }: { н: Намерение; б: Бо
 type Цифра = { id: number; кто: "игрок" | "торг"; текст: string; класс: string };
 
 export default function MerchantFight() {
-  const { user, change } = useUser();
+  const { user, change, telegramId } = useUser();
   const navigate = useNavigate();
   const [safeTop] = useState(getSafeTop());
   const с = состояниеБоя(user);
@@ -136,7 +136,7 @@ export default function MerchantFight() {
     const награда = победа ? наградаСтадии(бой.стадия) : undefined;
     хаптикУведомление(победа ? "success" : "error");
     setTimeout(() => setИтог({ победа, стадия: бой.стадия, награда }), 700);
-    if (победа) записатьПобеду(change, с, награда!); else записатьПоражение(change, с);
+    if (победа) записатьПобеду(change, с, награда!, telegramId); else записатьПоражение(change, с);
   }, [бой?.итог]);
 
   if (!user) return null;
@@ -263,6 +263,7 @@ export default function MerchantFight() {
                   {итог.награда.бонус
                     ? ТБ.наградаПятая(формат(итог.награда.фишки), Math.round(итог.награда.бонус * 100), итог.награда.минут / 60)
                     : ТБ.награда(формат(итог.награда.фишки))}
+                  {итог.награда.жетон && <div className="mt-1 text-[13px] text-red-200">{ТБ.жетон[итог.награда.жетон]}</div>}
                 </div>
               )}
               <button className="fight-end mt-4 w-full" onClick={() => { setБой(null); setИтог(null); }}>{ТБ.кЛавке}</button>
@@ -298,6 +299,7 @@ export default function MerchantFight() {
             <div className="text-sm text-white/70">❤️ {т.hp} · ⚔️ {Math.round(т.урон)}</div>
             <div className="mt-1 text-[12px] font-bold text-amber-200">
               {н.бонус ? ТБ.наградаПятая(формат(н.фишки), Math.round(н.бонус * 100), н.минут / 60) : ТБ.награда(формат(н.фишки))}
+              {н.жетон && <span className="block text-red-200">{ТБ.жетон[н.жетон]}</span>}
             </div>
             <div className="mt-0.5 text-[11px] text-white/45">{ТБ.лучшая(с.best)}</div>
           </div>

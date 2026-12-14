@@ -8,11 +8,12 @@ import { задатьПроклятыйРежим, очкиПроклятий, �
 import { ПРЕФ_БОЯ, ПРЕФ_БОНУСА, состояниеБоя } from "../lib/fight";
 import { ПРОКЛЯТЫЕ } from "../config";
 import { Т } from "../texts";
+import { выдатьЖетон, type ВидЖетона } from "../api/duels";
 
 const ТА = Т.проклятые.админ;
 
 export default function ПроклятыеАдмина() {
-  const { user, change } = useUser();
+  const { user, change, telegramId } = useUser();
   const navigate = useNavigate();
   const [вкл, setВкл] = useState(() => тестПрестижа());
   const [занято, setЗанято] = useState(false);
@@ -32,6 +33,7 @@ export default function ПроклятыеАдмина() {
     try { await ф(); } catch (e: any) { alert(e?.message ?? String(e)); } finally { setЗанято(false); }
   };
   const датьОчки = () => сделать(() => change({}, {}, Object.fromEntries(КАТЕГОРИИ.map((к) => [ключОчков(к), ПРОКЛЯТЫЕ.тестОчков]))));
+  const жетон = (вид: ВидЖетона) => сделать(async () => { if (telegramId) { await выдатьЖетон(telegramId, вид); alert(ТА.жетонВыдан); } });
   const сброситьБой = () => {
     if (!confirm(ТА.сброситьПодтверждение)) return;
     сделать(() => change({}, (u: any) => ({ artifacts: (u.artifacts ?? []).filter((a: string) => !a.startsWith(ПРЕФ_БОЯ) && !a.startsWith(ПРЕФ_БОНУСА)) })));
@@ -48,6 +50,11 @@ export default function ПроклятыеАдмина() {
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
         <button disabled={занято} onClick={датьОчки} className="rounded-lg bg-white/10 py-1.5 text-[11px] font-bold text-white/80 disabled:opacity-50">{ТА.очки(ПРОКЛЯТЫЕ.тестОчков)}</button>
         <button disabled={занято} onClick={сброситьБой} className="rounded-lg bg-white/10 py-1.5 text-[11px] font-bold text-white/80 disabled:opacity-50">{ТА.сбросить}</button>
+      </div>
+      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+        {(["safe", "force"] as ВидЖетона[]).map((в) => (
+          <button key={в} disabled={занято} onClick={() => жетон(в)} className="rounded-lg bg-white/10 py-1.5 text-[11px] font-bold text-white/80 disabled:opacity-50">{ТА.жетон(Т.дуэль.вид[в])}</button>
+        ))}
       </div>
       {вкл && <button onClick={() => navigate("/games/merchant")} className="mt-1.5 w-full rounded-lg bg-white/10 py-1.5 text-[11px] font-bold text-white/80">{ТА.вБой}</button>}
     </div>

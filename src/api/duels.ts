@@ -20,7 +20,27 @@ export interface Дуэль {
   status: "pending" | "declined" | "expired" | "finished";
   winner_id: number | null;
   expires_at: string;
+  kind?: "normal" | ВидЖетона; // миграция 033: дуэли за жетоны боя с торговцем
+  fee?: number;                // «без отказа»: сколько взяли за отказ
 }
+
+/** Жетоны дуэлей за бой с торговцем: safe — без риска, force — без отказа (миграция 033). */
+export type ВидЖетона = "safe" | "force";
+export type Жетоны = Record<ВидЖетона, number>;
+/** Сколько неиспользованных жетонов у игрока. Нет миграции — нули. */
+export async function моиЖетоны(я: number): Promise<Жетоны> {
+  const { data, error } = await supabase.from("duel_tokens").select("kind").eq("telegram_id", я).is("used_at", null);
+  const ж: Жетоны = { safe: 0, force: 0 };
+  if (error) return ж;
+  for (const x of data ?? []) if (x.kind === "safe" || x.kind === "force") ж[x.kind as ВидЖетона]++;
+  return ж;
+}
+export async function выдатьЖетон(я: number, вид: ВидЖетона) {
+  const { error } = await supabase.rpc("duel_token_grant", { p_user: я, p_kind: вид });
+  if (error) throw new Error(error.message);
+}
+export const создатьОсобуюДуэль = (я: number, цель: number, выбор: Выбор, ставка: number, вид: ВидЖетона) =>
+  вызов("duel_create_special", { p_challenger: я, p_target: цель, p_pick: выбор, p_bet: ставка, p_kind: вид });
 
 type ВидСообщения = "challenge" | "declined" | "missed" | "won" | "lost" | "draw";
 

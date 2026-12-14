@@ -7,8 +7,11 @@ import { хаптик, хаптикВыбор, хаптикУведомлени�
 import { меньшеДвижения, трясти, хаптикСерия, useСчётчик } from "../lib/juice";
 import {
   ВЫБОРЫ, эмодзиВыбора, создатьДуэль, хэпэшкиИгрока, принятьДуэль, отказатьсяОтДуэли, уведомить,
-  type Выбор, type Дуэль,
+  создатьОсобуюДуэль, моиЖетоны, type Выбор, type Дуэль, type ВидЖетона, type Жетоны,
 } from "../api/duels";
+import { ПРОКЛЯТЫЕ } from "../config";
+
+const ЖЕТ = ПРОКЛЯТЫЕ.бой.жетоны;
 
 export interface Соперник { id: number; nickname: string; emoji: string }
 export type РежимДуэли =
@@ -170,7 +173,18 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
     return () => clearTimeout(т);
   }, []);
 
-  const максСтавка = user ? Math.max(1, Math.min(user.hearts, уЦели ?? user.hearts)) : 1;
+  // Жетоны за бой с торговцем: дуэль «без риска» или «без отказа» (миграция 033)
+  const [жетоны, setЖетоны] = useState<Жетоны>({ safe: 0, force: 0 });
+  const [вид, setВид] = useState<"normal" | ВидЖетона>("normal");
+  useEffect(() => {
+    if (режим.вид !== "send" || !telegramId) return;
+    let живо = true;
+    моиЖетоны(telegramId).then((ж) => живо && setЖетоны(ж)).catch(() => {});
+    return () => { живо = false; };
+  }, [режим.вид, telegramId]);
+
+  const потолокВида = вид === "safe" && user ? Math.max(1, Math.floor(user.hearts * ЖЕТ.ставкаБезРиска)) : Infinity;
+  const максСтавка = user ? Math.max(1, Math.min(user.hearts, уЦели ?? user.hearts, потолокВида)) : 1;
   const зажать = (n: number) => Math.max(1, Math.min(максСтавка, Math.floor(n) || 1));
   const ставка = зажать(ставкаВвод);
 
@@ -199,7 +213,8 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
     if (!выбор || занято || режим.вид !== "send" || user.hearts < ставка || уЦели === 0 || (уЦели !== null && ставка > уЦели)) return;
     setЗанято(true); setОшибка("");
     try {
-      await создатьДуэль(telegramId, соперник.id, выбор, ставка);
+      if (вид === "normal") await создатьДуэль(telegramId, соперник.id, выбор, ставка);
+      else await создатьОсобуюДуэль(telegramId, соперник.id, выбор, ставка, вид);
       уведомить("challenge", соперник.id, user.nickname);
       // Бросок перчатки: жест летит в соперника, удар, окно вздрагивает и схлопывается
       const от = кнопки.current[выбор]?.getBoundingClientRect();
@@ -327,6 +342,7 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
 
   const бет = режим.вид === "reply" ? режим.дуэль.bet : ставка;
   const хватает = user.hearts >= бет;
+  const пошлина = режим.вид === "reply" && режим.дуэль.kind === "force" ? Math.min(Math.max(0, Math.floor(user.hearts)), Math.ceil(режим.дуэль.bet * ЖЕТ.пошлина)) : 0;
   // Чем ближе ставка к максимуму — тем «горячее» число; всё на кон — поле горит
   const доля = максСтавка > 1 ? (ставка - 1) / (максСтавка - 1) : 0;
   const цветСтавки = `hsl(${Math.round(55 - 55 * доля)}, 100%, ${Math.round(92 - 30 * доля)}%)`;
@@ -352,6 +368,19 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
               <>
                 <div className="mb-4 text-lg font-extrabold">{ТД.заголовок(соперник.nickname)}</div>
                 <Выбиралка выбор={выбор} set={setВыбор} кнопки={кнопки} улетел={!!бросок} />
+                {(жетоны.safe > 0 || жетоны.force > 0) && (
+                  <div className="mt-4">
+                    <div className="flex justify-center gap-1.5">
+                      <button onClick={() => setВид("normal")} disabled={занято} className={`duel-kind ${вид === "normal" ? "on" : ""}`}>{ТД.видОбычная}</button>
+                      {(["safe", "force"] as ВидЖетона[]).filter((в) => жетоны[в] > 0).map((в) => (
+                        <button key={в} onClick={() => { хаптик("light"); setВид(в); }} disabled={занято} className={`duel-kind duel-kind-${в} ${вид === в ? "on" : ""}`}>
+                          {ТД.вид[в]} <span className="opacity-60">{ТД.жетонов(жетоны[в])}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {вид !== "normal" && <p className="mt-1.5 text-[11px] text-white/60">{ТД.видПодсказка[вид](Math.round((вид === "safe" ? ЖЕТ.ставкаБезРиска : ЖЕТ.пошлина) * 100))}</p>}
+                  </div>
+                )}
                 <div className="mt-5 text-xs text-white/60">{ТД.ставка}</div>
                 <div className="mt-2 flex w-full items-center justify-center gap-1">
                   {[["-100", -100], ["−10", -10], ["−1", -1]].map(([п, ш]) => (
@@ -382,12 +411,16 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
             {режим.вид === "reply" && этап === "offer" && (
               <>
                 <div className="mb-3 text-base font-bold">{ТД.вызывает(соперник.nickname)}</div>
+                {режим.дуэль.kind && режим.дуэль.kind !== "normal" && (
+                  <div className={`duel-kind-tag duel-kind-${режим.дуэль.kind}`}>{ТД.плашкаВида[режим.дуэль.kind]}</div>
+                )}
                 <div className="text-xs text-white/60">{ТД.ставкаВызова}</div>
                 <div className="my-3"><Сумма n={бетСчёт} размер={44} шрифт="text-6xl text-brand-yellow" /></div>
                 {!хватает && <div className="mb-2 text-xs text-red-300">{ТД.недостаточно}</div>}
+                {пошлина > 0 && <div className="mb-2 text-[11px] text-red-200">{ТД.отказПошлина(пошлина)}</div>}
                 <div className="mt-2 flex gap-3">
                   <button onClick={() => { хаптик("medium"); setЭтап("pick"); }} disabled={!хватает || занято} className="btn btn-primary flex-1">{ТД.принять}</button>
-                  <button onClick={отказать} disabled={занято} className="btn btn-danger flex-1">{ТД.отказать}</button>
+                  <button onClick={отказать} disabled={занято} className="btn btn-danger flex-1">{пошлина > 0 ? ТД.отказатьЗа(пошлина) : ТД.отказать}</button>
                 </div>
               </>
             )}

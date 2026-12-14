@@ -9,6 +9,7 @@ import { сейчас } from "./events";
 import { поСиле } from "./economy";
 import { ключОчков } from "./curses";
 import { ценаКарты, базовые } from "../game/merchantFight";
+import { выдатьЖетон, type ВидЖетона } from "../api/duels";
 
 export const ПРЕФ_БОЯ = "mfight:";
 export const ПРЕФ_БОНУСА = "mfight-bonus:";
@@ -50,10 +51,13 @@ export const записатьПоражение = (change: Change, с: Сост�
 export function наградаСтадии(s: number) {
   const Н = ПРОКЛЯТЫЕ.бой.награда, пятая = s % 5 === 0;
   const фишки = Math.round((поСиле(Н.фишки) * (1 + Н.рост * (s - 1)) * (пятая ? Н.каждаяПятая : 1)) / 100) * 100;
-  return { фишки, бонус: пятая ? Н.бонусМиниИгр : 0, минут: Н.бонусМинут };
+  const к = ПРОКЛЯТЫЕ.бой.жетоны.каждые;
+  const жетон: ВидЖетона | null = s % к === 0 ? ((s / к) % 2 === 1 ? "safe" : "force") : null;
+  return { фишки, бонус: пятая ? Н.бонусМиниИгр : 0, минут: Н.бонусМинут, жетон };
 }
-/** Победа: следующая стадия, колода остаётся, фишки — сразу. */
-export function записатьПобеду(change: Change, с: СостояниеБоя, н: ReturnType<typeof наградаСтадии>) {
+/** Победа: следующая стадия, колода остаётся, фишки — сразу; на каждой 3-й стадии — жетон дуэли (миграция 033). */
+export function записатьПобеду(change: Change, с: СостояниеБоя, н: ReturnType<typeof наградаСтадии>, я?: number | null) {
+  if (н.жетон && я) выдатьЖетон(я, н.жетон).catch((e) => console.warn("жетон дуэли:", e?.message));
   return change({ chips: н.фишки }, (u: User) => {
     const a = сЗаписью({ s: с.s + 1, k: с.k, best: Math.max(с.best, с.s) })(u).artifacts;
     return { artifacts: н.бонус ? [...a.filter((x) => !x.startsWith(ПРЕФ_БОНУСА)), ПРЕФ_БОНУСА + JSON.stringify({ t: Math.round(сейчас()), p: н.бонус })] : a };
