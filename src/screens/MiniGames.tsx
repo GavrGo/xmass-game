@@ -18,6 +18,7 @@ import { ПлашкаУдачи } from "../components/DiceStrip";
 import { хаптик } from "../lib/haptic";
 import { ПлашкаКостей } from "../components/DiceStrip";
 import { useПроклятыйРежим, проклятыеОткрыты, естьПроклятая, очкиПроклятий, КАТЕГОРИИ } from "../lib/curses";
+import { состояниеБоя } from "../lib/fight";
 
 // Список мини-игр: сетка карточек в 2 колонки (по макету).
 // Обложка: public/assets/ui/game-<id>.png. Нет файла — большой эмодзи.
@@ -76,6 +77,13 @@ export default function MiniGames() {
             {КАТЕГОРИИ.map((к) => <span key={к}>{Т.проклятые.категории[к].значок} <b>{очкиПроклятий(user)[к].toLocaleString("ru-RU")}</b> <small>{Т.проклятые.категории[к].название}</small></span>)}
           </div>
           <p className="mb-3 text-[11px] leading-snug text-white/50">{Т.проклятые.подсказка}</p>
+          <Link to="/games/merchant" className="fight-entry mb-3">
+            <img src={`/assets/characters/${АССЕТЫ.персонажи.обмен}`} alt="" draggable={false} />
+            <span className="relative">
+              <b>⚔️ {Т.бой.название}</b>
+              <small>{Т.бой.вход(состояниеБоя(user).s)} · {Т.бой.входПодпись}</small>
+            </span>
+          </Link>
         </>}
       </>}
       {!проклято && <ПлашкаКостей />}

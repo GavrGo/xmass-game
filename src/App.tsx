@@ -19,6 +19,7 @@ import Blackjack from "./screens/Blackjack";
 import DriftBoss from "./screens/DriftBoss";
 import Starfall from "./screens/Starfall";
 import Dice from "./screens/Dice";
+import MerchantFight from "./screens/MerchantFight";
 import AdminPage from "./admin/AdminPage";
 import { ПРЕЛОАДЕР, РАЗРЕШЕНИЕ_ПИСАТЬ_ПОВТОР_ЧАСОВ } from "./config";
 import { дослатьМоиРекорды } from "./api/records";
@@ -96,6 +97,7 @@ function Game() {
       <Route path="/games/drift-boss" element={<ЗапертаяИгра игра="drift"><DriftBoss /></ЗапертаяИгра>} />
       <Route path="/games/starfall" element={<Starfall />} />
       <Route path="/games/dice" element={<Dice />} />
+      <Route path="/games/merchant" element={<MerchantFight />} />
       <Route path="/blackjack" element={<Blackjack />} />
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
