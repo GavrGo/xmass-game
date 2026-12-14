@@ -11,7 +11,8 @@ import { useNoSwipes } from "../lib/useNoSwipes";
 import { useUser } from "../store/UserContext";
 import { послеДолга } from "../lib/merchant"; // «Месть торговца»: доля с выигрыша, если игрок на проценте
 import { useMastery, сБонусом } from "../lib/useMastery";
-import { ДЖИРА_ФАЙТ as К } from "../config";
+import { ДЖИРА_ФАЙТ as К, ПРОКЛЯТЫЕ } from "../config";
+import { хаптик } from "../lib/haptic";
 import { getGlobalRecord, Рекорд } from "../api/users";
 import { глобальныйРекорд } from "../game/records";
 import { бонусВремениСек, бонусЗарплатыПроц } from "../game/effects";
@@ -54,12 +55,16 @@ function Задача({ цвет }: { цвет: string }) {
 }
 
 // Проклятая Jira: закрытая задача (что под ней — не видно, пока не окажется сверху)
-function СкрытаяЗадача() {
-  return (
-    <div className="jira-hidden relative flex h-full w-full items-center justify-center rounded-md">
-      <span>🔥</span>
-    </div>
-  );
+/** Проклятье: на какую доску перекинуть огонь — на любую незакрытую с задачами, кроме нынешней. */
+function новыйОгонь(д: Доски, сейчас: number | null): number | null {
+  const можно = д.map((x, i) => i).filter((i) => i !== сейчас && д[i].length > 0 && !завершена(д[i]));
+  return можно.length ? можно[Math.floor(Math.random() * можно.length)] : null;
+}
+/** Есть ли ход, не трогая горящую доску. */
+function естьХодБезОгня(д: Доски, огонь: number | null) {
+  for (let a = 0; a < д.length; a++)
+    for (let b = 0; b < д.length; b++) if (a !== огонь && b !== огонь && можноПерелить(д, a, b)) return true;
+  return false;
 }
 
 function Всплытие({ children }: { children: ReactNode }) {
@@ -83,9 +88,11 @@ export default function JiraFight() {
   const уходы = useУходы("jira"); // антифрод: выходы из игры посреди партии
 
   const [фаза, setФаза] = useState<Фаза>("menu");
-  const [проклято] = useState(() => проклятаяПартия("jira")); // задачи под верхней скрыты, режим выбирают над списком игр
-  const [скрыто, setСкрыто] = useState<number[]>([]); // сколько нижних задач на каждой доске ещё не открыто
-  const скрытоRef = useRef<number[]>([]);
+  const [проклято] = useState(() => проклятаяПартия("jira")); // горящая доска, +цвет, меньше времени; режим выбирают над списком игр
+  const [огонь, setОгонь] = useState<number | null>(null); // проклятье: горящая доска — с неё и на неё нельзя
+  const огоньRef = useRef<number | null>(null);
+  const доОгняRef = useRef(0); // сколько ходов до прыжка огня
+  const поставитьОгонь = (i: number | null) => { огоньRef.current = i; setОгонь(i); доОгняRef.current = ПРОКЛЯТЫЕ.jira.огоньХодов; };
   const [уровень, setУровень] = useState(1);
   const [доски, setДоски] = useState<Доски>([]);
   const [выбрана, setВыбрана] = useState<number | null>(null);
@@ -159,14 +166,14 @@ export default function JiraFight() {
 
   /** Новый уровень. */
   const начатьУровень = (L: number) => {
-    const д = сгенерироватьУровень(L);
+    const д = сгенерироватьУровень(L, проклято ? ПРОКЛЯТЫЕ.jira.лишнихЦветов : 0);
     доскиRef.current = д; setДоски(д);
-    скрытоRef.current = д.map((x) => (проклято ? Math.max(0, x.length - 1) : 0)); setСкрыто(скрытоRef.current);
+    поставитьОгонь(проклято ? новыйОгонь(д, null) : null);
     уровеньRef.current = L; setУровень(L);
     награждённые.current = new Set();
     setВыбрана(null);
     const u = свежее.current.user;
-    const лимит = времяУровня(L, u ? бонусВремениСек(u) : 0);
+    const лимит = Math.round(времяУровня(L, u ? бонусВремениСек(u) : 0, д.length) * (проклято ? ПРОКЛЯТЫЕ.jira.доляВремени : 1));
     конецRef.current = Date.now() + лимит * 1000;
     setОсталось(лимит);
     начатьЗабег();
@@ -247,9 +254,14 @@ export default function JiraFight() {
     доскиRef.current = рез.доски;
     setДоски(рез.доски);
     if (проклято) {
-      // с доски сняли задачи — новая верхняя открывается
-      скрытоRef.current = скрытоRef.current.map((с, i) => Math.min(с, Math.max(0, рез.доски[i].length - 1)));
-      setСкрыто(скрытоRef.current);
+      // огонь перекидывается каждые несколько ходов; и сразу — если из-за него не осталось ходов или его доска закрылась
+      const о = огоньRef.current;
+      доОгняRef.current--;
+      if (доОгняRef.current <= 0 || (о !== null && (завершена(рез.доски[о]) || !рез.доски[о].length)) || !естьХодБезОгня(рез.доски, о)) {
+        const н = новыйОгонь(рез.доски, о);
+        поставитьОгонь(н !== null && естьХодБезОгня(рез.доски, н) ? н : null);
+        if (н !== null && н !== о) показатьТост(Т.проклятые.огоньПерекинулся);
+      }
     }
     setВыбрана(null);
 
@@ -270,6 +282,13 @@ export default function JiraFight() {
   const нажатьДоску = (i: number) => {
     if (фаза !== "playing") return;
     const д = доскиRef.current;
+    if (проклято && i === огоньRef.current) {
+      // горящую доску не взять и не положить на неё
+      setТряска(i);
+      setTimeout(() => setТряска(null), 320);
+      хаптик("heavy");
+      return;
+    }
     const можноВзять = д[i].length > 0 && !завершена(д[i]);
     if (выбрана === null) {
       if (можноВзять) setВыбрана(i);
@@ -334,7 +353,7 @@ export default function JiraFight() {
             <button
               key={i}
               onClick={() => нажатьДоску(i)}
-              className={`rounded-lg ${проклято ? "jira-board-cursed" : "bg-[#EBECF0]"} p-1.5 text-left shadow-lg transition ${тряска === i ? "shake" : ""} ${выб ? "ring-4 ring-[#FFC400]" : ""}`}
+              className={`relative rounded-lg ${проклято ? "jira-board-cursed" : "bg-[#EBECF0]"} ${огонь === i ? "jira-burning" : ""} p-1.5 text-left shadow-lg transition ${тряска === i ? "shake" : ""} ${выб ? "ring-4 ring-[#FFC400]" : ""}`}
               style={{ width: ШИРИНА_ДОСКИ, borderTop: `5px solid ${К.цветаДосок[i % К.цветаДосок.length]}`, opacity: готова ? 0.75 : 1 }}
             >
               <div className="mb-1 flex items-center justify-between">
@@ -348,10 +367,11 @@ export default function JiraFight() {
                     className="pop-in"
                     style={{ height: ВЫСОТА_ЗАДАЧИ, transform: k >= д.length - порция ? "translateY(-8px)" : undefined, transition: "transform 0.15s" }}
                   >
-                    {k < (скрыто[i] ?? 0) ? <СкрытаяЗадача /> : <Задача цвет={К.эпики[цвет]} />}
+                    <Задача цвет={К.эпики[цвет]} />
                   </div>
                 ))}
               </div>
+              {огонь === i && <div className="jira-fire" aria-hidden><span>🔥</span></div>}
             </button>
           );
         })}

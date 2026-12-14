@@ -57,6 +57,7 @@ export default function Puzzle() {
   const [раскрыта, setРаскрыта] = useState(false);  // показать последнюю плитку после сборки
   const [номера, setНомера] = useState(false);
   const [подсказка, setПодсказка] = useState(false);
+  const [подсказкаЗаперта, setПодсказкаЗаперта] = useState(false); // проклятье: подсказку можно открыть один раз за партию
   const [итог, setИтог] = useState<Итог | null>(null);
 
   const началоRef = useRef(0);
@@ -77,6 +78,7 @@ export default function Puzzle() {
     setКартинка(src);
     setДоска(перемешать());
     setХодов(0); ходовRef.current = 0;
+    setПодсказкаЗаперта(false); setПодсказка(false);
     setРаскрыта(false); setПодсказка(false); setИтог(null);
 
     const лимит = ПЯТНАШКИ.наВремя.времяСек + (user ? бонусВремениСек(user) : 0);
@@ -199,8 +201,14 @@ export default function Puzzle() {
       <div className="mt-3 flex w-full max-w-md items-center justify-between text-sm text-white/70">
         <span>{ТП.ходов(ходов)}</span>
         <div className="flex gap-2">
-          <button onClick={() => setНомера(!номера)} className={`btn !rounded-lg !px-3 !py-1 ${номера ? "btn-primary" : "btn-secondary"}`}>{ТП.номера}</button>
+          {/* проклятье: без номеров, подсказка — один взгляд, потом замок */}
+          {!проклято && <button onClick={() => setНомера(!номера)} className={`btn !rounded-lg !px-3 !py-1 ${номера ? "btn-primary" : "btn-secondary"}`}>{ТП.номера}</button>}
           {!проклято && <button onClick={() => setПодсказка(!подсказка)} className={`btn !rounded-lg !px-3 !py-1 ${подсказка ? "btn-primary" : "btn-secondary"}`}>{ТП.подсказкаКнопка}</button>}
+          {проклято && (
+            <button disabled={подсказкаЗаперта} onClick={() => setПодсказка(true)} className={`btn !rounded-lg !px-3 !py-1 ${подсказкаЗаперта ? "btn-secondary opacity-60" : "btn-secondary"}`}>
+              {подсказкаЗаперта ? Т.проклятые.подсказкаЗаперта : Т.проклятые.подсказкаРаз}
+            </button>
+          )}
         </div>
       </div>
 
@@ -229,7 +237,7 @@ export default function Puzzle() {
                     }}
                   >
                     {тьма > 0 && <span className="puzzle-dark" style={{ opacity: тьма }} />}
-                    {номера && <span className="absolute left-1 top-1 z-[1] rounded bg-black/60 px-1 text-xs font-bold">{t + 1}</span>}
+                    {номера && !проклято && <span className="absolute left-1 top-1 z-[1] rounded bg-black/60 px-1 text-xs font-bold">{t + 1}</span>}
                   </div>
                 );
               })}
@@ -249,8 +257,15 @@ export default function Puzzle() {
         </div>
 
         {/* Подсказка: уменьшенная картинка */}
-        {подсказка && картинка && (
+        {подсказка && картинка && !проклято && (
           <img src={картинка} alt="" className="pointer-events-none absolute right-2 top-2 w-1/3 rounded-lg opacity-95 ring-2 ring-white/70" />
+        )}
+        {/* проклятье: подсказка открыта поверх поля; тап куда угодно — закрывается и запирается */}
+        {подсказка && картинка && проклято && (
+          <div className="puzzle-peek fixed inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-black/70 px-6" onClick={() => { setПодсказка(false); setПодсказкаЗаперта(true); }}>
+            <img src={картинка} alt="" className="puzzle-cursed-hint w-full max-w-xs rounded-xl ring-2 ring-red-400/70" />
+            <span className="text-sm text-white/70">{Т.проклятые.подсказкаЗакрыть}</span>
+          </div>
         )}
       </div>
 

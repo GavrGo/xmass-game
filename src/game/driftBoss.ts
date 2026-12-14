@@ -1,5 +1,15 @@
 import { бонусЗарплатыПроц } from "./effects";
 import { CAR_MODEL_COUNT } from "./carModels";
+import { ПРОКЛЯТЫЕ } from "../config";
+
+// Проклятый заезд (кроме обучения): быстрее, трасса уже, дорога за машиной обваливается в лаву.
+let проклятыйТрек = false;
+export function задатьПроклятьеДрифта(вкл: boolean) { проклятыйТрек = вкл; }
+export const проклятьеДрифта = () => проклятыйТрек;
+// проклятье: копы держатся ближе обвала, иначе падали бы в лаву сразу при появлении
+const лагКопа = (l: number, g: Game) =>
+  проклятыйТрек ? Math.min(l, Math.max(0.15, (ПРОКЛЯТЫЕ.drift.обвал - 45) / Math.max(100, speedAt(g)))) : l;
+const кШирины = (сложность: СложностьДрифта) => (проклятыйТрек && сложность !== "tutorial" ? ПРОКЛЯТЫЕ.drift.ширина : 1);
 
 // Настройки наград Drift Boss. Локально, чтобы файл не зависел от src/config.ts.
 export const ДРИФТ_БОСС = {
@@ -395,6 +405,8 @@ export interface Game extends Pose {
   boomT: number;
   kills: number;
   pops: Pop[];
+  /** Проклятье: индекс точки трассы, до которой дорога уже обвалилась в лаву. */
+  обвал: number;
   maxHealth: number;
   bumpers: boolean;
   insuranceLeft: number;
@@ -487,6 +499,9 @@ export const ТУТОРИАЛ = {
 };
 
 function widthAt(d: number, сложность: СложностьДрифта = "normal") {
+  return Math.round(widthAt0(d, сложность) * кШирины(сложность));
+}
+function widthAt0(d: number, сложность: СложностьДрифта) {
   const s = d / 10;
   if (s < DRIFT.wideFirst) return DRIFT.wideWidth;
   const зона = Math.floor((s - DRIFT.wideFirst) / DRIFT.zoneLen);
@@ -555,7 +570,7 @@ function push(t: Track) {
 
 function spawnProp(t: Track, at: Pt, idx: number) {
   const w = at.w;
-  const police = w === DRIFT.wideWidth && Math.random() < DRIFT.policeChance;
+  const police = w >= Math.round(DRIFT.wideWidth * (проклятыйТрек ? ПРОКЛЯТЫЕ.drift.ширина : 1)) && Math.random() < DRIFT.policeChance;
   const lat = (Math.random() * 2 - 1) * (w / 2 - (police ? DRIFT.policeHalf + 4 : 16));
   const x = at.dir === 0 ? at.x : at.x + lat;
   const y = at.dir === 0 ? at.y + lat : at.y;
@@ -951,6 +966,7 @@ export function createGame(навыки: НавыкиДрифта = БЕЗ_НА�
     boomT: 0,
     kills: 0,
     pops: [],
+    обвал: 0,
   };
 }
 
@@ -1272,13 +1288,14 @@ export function порогАпексаВзят(g: Game) {
 export function speedAt(g: Game) {
   if (g.сложность === "tutorial") return Math.min(ТУТОРИАЛ.скоростьМакс, ТУТОРИАЛ.скорость + g.dist * ТУТОРИАЛ.приростСкорости);
   const разгон = ДРИФТ_СЛОЖНОСТИ[g.сложность].множительРазгона;
-  const штатная = Math.min(DRIFT.speedMax, DRIFT.speedStart + g.dist * DRIFT.speedPerPx * разгон);
+  const м = проклятыйТрек ? ПРОКЛЯТЫЕ.drift.скорость : 1;
+  const штатная = Math.min(DRIFT.speedMax, DRIFT.speedStart + g.dist * DRIFT.speedPerPx * разгон) * м;
   // Порог не взят — всё как раньше: разгон упирается в speedMax.
   const апекс = дистанцияАпекса(g);
   if (апекс === undefined) return штатная;
   // Порог взят: потолок снят, скорость продолжает расти.
   const сверх = Math.max(0, g.dist - апекс);
-  return Math.min(DRIFT.speedApexMax, DRIFT.speedMax + сверх * DRIFT.speedApexPerPx);
+  return Math.min(DRIFT.speedApexMax, (DRIFT.speedMax + сверх * DRIFT.speedApexPerPx) * м);
 }
 
 /** Страховка: гибель отыграна, запускаем сценку «перемотки» на месте аварии. */
@@ -1529,7 +1546,7 @@ function sampleHist(hist: Hist[], t: number): Hist {
 
 function spawnCop(g: Game) {
   if (g.hist.length === 0) return;
-  const s = sampleHist(g.hist, g.t - DRIFT.copEnterLag);
+  const s = sampleHist(g.hist, g.t - лагКопа(DRIFT.copEnterLag, g));
   const pts = routePts(g.track, s.route);
   const idx = nearestIdx(pts, s.x, s.y, Math.max(0, g.idx - 200), g.idx);
   const sf = surfaceAt(pts, idx, s.x, s.y);
@@ -1556,7 +1573,7 @@ function spawnCop(g: Game) {
     slideV: 0,
     laneTarget: home,
     laneT: 1.5 + Math.random() * 2,
-    lag: DRIFT.copEnterLag,
+    lag: лагКопа(DRIFT.copEnterLag, g),
     fallT: 0,
     fallSide: 0,
     marks: [],
@@ -1578,7 +1595,7 @@ function copDrive(g: Game, c: Cop, dt: number) {
     c.x += c.vx * dt;
     c.y += c.vy * dt;
   } else {
-    const lag = (DRIFT.copLag + (DRIFT.copEnterLag - DRIFT.copLag) * Math.exp(-c.age / DRIFT.copEnterTau)) * c.jit;
+    const lag = лагКопа((DRIFT.copLag + (DRIFT.copEnterLag - DRIFT.copLag) * Math.exp(-c.age / DRIFT.copEnterTau)) * c.jit, g);
     c.lag = lag;
     const tt = Math.min(g.t - lag, g.hist[g.hist.length - 1].t);
     const s = sampleHist(g.hist, tt);
@@ -1680,7 +1697,21 @@ function collideCops(cops: Cop[]) {
   }
 }
 
+/** Проклятье: дорога обваливается на заданном расстоянии позади машины; отставшие копы падают в лаву. */
+function обвалить(g: Game) {
+  if (!проклятыйТрек || g.сложность === "tutorial" || g.phase !== "play") return;
+  g.обвал = Math.max(g.обвал, g.idx - Math.round(ПРОКЛЯТЫЕ.drift.обвал / DRIFT.sample));
+  for (const c of g.cops) {
+    if (c.phase === "fall" || c.idx >= g.обвал) continue;
+    c.phase = "fall";
+    c.fallT = 0;
+    c.fallSide = Math.random() < 0.5 ? -1 : 1;
+    emitSplash(g, c.x, c.y);
+  }
+}
+
 function stepCops(g: Game, dt: number) {
+  обвалить(g);
   if (g.phase === "play" && g.сложность !== "tutorial") {
     g.copTimer -= dt;
     if (g.copTimer <= 0) {

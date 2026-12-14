@@ -170,7 +170,7 @@ export default function Match3() {
     цельRef.current = цельЭтапа(n); setЦель(цельRef.current);
     ходыRef.current = ходовЭтапа(n); setХоды(ходыRef.current);
     очкиRef.current = переносRef.current; переносRef.current = 0; тактикRef.current = открытые.has("tacticPlus") ? 2 : 1; визРef.current = очкиRef.current; визТокен.current++; setОчки(очкиRef.current);
-    const п = проклято ? поставитьЧерепа(начальноеПоле(), ПРОКЛЯТЫЕ.match3.черепаНаСтарте) : начальноеПоле();
+    const п = проклято ? поставитьЧерепа(начальноеПоле(), n) : начальноеПоле();
     полеRef.current = п; setПоле(п);
     setНовые(new Set()); setУдаляются(new Set()); setВыбранная(null);
     начатьЗабег();
@@ -421,7 +421,7 @@ export default function Match3() {
       }
 
       if (проклято) {
-        const т = тикЧерепов(п);
+        const т = тикЧерепов(п, этапRef.current);
         п = т.поле;
         полеRef.current = п; setПоле(п);
         if (т.заражены.length) { показатьТост(Т.проклятые.заражение); хаптикУведомление("warning"); await пауза(250); }

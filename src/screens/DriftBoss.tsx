@@ -16,7 +16,7 @@ import { навыкиИгры, открытыеНавыки } from "../game/skil
 import { проклятаяПартия, очкиЗаПартию, прибавкаОчков } from "../lib/curses";
 import { ПлашкаПроклятья, строкаПроклятья } from "../components/CursedTag";
 import { buildCar, autoBody, autoCabin, type ModelApi, type Palette } from "../game/carModels";
-import { DRIFT, ДРИФТ_СЛОЖНОСТИ, порогАпексаВзят, createGame, взятьМодель, итогРекорда, policeAxis, routePts, scoreOf, step, посчитатьНаградуДрифта, type Cop, type Game, type НавыкиДрифта, type Mark, type Pose, type Prop, type PropKind, type Pt, type СложностьДрифта } from "../game/driftBoss";
+import { DRIFT, ДРИФТ_СЛОЖНОСТИ, задатьПроклятьеДрифта, порогАпексаВзят, createGame, взятьМодель, итогРекорда, policeAxis, routePts, scoreOf, step, посчитатьНаградуДрифта, type Cop, type Game, type НавыкиДрифта, type Mark, type Pose, type Prop, type PropKind, type Pt, type СложностьДрифта } from "../game/driftBoss";
 
 /** Онбординг: бесконечная учебная трасса, шаги и прогресс под пальцем. */
 const ТУТОРИАЛ_ЭКРАН = {
@@ -116,6 +116,18 @@ const WRECK_PAL: Palette = {
 type Local = [number, number, number];
 type Face = { pts: [number, number][]; color: string; depth: number; vd: number[] };
 
+// проклятье: сгоревшая полицейская машина-заслон
+const BURNT_PAL: Palette = {
+  top: "#2a2422",
+  cabin: "#221c1b",
+  side: "#151111",
+  end: "#0e0b0b",
+  glass: "#0a0808",
+  stripe: "#3a2a24",
+  light: "#5a3a2a",
+  tail: "#3a0e0a",
+};
+
 const COP_PAL: Palette = {
   top: "#f0f0f0",
   cabin: "#e2e2e2",
@@ -206,6 +218,11 @@ function zoomOf(g: Game) {
   return 1 - DRIFT.camZoomOut * gate * k;
 }
 
+function addRing(ctx: CanvasRenderingContext2D, ring: [number, number][]) {
+  ring.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
 export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: number, time: number) {
   const fallCam = g.phase === "play" || g.phase === "boom" ? 1 : 1 - 0.7 * Math.min(1, g.fallT / DRIFT.fallTime);
   const cam = fallCam * zoomOf(g);
@@ -253,10 +270,74 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     }
   } else {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, проклятыйЗаезд ? "#3a0d06" : "#0a1f3a");
-    bg.addColorStop(1, проклятыйЗаезд ? "#120302" : "#050d1c");
+    bg.addColorStop(0, "#0a1f3a");
+    bg.addColorStop(1, "#050d1c");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
+    if (проклятыйЗаезд) {
+      // лава: светящаяся основа, поверх — плиты остывшей корки, между ними светятся трещины
+      const пульс = 0.85 + 0.15 * Math.sin(time * 1.6);
+      const lv = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.8);
+      lv.addColorStop(0, `rgb(255,${Math.round(120 * пульс)},24)`);
+      lv.addColorStop(0.55, "#d8360a");
+      lv.addColorStop(1, "#6a1004");
+      ctx.fillStyle = lv;
+      ctx.fillRect(0, 0, W, H);
+      const cell = 54;
+      const gx0 = Math.round(g.x / cell);
+      const gy0 = Math.round(g.y / cell);
+      const КОРКА = ["#2a0f0a", "#36150e", "#200808"];
+      const плиты: [number, number][][][] = [[], [], []];
+      const n = Math.min(28, Math.ceil((Math.max(W, H) * 1.2) / (cell * s)) + 1); // при отдалении камеры плит нужно больше
+      for (let i = -n; i <= n; i++) {
+        for (let j = -n; j <= n; j++) {
+          const ci = gx0 + i;
+          const cj = gy0 + j;
+          const h0 = hash(ci * 23 + cj * 61);
+          const wx = ci * cell + (h0 - 0.5) * cell * 0.3;
+          const wy = cj * cell + (hash(ci * 7 + cj * 29) - 0.5) * cell * 0.3;
+          const R = cell * (0.5 + 0.05 * Math.sin(time * 0.9 + h0 * 9));
+          const ring: [number, number][] = [];
+          for (let q = 0; q < 6; q++) {
+            const a = (q / 6) * Math.PI * 2 + h0 * 2;
+            const r = R * (0.72 + 0.22 * hash(ci * 13 + cj * 17 + q * 5));
+            ring.push(P(wx + Math.cos(a) * r, wy + Math.sin(a) * r, 0));
+          }
+          if (ring.every(([x, y]) => x < -40 || x > W + 40 || y < -40 || y > H + 40)) continue;
+          плиты[Math.floor(h0 * 3)].push(ring);
+        }
+      }
+      // горячая кромка у плит
+      ctx.globalCompositeOperation = "lighter";
+      ctx.beginPath();
+      for (const набор of плиты) for (const ring of набор) addRing(ctx, ring);
+      ctx.strokeStyle = "rgba(255,150,40,0.35)";
+      ctx.lineWidth = 4 * s;
+      ctx.stroke();
+      ctx.globalCompositeOperation = "source-over";
+      плиты.forEach((набор, k) => {
+        ctx.beginPath();
+        for (const ring of набор) addRing(ctx, ring);
+        ctx.fillStyle = КОРКА[k];
+        ctx.fill();
+      });
+      // яркие пятна, медленно ползущие по лаве
+      ctx.globalCompositeOperation = "lighter";
+      for (let k = 0; k < 7; k++) {
+        const wx = g.x + (hash(k * 3.7) - 0.5) * 700 + Math.sin(time * 0.3 + k) * 40;
+        const wy = g.y + (hash(k * 5.3) - 0.5) * 700 + Math.cos(time * 0.25 + k * 2) * 40;
+        const [hx, hy] = P(wx, wy, 0);
+        const R = (40 + 30 * hash(k * 9.1)) * s;
+        const grd = ctx.createRadialGradient(hx, hy, 0, hx, hy, R);
+        grd.addColorStop(0, `rgba(255,200,80,${(0.35 + 0.15 * Math.sin(time * 2 + k)).toFixed(3)})`);
+        grd.addColorStop(1, "rgba(255,80,0,0)");
+        ctx.fillStyle = grd;
+        ctx.beginPath();
+        ctx.arc(hx, hy, R, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
   }
   if (!учебка) {
     for (const r of g.ripples) {
@@ -273,10 +354,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
       ctx.lineWidth = 2 * s;
       ctx.stroke();
     }
-    const layers: [number, number, number, string][] = проклятыйЗаезд ? [
-      [60, 1.6, 0.22, "rgba(255,90,30,0.32)"],
-      [37, 2.3, 0.16, "rgba(255,170,60,0.2)"],
-    ] : [
+    const layers: [number, number, number, string][] = проклятыйЗаезд ? [] : [
       [60, 1.6, 0.22, "rgba(90,150,210,0.22)"],
       [37, 2.3, 0.16, "rgba(140,190,235,0.14)"],
     ];
@@ -376,12 +454,14 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     const ring = regular(12, p.w / 2).map(([dx, dy]) => P(p.x + dx, p.y + dy, p.lift + dz));
     return Math.sign(area(ring)) === refSign ? ring : ring.reverse();
   };
+  // проклятье: дорога позади обвалилась — рисуем её от точки обвала
+  const rf = проклятыйЗаезд && !учебка ? Math.min(to, Math.max(from, g.обвал)) : from;
   const roadPath = (dz: number) => {
     ctx.beginPath();
-    for (let i = from; i < to; i++) {
+    for (let i = rf; i < to; i++) {
       for (const arr of routesAt(i)) {
         addQuad(segQuad(arr, i, dz));
-        if (i > from && bendsAt(arr, i)) addQuad(capQuad(arr[i], dz));
+        if (i > rf && bendsAt(arr, i)) addQuad(capQuad(arr[i], dz));
       }
     }
   };
@@ -685,9 +765,46 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     ctx.globalCompositeOperation = "source-over";
   };
 
+  // проклятье: огонь на сгоревшей машине — языки пламени и дым, лёгкий ветер в одну сторону
+  const горит = (x: number, y: number, z: number, seed: number) => {
+    const [bx, by] = P(x, y, z);
+    for (let k = 0; k < 5; k++) {
+      const f = (time * 0.7 + k / 5 + seed) % 1;
+      ctx.globalAlpha = alpha * 0.35 * (1 - f);
+      ctx.fillStyle = "#1a1212";
+      ctx.beginPath();
+      ctx.arc(bx + f * 26 * s + Math.sin(seed + k) * 3 * s, by - (14 + f * 46) * s, (5 + f * 12) * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 5; k++) {
+      const ox = (k - 2) * 4.5 * s;
+      const h = (12 + 9 * Math.abs(Math.sin(time * 9 + seed + k * 1.9))) * s * (k === 0 || k === 4 ? 0.65 : 1);
+      const w = 3.6 * s;
+      const tip = ox + h * 0.35 + Math.sin(time * 13 + k + seed) * w * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(bx + ox - w, by);
+      ctx.quadraticCurveTo(bx + ox - w + h * 0.15, by - h * 0.55, bx + tip, by - h);
+      ctx.quadraticCurveTo(bx + ox + w + h * 0.15, by - h * 0.55, bx + ox + w, by);
+      ctx.closePath();
+      ctx.fillStyle = k % 2 ? "rgba(255,110,25,0.65)" : "rgba(255,195,70,0.6)";
+      ctx.fill();
+    }
+    const grd = ctx.createRadialGradient(bx, by - 6 * s, 0, bx, by - 6 * s, 34 * s);
+    grd.addColorStop(0, "rgba(255,120,30,0.35)");
+    grd.addColorStop(1, "rgba(255,60,0,0)");
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(bx, by - 6 * s, 34 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  };
+
   const drawPoliceCar = (pr: Prop) => {
     ctx.globalAlpha = alpha;
-    drawVehicle({ x: pr.x, y: pr.y, z: pr.lift, h: policeAxis(pr.dir), roll: pr.tilt, pitch: 0, ground: pr.lift, air: false }, COP_PAL, true);
+    drawVehicle({ x: pr.x, y: pr.y, z: pr.lift, h: policeAxis(pr.dir), roll: pr.tilt, pitch: 0, ground: pr.lift, air: false }, проклятыйЗаезд ? BURNT_PAL : COP_PAL, !проклятыйЗаезд);
+    if (проклятыйЗаезд) горит(pr.x, pr.y, pr.lift + 9, pr.idx * 0.37);
   };
 
   const drawBarrier = (pr: Prop) => {
@@ -930,19 +1047,49 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
   for (const c of g.cops) if (behindCop(c)) drawVehicle(c, COP_PAL, true);
 
   if (!учебка) {
+    // обломки обвалившейся дороги тонут в лаве
+    if (rf > from) {
+      for (let i = Math.max(from, rf - 6); i < rf; i++) {
+        const d = rf - i;
+        for (const arr of routesAt(i)) {
+          for (let k = 0; k < 3; k++) {
+            const u = 0.2 + 0.6 * hash(i * 3 + k);
+            const v = -0.8 + 1.6 * hash(i * 7 + k * 3);
+            const sz = (0.18 + 0.12 * hash(i + k * 11)) * (1 - d / 7);
+            const z = -WALL_H - d * 3.5;
+            const q = [segPoint(arr, i, u - sz, v - sz * 2, z), segPoint(arr, i, u + sz, v - sz * 2, z), segPoint(arr, i, u + sz, v + sz * 2, z), segPoint(arr, i, u - sz, v + sz * 2, z)];
+            ctx.globalAlpha = alpha * (1 - d / 7);
+            poly(q, "#1d1210");
+          }
+        }
+      }
+      ctx.globalAlpha = alpha;
+    }
     roadPath(-WALL_H);
-    ctx.fillStyle = WALL;
+    ctx.fillStyle = проклятыйЗаезд ? "#140806" : WALL;
     ctx.fill();
     roadPath(0);
     ctx.lineJoin = "round";
-    ctx.strokeStyle = ROAD_EDGE;
+    ctx.strokeStyle = проклятыйЗаезд ? "#ff6a24" : ROAD_EDGE;
     ctx.lineWidth = 2.4 * s;
     ctx.stroke();
-    ctx.fillStyle = ASPHALT;
+    ctx.fillStyle = проклятыйЗаезд ? "#2a2324" : ASPHALT;
     ctx.fill();
+    if (rf > from) {
+      // край обвала: асфальт трескается и светится
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = rf; i < Math.min(to, rf + 6); i++) {
+        const k = 1 - (i - rf) / 6;
+        ctx.beginPath();
+        for (const arr of routesAt(i)) addQuad(segQuad(arr, i, 0));
+        ctx.fillStyle = `rgba(255,${Math.round(70 + 60 * k)},20,${(0.42 * k * (0.8 + 0.2 * Math.sin(time * 8 + i))).toFixed(3)})`;
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
     for (const light of [false, true]) {
       ctx.beginPath();
-      for (let i = from; i < to; i++) {
+      for (let i = rf; i < to; i++) {
         for (const arr of routesAt(i)) {
           for (let j = 0; j < 6; j++) {
             if (hash(i * 11 + j) > 0.5 !== light) continue;
@@ -983,7 +1130,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
   const CREST_BANDS = 10;
   for (let b = 1; b <= (учебка ? 0 : CREST_BANDS); b++) {
     ctx.beginPath();
-    for (let i = from; i < to; i++) {
+    for (let i = rf; i < to; i++) {
       for (const arr of routesAt(i)) {
         const crest = clamp01(((arr[i].lift + arr[i + 1].lift) / 2) / DRIFT.rampHeight);
         if (Math.ceil(crest * CREST_BANDS) !== b) continue;
@@ -1047,14 +1194,14 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     }
   }
   ctx.globalAlpha = alpha;
-  for (let i = from; i <= to; i++) {
+  for (let i = rf; i <= to; i++) {
     drawCoin(pts[i], i);
     if (alt[i] !== pts[i]) drawCoin(alt[i], i + 0.5);
   }
   drawRepairs();
 
   for (const pr of g.track.props) {
-    if (from <= pr.idx && pr.idx <= to && dotVisible(pr.x, pr.y, pr.z, 120)) drawProp(pr);
+    if (rf <= pr.idx && pr.idx <= to && dotVisible(pr.x, pr.y, pr.z, 120)) drawProp(pr);
   }
 
   for (const d of g.splash) {
@@ -1062,7 +1209,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     const k = d.age / d.life;
     ctx.beginPath();
     ctx.arc(dx, dy, (2.4 * (1 - k) + 0.9) * s, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(215,240,255,${((1 - k) * alpha).toFixed(3)})`;
+    ctx.fillStyle = проклятыйЗаезд ? `rgba(255,${Math.round(120 + 100 * (1 - k))},40,${((1 - k) * alpha).toFixed(3)})` : `rgba(215,240,255,${((1 - k) * alpha).toFixed(3)})`;
     ctx.fill();
   }
   for (const sp of g.sparks) {
@@ -1188,6 +1335,7 @@ export default function DriftBoss() {
 
   const [проклято] = useState(() => проклятаяПартия("drift")); // лава вместо воды, режим выбирают над списком игр
   проклятыйЗаезд = проклято;
+  задатьПроклятьеДрифта(проклято);
   // в проклятом заезде навыки не работают
   const открытые = new Set(проклято ? [] : открытыеНавыки("drift", мастерство.уровень).map((н) => н.id));
   const навыкиДрифта: НавыкиДрифта = {
