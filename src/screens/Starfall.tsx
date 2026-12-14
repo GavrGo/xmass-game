@@ -17,6 +17,7 @@ import { трясти } from "../lib/juice";
 import { getSafeTop } from "../lib/telegram";
 import ExitButton from "../components/ExitButton";
 import { Иконка } from "../components/Icon";
+import { СейфКазны } from "../components/TreasurySafe";
 
 const ТК = Т.ивенты.казна;
 const ТЗ = ТК.звездопад;
@@ -169,27 +170,6 @@ function Правило({ картинки, виды, текст }: { карти
       </span>
       <span>{текст}</span>
     </li>
-  );
-}
-
-/** Сейф казны над окном: плавно парит, за ним падают фишки. Нет картинки сейфа — коробка фишек. */
-function СейфКазны() {
-  const [сейф, setСейф] = useState(true);
-  const фишки = useRef(Array.from({ length: 14 }, (_, i) => ({
-    x: 8 + ((i * 37) % 84), d: 1.6 + ((i * 13) % 10) / 10, з: -((i * 0.29) % 2.4), s: 16 + ((i * 7) % 12), r: (i * 53) % 360,
-  }))).current;
-  return (
-    <div className="loot-safe-stage">
-      <div className="loot-safe-rain">
-      {фишки.map((ф, i) => (
-        <img key={i} src={путьПредмета("chip")} alt="" draggable={false} className="loot-safe-chip"
-          style={{ left: `${ф.x}%`, width: ф.s, height: ф.s, animationDuration: `${ф.d}s`, animationDelay: `${ф.з}s`, ["--r" as string]: `${ф.r}deg` }} />
-      ))}
-      </div>
-      {сейф
-        ? <img src={"/" + ЗВЕЗДОПАД.картинкаСейфа} alt="" draggable={false} className="loot-safe" onError={() => setСейф(false)} />
-        : <img src={путьПредмета("bag")} alt="" draggable={false} className="loot-safe loot-safe-small" />}
-    </div>
   );
 }
 
@@ -574,6 +554,7 @@ export default function Starfall() {
         ) : (
           <>
             <ul className="mt-3 space-y-1.5 text-left text-sm text-white/85">
+              <li className="flex items-center gap-2"><span className="w-7 shrink-0 text-center text-xl">👆</span><span>{ТЗ.правилоВести}</span></li>
               <Правило картинки={картинки} виды={["chip", "bag"]} текст={ТЗ.правилоЛовить} />
               <Правило картинки={картинки} виды={["coal"]} текст={ТЗ.правилоБомба} />
             </ul>

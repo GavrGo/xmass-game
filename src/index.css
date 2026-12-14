@@ -881,6 +881,12 @@ html, body { overflow-x: hidden; }
   -webkit-mask: linear-gradient(180deg, transparent 0, #000 14%, #000 80%, transparent 100%); mask: linear-gradient(180deg, transparent 0, #000 14%, #000 80%, transparent 100%); }
 .loot-safe { position: absolute; left: 50%; top: 4px; width: 128px; height: 128px; object-fit: contain; margin-left: -64px; z-index: 1;
   filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)) drop-shadow(0 0 16px rgba(255,200,60,.35)); animation: loot-safe-float 3.2s ease-in-out infinite; }
+/* в баннере события: на всю высоту баннера, фишки сыплются сверху донизу */
+.loot-safe-banner { position: absolute; inset: 0; width: auto; height: auto; margin: 0; }
+.loot-safe-banner .loot-safe { top: 8%; width: auto; height: 84%; aspect-ratio: 1; left: 50%; margin-left: 0; translate: -50% 0; }
+.loot-safe-banner .loot-safe-chip { top: -30px; }
+.loot-safe-banner .loot-safe-chip { animation-name: loot-chip-fall-tall; }
+@keyframes loot-chip-fall-tall { from { transform: translate3d(0, 0, 0) rotate(var(--r)); } to { transform: translate3d(0, 260px, 0) rotate(calc(var(--r) + 300deg)); } }
 .loot-safe-small { width: 72px; height: 72px; margin-left: -36px; top: 40px; }
 @keyframes loot-safe-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-8px) rotate(2deg); } }
 .loot-safe-chip { position: absolute; top: -24px; object-fit: contain; opacity: .9; animation: loot-chip-fall linear infinite; }

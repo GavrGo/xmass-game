@@ -5,6 +5,7 @@ import { естьФайл, useАссеты } from "../lib/assets";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { трясти, меньшеДвижения } from "../lib/juice";
 import { Иконка, Картинка } from "./Icon";
+import { СейфКазны } from "./TreasurySafe";
 import { АССЕТЫ, ИВЕНТЫ } from "../config";
 import { отданоТорговцу, процентДолга } from "../lib/merchant";
 import { поСиле } from "../lib/economy";
@@ -51,6 +52,8 @@ function Баннер({ ивент }: { ивент: Ивент }) {
           <div className="event-banner-rays" />
           {естьАрт ? (
             <img src={"/" + арт} alt="" className="event-banner-art" draggable={false} />
+          ) : ивент.id === "treasury" ? (
+            <СейфКазны вБаннере />
           ) : ивент.id === "angry-merchant" ? (
             <Картинка путь={АССЕТЫ.папки.персонажи + АССЕТЫ.персонажи.обменБлэкджек} fallback={<div className="event-banner-emoji">{ТИ.значки[ивент.id]}</div>} className="event-banner-merchant" />
           ) : (
