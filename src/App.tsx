@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useUser } from "./store/UserContext";
 import Onboarding, { забытьКодДоступа } from "./screens/Onboarding";
@@ -110,6 +110,8 @@ function Game() {
   );
 }
 
+const СтендКубика = lazy(() => import("./screens/DiceLab"));
+
 export default function App() {
   // Один раз при старте: список картинок/звуков, звуковой менеджер и «клик» на любую кнопку
   useEffect(() => {
@@ -127,6 +129,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/admin" element={<AdminPage />} />
+      {/* стенд 3D-кубика (не для игроков) — отдельный кусок, three.js в игру не попадает */}
+      <Route path="/lab/dice3d" element={<Suspense fallback={null}><СтендКубика /></Suspense>} />
       <Route path="*" element={<Game />} />
     </Routes>
   );

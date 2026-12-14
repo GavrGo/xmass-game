@@ -34,6 +34,7 @@ export default function ТестИвентов() {
         {тест && <button onClick={() => задать(null)} className="shrink-0 rounded-lg bg-red-500/80 px-3 py-1.5 font-bold">{ТТ.выкл}</button>}
         <Link to="/" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 font-bold">{ТТ.вИгру}</Link>
       </div>
+      <Link to="/lab/dice3d" className="mb-3 block rounded-xl bg-amber-500/20 p-2.5 text-center text-xs font-bold text-amber-200">🎲 {Т.стендКубика.кнопка}</Link>
       <p className="mb-3 px-1 text-[11px] text-white/45">{ТТ.подсказка}</p>
 
       <div className="space-y-2.5">
