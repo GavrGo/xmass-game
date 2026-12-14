@@ -1,7 +1,7 @@
 // Движок Ksuha Run: физика, препятствия, монеты, погоня, столкновения и рисование на canvas.
 // React-экран (screens/KsuhaRun.tsx) только запускает его и показывает меню и результат.
 // Все числа берутся из config.ts (раздел КСЮХА_РАН).
-import { КСЮХА_РАН as К, КлючСложности, ЭффектЗвука, ПЛЮС_НАВЫКИ } from "../config";
+import { КСЮХА_РАН as К, КлючСложности, ЭффектЗвука, ПЛЮС_НАВЫКИ, ПРОКЛЯТЫЕ } from "../config";
 import { Т } from "../texts";
 import { бонусЗарплатыПроц } from "./effects";
 import { видимаяРамка, видимыйПрямоугольник, центрКорпуса } from "../lib/spriteBox";
@@ -177,6 +177,25 @@ function геометрияФигуры(кадры: Кадр[], индекс: nu
   return { x, y: земля - корпусНадЗемлёй - ц.y * h, w, h };
 }
 
+// Проклятый забег: преследователь — чёрная тень (рисуем фигуру на отдельный холст и заливаем цветом по её контуру)
+let холстТени: HTMLCanvasElement | null = null;
+function рисоватьТень(ctx: CanvasRenderingContext2D, кадры: Кадр[], поза: Поза, cx: number, земля: number, высота: number) {
+  const к = ctx.canvas;
+  if (!холстТени) холстТени = document.createElement("canvas");
+  if (холстТени.width !== к.width || холстТени.height !== к.height) { холстТени.width = к.width; холстТени.height = к.height; }
+  const т = холстТени.getContext("2d")!;
+  т.setTransform(1, 0, 0, 1, 0, 0); т.clearRect(0, 0, к.width, к.height);
+  т.setTransform(ctx.getTransform());
+  рисоватьФигуру(т, кадры, поза, cx, земля, высота);
+  т.setTransform(1, 0, 0, 1, 0, 0);
+  т.globalCompositeOperation = "source-in"; т.fillStyle = "#0c0204"; т.fillRect(0, 0, к.width, к.height);
+  т.globalCompositeOperation = "source-over";
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.shadowColor = "rgba(255,40,20,0.55)"; ctx.shadowBlur = 16;
+  ctx.drawImage(холстТени, 0, 0);
+  ctx.restore();
+}
+
 function рисоватьФигуру(ctx: CanvasRenderingContext2D, кадры: Кадр[], поза: Поза, cx: number, земля: number, высота: number) {
   const img = кадры[поза.кадр].img;
   if (!готова(img)) return;
@@ -237,6 +256,7 @@ export class КсюхаРанДвижок {
   приземление = 1;       // секунд с последнего приземления (для приседания)
 
   ключСложности: КлючСложности = "endless";
+  проклятье = false;     // проклятый забег: ночь, красная луна, темнота вокруг героини, преследователь-тень, чуть быстрее (ПРОКЛЯТЫЕ.ksuha)
   // Хук для звуков: экран подключает сюда звуковой менеджер (звук прыжка, монеты, поражения)
   событие: ((имя: ЭффектЗвука) => void) | null = null;
 
@@ -281,6 +301,7 @@ export class КсюхаРанДвижок {
 
   constructor(лимитСек: number) { this.сброс(лимитСек, "endless"); }
 
+  get множПроклятья() { return this.проклятье ? ПРОКЛЯТЫЕ.ksuha.множительСкорости : 1; }
   /** Взят ли порог препятствий, после которого скорость не ограничена (счётчик краснеет). */
   get порогВзят() { return this.пройдено >= К.скорость.порогПрепятствий; }
 
@@ -301,7 +322,7 @@ export class КсюхаРанДвижок {
     this.рывок = 0; this.рывокБыл = false; this.зарядРывка = К.рывок.препятствийДоЗаряда; this.видЗаряда = this.зарядРывка; this.полонСек = 9; this.отказРывкаСек = 9; this.серия = false; this.следыРывка = []; this.щитСломан = false; this.счётчикЩита = 0; this.отброшенные = []; this.осколки = []; this.искры = [];
     this.пыль = []; this.сальто = 1; this.приземление = 1;
     this.препятствия = []; this.монеты = []; this.всплывашки = [];
-    this.скорость = К.скорость.старт * К.сложности[сложность].множительСкорости;
+    this.скорость = К.скорость.старт * К.сложности[сложность].множительСкорости * this.множПроклятья;
     this.опорнаяСкорость = this.скорость;
     this.пройдено = 0; this.времяПорога = -1; this.монетСобрано = 0; this.суммаМонет = 0;
     this.время = 0; this.лимит = лимитСек; this.осталось = лимитСек;
@@ -514,7 +535,7 @@ export class КсюхаРанДвижок {
       const τ = this.время - this.времяПорога, τ0 = ск.плавностьСек;
       скорость += ск.приростПослеПорога * рост * (τ - τ0 * (1 - Math.exp(-τ / τ0)));
     }
-    this.скорость = Math.min(ск.страховка, скорость) * сл.множительСкорости;
+    this.скорость = Math.min(ск.страховка, скорость) * сл.множительСкорости * this.множПроклятья;
 
     // Физика прыжка
     this.vy -= К.физика.гравитация * dt;
@@ -813,6 +834,29 @@ export class КсюхаРанДвижок {
     ctx.restore();
   }
 
+  /** Проклятая ночь: фон и дорога в красной тьме, красная луна над городом. */
+  private рисоватьНочь(ctx: CanvasRenderingContext2D, W: number, H: number, зем: number) {
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = "#6a2420"; ctx.fillRect(-10, -10, W + 20, H + 20);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(10,0,2,0.25)"; ctx.fillRect(-10, -10, W + 20, H + 20);
+    ctx.restore();
+  }
+  /** Красная луна — поверх темноты, чтобы светила. */
+  private рисоватьЛуну(ctx: CanvasRenderingContext2D, W: number, H: number, зем: number) {
+    ctx.save();
+    const mx = W * 0.76, my = Math.max(this.safeTopCss + 150, зем * 0.58), r = Math.min(W, H) * 0.09;
+    const ореол = ctx.createRadialGradient(mx, my, r * 0.8, mx, my, r * 4);
+    ореол.addColorStop(0, "rgba(255,50,30,0.35)"); ореол.addColorStop(1, "rgba(255,50,30,0)");
+    ctx.fillStyle = ореол; ctx.fillRect(mx - r * 4, my - r * 4, r * 8, r * 8);
+    const диск = ctx.createRadialGradient(mx - r * 0.3, my - r * 0.3, r * 0.1, mx, my, r);
+    диск.addColorStop(0, "#ff9a7a"); диск.addColorStop(0.6, "#e0301e"); диск.addColorStop(1, "#8a0e08");
+    ctx.fillStyle = диск; ctx.shadowColor = "rgba(255,40,20,0.9)"; ctx.shadowBlur = 30;
+    ctx.beginPath(); ctx.arc(mx, my, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
   рисовать(ctx: CanvasRenderingContext2D, фаза: Фаза) {
     const W = this.мирШирина, H = this.мирВысота, зем = this.земля;
     if (this.причина === "crash" && this.послеКонца < 0.3) {
@@ -821,8 +865,9 @@ export class КсюхаРанДвижок {
       ctx.translate(Math.sin(this.послеКонца * 90) * сила, Math.cos(this.послеКонца * 70) * сила * 0.6);
     }
 
+    const пр = this.проклятье;
     const небо = ctx.createLinearGradient(0, 0, 0, H);
-    небо.addColorStop(0, "#0b1d2e"); небо.addColorStop(1, "#1f4256");
+    небо.addColorStop(0, пр ? "#070102" : "#0b1d2e"); небо.addColorStop(1, пр ? "#3a0a08" : "#1f4256");
     ctx.fillStyle = небо; ctx.fillRect(-10, -10, W + 20, H + 20);
 
     if (готова(фонИмг)) {
@@ -839,6 +884,7 @@ export class КсюхаРанДвижок {
         ctx.drawImage(дорогаИмг, Math.round(x), верх, Math.ceil(ширДороги) + 1, высотаДороги);
       }
     }
+    if (пр) this.рисоватьНочь(ctx, W, H, зем);
 
     for (const о of this.препятствия) {
       const img = барьеры[о.картинка];
@@ -919,7 +965,9 @@ export class КсюхаРанДвижок {
       ctx.beginPath(); ctx.arc(п.x, п.y, п.r, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
-    рисоватьФигуру(ctx, КАДРЫ_МЭНА, фаза === "playing" ? this.позаПреследователя(hПресл, vПресл) : this.позаБега(3), преслX, преслY, ИГРОК.h);
+    const позаП = фаза === "playing" ? this.позаПреследователя(hПресл, vПресл) : this.позаБега(3);
+    if (пр) рисоватьТень(ctx, КАДРЫ_МЭНА, позаП, преслX, преслY, ИГРОК.h);
+    else рисоватьФигуру(ctx, КАДРЫ_МЭНА, позаП, преслX, преслY, ИГРОК.h);
     if (this.рывок > 0) {
       // Линии скорости позади героини
       const п = 1 - this.рывок / ДЛИТЕЛЬНОСТЬ_РЫВКА;
@@ -1037,8 +1085,28 @@ export class КсюхаРанДвижок {
 
     if (this.навыки.has("dash") && фаза === "playing") this.рисоватьЗарядРывка(ctx);
 
-    ctx.fillStyle = "rgba(255,255,255,0.8)";
-    for (const с of this.снег) ctx.fillRect(с.x, с.y, с.r, с.r);
+    if (пр) {
+      // темнота за кругом света вокруг героини; из темноты горят глаза преследователя
+      const П = ПРОКЛЯТЫЕ.ksuha, R = Math.max(260, W * П.радиусСвета), cy = hY - ИГРОК.h / 2;
+      const тьма = ctx.createRadialGradient(hX, cy, R * 0.5, hX, cy, R);
+      тьма.addColorStop(0, "rgba(4,0,1,0)"); тьма.addColorStop(1, `rgba(4,0,1,${П.темнота})`);
+      ctx.fillStyle = тьма; ctx.fillRect(-10, -10, W + 20, H + 20);
+      this.рисоватьЛуну(ctx, W, H, зем);
+      const г = геометрияФигуры(КАДРЫ_МЭНА, позаП.кадр, преслX + позаП.dx, преслY + позаП.dy, ИГРОК.h);
+      const ex = г.x + г.w * 0.62, ey = г.y + г.h * 0.13, мерц = 0.75 + 0.25 * Math.sin(this.время * 9);
+      ctx.save();
+      ctx.fillStyle = "#ff3a1e"; ctx.shadowColor = "rgba(255,40,20,1)"; ctx.shadowBlur = 10;
+      ctx.globalAlpha = мерц;
+      for (const dx of [0, 5]) { ctx.beginPath(); ctx.ellipse(ex + dx, ey, 1.8, 1.2, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+      // вместо снега — угли
+      ctx.save(); ctx.shadowColor = "rgba(255,90,30,1)"; ctx.shadowBlur = 6;
+      for (const с of this.снег) { ctx.fillStyle = `rgba(255,${90 + Math.round(с.r * 30)},40,0.85)`; ctx.fillRect(с.x, с.y, с.r, с.r); }
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      for (const с of this.снег) ctx.fillRect(с.x, с.y, с.r, с.r);
+    }
 
     // Всплывающие «+0.5»
     ctx.fillStyle = "#f4c430"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";

@@ -30,6 +30,8 @@ interface Props {
   готово?: boolean;
   onСтарт: () => void;
   onНазад: () => void;
+  /** Плашка под кнопкой «Назад» (например, «Проклятый забег»). */
+  сверху?: React.ReactNode;
 }
 
 function НавыкиПанель({ навыки, мастерство }: { навыки: Навык[]; мастерство: Мастерство }) {
@@ -90,7 +92,7 @@ function НавыкиПанель({ навыки, мастерство }: { на
 }
 
 export default function GameMenu({
-  название, колонка, форматРекорда, мастерство, навыки, сложности, заголовокВыбора = "Сложность", выбрана, onВыбор, готово = true, onСтарт, onНазад,
+  название, колонка, форматРекорда, мастерство, навыки, сложности, заголовокВыбора = "Сложность", выбрана, onВыбор, готово = true, onСтарт, onНазад, сверху,
 }: Props) {
   const рекорд = useGlobalRecord(колонка);
   const { telegramId } = useUser();
@@ -107,6 +109,7 @@ export default function GameMenu({
       <div className="flex w-full max-w-sm items-center">
         <button onClick={onНазад} className="btn btn-secondary !px-3 !py-2 text-sm">{Т.общее.назад}</button>
       </div>
+      {сверху}
 
       {навыки && навыки.length > 0 && <НавыкиПанель навыки={навыки} мастерство={мастерство} />}
 

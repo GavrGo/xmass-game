@@ -1183,3 +1183,42 @@ html, body { overflow-x: hidden; }
 .dpick-close { position: fixed; right: 14px; z-index: 5; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; color: #fff;
   background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(6px); }
 .dpick-close:active { transform: scale(.92); }
+
+/* ===== ПРОКЛЯТЫЕ ИГРЫ: переключатель и тёмный список мини-игр (src/screens/MiniGames.tsx, src/lib/curses.ts) ===== */
+.cursed-switch { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); }
+.cursed-switch button { flex: 1; padding: 9px 0; border-radius: 12px; font-size: 13px; font-weight: 800; color: rgba(255,255,255,.55); transition: background .25s, color .25s, box-shadow .25s; }
+.cursed-switch button.on { background: rgba(255,255,255,.12); color: #fff; }
+.cursed-switch button.on.cursed { background: linear-gradient(180deg, #7a1010, #3a0606); color: #ffd7c8; box-shadow: 0 0 18px rgba(255,40,20,.45), inset 0 1px 0 rgba(255,150,120,.3); }
+.cursed-list { position: relative; }
+.cursed-list > :not(.cursed-embers) { position: relative; z-index: 1; }
+.cursed-embers { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(120% 60% at 50% 110%, rgba(170,20,8,.55), transparent 60%),
+    radial-gradient(90% 50% at 50% -10%, rgba(60,0,0,.6), transparent 70%),
+    #0a0404; }
+.cursed-embers::before, .cursed-embers::after { content: ""; position: absolute; inset: -20% 0 0 0;
+  background-image: radial-gradient(2px 2px at 12% 80%, #ff7a3a, transparent), radial-gradient(1.5px 1.5px at 33% 60%, #ffb060, transparent),
+    radial-gradient(2px 2px at 58% 90%, #ff5a2a, transparent), radial-gradient(1.5px 1.5px at 76% 70%, #ff9a4a, transparent),
+    radial-gradient(2.5px 2.5px at 88% 95%, #ff4a1a, transparent), radial-gradient(1.5px 1.5px at 22% 40%, #ff8a3a, transparent),
+    radial-gradient(2px 2px at 47% 30%, #ff6a2a, transparent), radial-gradient(1.5px 1.5px at 67% 20%, #ffa050, transparent);
+  background-size: 100% 60%; animation: cursed-embers 9s linear infinite; opacity: .8; }
+.cursed-embers::after { animation-duration: 14s; animation-delay: -6s; transform: scaleX(-1); opacity: .55; }
+@keyframes cursed-embers { from { transform: translateY(0); } to { transform: translateY(-60%); } }
+.cursed-points { display: flex; justify-content: space-between; gap: 6px; padding: 8px 10px; border-radius: 14px; background: rgba(40,4,4,.7); border: 1px solid rgba(255,70,40,.25); font-size: 13px; color: #ffd9cc; }
+.cursed-points b { font-weight: 900; color: #fff; }
+.cursed-points small { font-size: 10px; color: rgba(255,200,180,.6); }
+.cursed-card { background: linear-gradient(180deg, rgba(60,8,8,.85), rgba(20,4,4,.9)) !important; border-color: rgba(255,60,30,.25) !important; box-shadow: 0 0 0 1px rgba(255,60,30,.18), 0 8px 24px rgba(120,0,0,.35); }
+.cursed-cover img { filter: sepia(.6) hue-rotate(-35deg) saturate(2.2) brightness(.62) contrast(1.25); }
+.cursed-cover-fx { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(80% 70% at 50% 45%, transparent 40%, rgba(40,0,0,.75) 100%), linear-gradient(0deg, rgba(255,60,20,.28), transparent 45%);
+  box-shadow: inset 0 0 0 1px rgba(255,80,40,.35); animation: cursed-cover 3.4s ease-in-out infinite; }
+@keyframes cursed-cover { 50% { box-shadow: inset 0 0 22px rgba(255,50,20,.45), inset 0 0 0 1px rgba(255,110,60,.5); } }
+.cursed-soon { opacity: .55; filter: grayscale(.6); }
+.cursed-soon-tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); white-space: nowrap; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; color: #ffd0c0; background: rgba(0,0,0,.7); border: 1px solid rgba(255,80,40,.4); }
+.cursed-menu-tag { width: 100%; max-width: 24rem; padding: 9px 12px; border-radius: 14px; text-align: center; pointer-events: none;
+  background: linear-gradient(180deg, rgba(110,12,8,.92), rgba(40,4,4,.92)); border: 1px solid rgba(255,90,50,.45); box-shadow: 0 0 24px rgba(255,40,20,.4); color: #ffe0d4; }
+.cursed-menu-tag b { display: block; font-size: 14px; font-weight: 900; }
+.cursed-menu-tag span { display: block; margin-top: 2px; font-size: 11px; color: rgba(255,210,195,.75); }
+.cursed-result { margin-top: 10px; padding: 8px 12px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+  background: rgba(70,6,6,.6); border: 1px solid rgba(255,80,40,.35); color: #ffd7c8; }
+.cursed-result b { font-weight: 900; color: #fff; font-size: 15px; }

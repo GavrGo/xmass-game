@@ -17,6 +17,7 @@ import { ПлашкаЗолота } from "../components/GoldenSlot";
 import { ПлашкаУдачи } from "../components/DiceStrip";
 import { хаптик } from "../lib/haptic";
 import { ПлашкаКостей } from "../components/DiceStrip";
+import { useПроклятыйРежим, проклятыеОткрыты, естьПроклятая, очкиПроклятий, КАТЕГОРИИ } from "../lib/curses";
 
 // Список мини-игр: сетка карточек в 2 колонки (по макету).
 // Обложка: public/assets/ui/game-<id>.png. Нет файла — большой эмодзи.
@@ -30,6 +31,9 @@ export default function MiniGames() {
   const рекордыСняты = useНабег() === "no-records";
   const классМастерства = useКлассМастерства();
   const [окно, setОкно] = useState(false);
+  // проклятые игры (после «Мести торговца»): переключатель над списком, тёмный список, очки проклятий
+  const [проклято, setПроклято] = useПроклятыйРежим();
+  const проклятыеЕсть = проклятыеОткрыты();
   const [разбить, setРазбить] = useState<string | null>(null);
   const карточки = useRef<Record<string, HTMLElement | null>>({});
   const былаЗаперта = useRef<string | null>(null);
@@ -58,22 +62,40 @@ export default function MiniGames() {
   ];
 
   return (
-    <div className="px-4">
+    <div className={`px-4 ${проклято ? "cursed-list" : ""}`}>
+      {проклято && <div className="cursed-embers" aria-hidden />}
       <h2 className="text-2xl font-bold">{Т.списокИгр.заголовок}</h2>
       <p className="mb-4 text-sm text-muted">{Т.списокИгр.подзаголовок}</p>
-      <ПлашкаКостей />
+      {проклятыеЕсть && <>
+        <div className="cursed-switch mb-2">
+          <button className={!проклято ? "on" : ""} onClick={() => { хаптик("light"); setПроклято(false); }}>{Т.проклятые.обычный}</button>
+          <button className={проклято ? "on cursed" : ""} onClick={() => { хаптик("medium"); setПроклято(true); }}>{Т.проклятые.проклятый}</button>
+        </div>
+        {проклято && <>
+          <div className="cursed-points mb-1">
+            {КАТЕГОРИИ.map((к) => <span key={к}>{Т.проклятые.категории[к].значок} <b>{очкиПроклятий(user)[к].toLocaleString("ru-RU")}</b> <small>{Т.проклятые.категории[к].название}</small></span>)}
+          </div>
+          <p className="mb-3 text-[11px] leading-snug text-white/50">{Т.проклятые.подсказка}</p>
+        </>}
+      </>}
+      {!проклято && <ПлашкаКостей />}
       <div className="grid grid-cols-2 gap-3">
-        {игры.map((и) => { const инф = инфоМастерства(и.id, user.mastery); return (
+        {игры.map((и) => { const инф = инфоМастерства(и.id, user.mastery); const скоро = проклято && !естьПроклятая(и.id); return (
           <Link key={и.id} to={и.путь} ref={(el) => { карточки.current[и.id] = el; }}
-            onClick={(e) => { if (запертаИгра === и.id) { e.preventDefault(); трясти(карточки.current[и.id], 6, 300); хаптик("heavy"); setTimeout(() => setОкно(true), 260); } }}
-            className={`card flex flex-col p-2.5 active:brightness-125 ${запертаИгра === и.id ? "seal-card" : ""}`}>
-            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-surface2 text-6xl">
+            onClick={(e) => {
+              if (скоро) { e.preventDefault(); трясти(карточки.current[и.id], 5, 260); хаптик("light"); return; }
+              if (запертаИгра === и.id) { e.preventDefault(); трясти(карточки.current[и.id], 6, 300); хаптик("heavy"); setTimeout(() => setОкно(true), 260); }
+            }}
+            className={`card flex flex-col p-2.5 active:brightness-125 ${запертаИгра === и.id ? "seal-card" : ""} ${проклято ? "cursed-card" : ""} ${скоро ? "cursed-soon" : ""}`}>
+            <div className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-surface2 text-6xl ${проклято ? "cursed-cover" : ""}`}>
               <Картинка
                 путь={`${АССЕТЫ.папки.ui}game-${и.id}.png`}
                 fallback={<span>{и.эмодзи}</span>}
                 className="h-full w-full object-cover"
               />
               {(запертаИгра === и.id || разбить === и.id) && <Печать разбита={разбить === и.id} />}
+              {проклято && <div className="cursed-cover-fx" aria-hidden />}
+              {скоро && <div className="cursed-soon-tag">{Т.проклятые.скоро}</div>}
               <div className="absolute right-1.5 top-1.5 flex flex-col items-end gap-1">
                 {держатели.has(и.id) && <ПлашкаРекорда className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</ПлашкаРекорда>}
                 <ПлашкаЗолота className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
