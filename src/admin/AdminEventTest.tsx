@@ -8,6 +8,7 @@ import { Т } from "../texts";
 import { useUser } from "../store/UserContext";
 import КазнаАдмина from "./AdminTreasury";
 import ПрестижАдмина from "./AdminPrestige";
+import ПроклятыеАдмина from "./AdminCurses";
 
 const ТТ = Т.ивенты.тест;
 const дата = (мс: number) => new Date(мс).toLocaleString("ru-RU", { timeZone: "Europe/Moscow", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -94,6 +95,7 @@ export default function ТестИвентов() {
                 <>
                   <button onClick={сброситьЗалог} className="mt-2 w-full rounded-lg bg-white/10 py-1.5 text-[11px] font-bold text-white/70">{ТТ.сброситьЗалог}</button>
                   <ПрестижАдмина />
+                  <ПроклятыеАдмина />
                 </>
               )}
             </div>
