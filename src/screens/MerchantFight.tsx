@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { Т } from "../texts";
 import { ПРОКЛЯТЫЕ, АССЕТЫ } from "../config";
+import { Картинка } from "../components/Icon";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { трясти } from "../lib/juice";
 import { getSafeTop } from "../lib/telegram";
@@ -48,15 +49,69 @@ function описание(id: string, б?: Бой): string[] {
   return р;
 }
 
+/** Эффекты карты значками с числом — коротко, для руки и лавки (полный текст — по долгому тапу). */
+function значки(id: string, б?: Бой): { з: string; т: string }[] {
+  if (id === ПОРЧА) return [{ з: "🗑", т: "" }];
+  const к = карта(id), р: { з: string; т: string }[] = [];
+  if (к.урон) р.push({ з: "⚔️", т: `${б ? уронКарты(б, к.урон) : к.урон}${(к.ударов ?? 1) > 1 ? `×${к.ударов}` : ""}` });
+  if (к.яд) р.push({ з: "☠️", т: `${к.яд}` });
+  if (к.броня) р.push({ з: "🛡", т: `${к.броня}` });
+  if (к.уклон) р.push({ з: "💨", т: `${к.уклон}` });
+  if (к.шипы) р.push({ з: "🌵", т: `${к.шипы}` });
+  if (к.лечение) р.push({ з: "💚", т: `+${к.лечение}` });
+  if (к.реген) р.push({ з: "♻️", т: `+${к.реген}` });
+  if (к.сила) р.push({ з: "💪", т: `+${к.сила}` });
+  if (к.слабость) р.push({ з: "🔻", т: `${к.слабость}` });
+  if (к.добор) р.push({ з: "🃏", т: `+${к.добор}` });
+  if (к.энергия) р.push({ з: "⚡", т: `+${к.энергия}` });
+  if (к.сжечь) р.push({ з: "🔥", т: "" });
+  return р;
+}
+
+// долгий тап по карте — окно с полным описанием (одно на экран)
+let показатьПодробно: ((x: { id: string; б?: Бой } | null) => void) | null = null;
+
 function Карта({ id, б, w = 108, тусклая, onClick, низ }: { id: string; б?: Бой; w?: number; тусклая?: boolean; onClick?: () => void; низ?: React.ReactNode }) {
   const к = карта(id);
+  const кат = (id === ПОРЧА ? [] : категорииКарты(к).filter((c) => c !== "base")) as ("rage" | "shadow" | "life")[];
+  const таймер = useRef<number | undefined>(undefined);
+  const долгий = useRef(false);
+  const нажал = () => {
+    долгий.current = false;
+    таймер.current = window.setTimeout(() => { долгий.current = true; хаптик("medium"); показатьПодробно?.({ id, б }); }, 420);
+  };
+  const отпустил = () => window.clearTimeout(таймер.current);
   return (
-    <button type="button" onClick={onClick} className={`fcard ${цветКарты(id)} ${тусклая ? "dim" : ""}`} style={{ width: w, minHeight: w * 1.32 }}>
+    <button type="button"
+      onClick={() => { if (долгий.current) { долгий.current = false; return; } onClick?.(); }}
+      onPointerDown={нажал} onPointerUp={отпустил} onPointerLeave={отпустил} onPointerCancel={отпустил}
+      onContextMenu={(e) => e.preventDefault()}
+      className={`fcard ${цветКарты(id)} ${тусклая ? "dim" : ""}`} style={{ ["--w" as string]: `${w}px`, width: w }}>
       <span className="fcard-en">{к.эн}</span>
-      <span className="fcard-name">{ТБ.карты[id] ?? id}</span>
-      <span className="fcard-desc">{описание(id, б).map((с) => <span key={с}>{с}</span>)}</span>
+      <span className="fcard-art">
+        <Картинка путь={`${АССЕТЫ.папки.бой}card-${id}.webp`} fallback={<span className="fcard-art-alt">{кат.map((к) => Т.проклятые.категории[к].значок).join("") || "🗑"}</span>} className="h-full w-full object-cover" />
+        {кат.length > 0 && <span className="fcard-cat">{кат.map((к) => <i key={к}>{Т.проклятые.категории[к].значок}</i>)}</span>}
+      </span>
+      <span className="fcard-name" style={{ fontSize: Math.max(8, w * 0.105 * Math.min(1, 9.5 / Math.max(...(ТБ.карты[id] ?? id).split(" ").map((с) => с.length)))) }}>{ТБ.карты[id] ?? id}</span>
+      <span className="fcard-fx">{значки(id, б).map((з, i) => <span key={i} className="fcard-chip"><i>{з.з}</i>{з.т}</span>)}</span>
       {низ}
     </button>
+  );
+}
+
+/** Окно с полным описанием карты (по долгому тапу). */
+function ПодробноКарты() {
+  const [x, setX] = useState<{ id: string; б?: Бой } | null>(null);
+  useEffect(() => { показатьПодробно = setX; return () => { показатьПодробно = null; }; }, []);
+  if (!x) return null;
+  return (
+    <div className="fcard-peek" onClick={() => setX(null)}>
+      <Карта id={x.id} б={x.б} w={170} />
+      <div className="fcard-peek-text">
+        {описание(x.id, x.б).map((с) => <span key={с}>{с}</span>)}
+        <small>{ТБ.закрытьПодробно}</small>
+      </div>
+    </div>
   );
 }
 
@@ -199,6 +254,7 @@ export default function MerchantFight() {
     const т = бой.торг, и = бой.игрок;
     return (
       <div className="fight-root">
+        <ПодробноКарты />
         <div className="fight-embers" aria-hidden />
         <div className="relative z-10 flex h-full flex-col" style={{ paddingTop: safeTop + 8 }}>
           <div className="flex items-center justify-between px-4">
@@ -285,6 +341,7 @@ export default function MerchantFight() {
   return (
     <div className="fight-root overflow-y-auto">
       <div className="fight-embers" aria-hidden />
+      <ПодробноКарты />
       <div className="relative z-10 px-4 pb-28" style={{ paddingTop: safeTop + 8 }}>
         <div className="flex items-center justify-between">
           <button className="btn btn-secondary !px-3 !py-2 text-sm" onClick={() => navigate("/games")}>{Т.общее.назад}</button>

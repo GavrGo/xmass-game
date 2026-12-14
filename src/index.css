@@ -1259,23 +1259,44 @@ html, body { overflow-x: hidden; }
 .fight-end:active { transform: translateY(2px); box-shadow: 0 2px 0 #3e0603; }
 .fight-end:disabled { filter: grayscale(.8) brightness(.6); }
 /* карта */
-.fcard { position: relative; flex-shrink: 0; margin-top: 4px; display: flex; flex-direction: column; align-items: center; padding: 18px 5px 6px; border-radius: 12px; text-align: center;
-  background: linear-gradient(180deg, var(--fc1), var(--fc2)); border: 1.5px solid var(--fcb); box-shadow: 0 4px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18); transition: transform .12s, filter .2s; }
+.fcard { --w: 108px; --c: #9a9aa8; position: relative; flex-shrink: 0; margin-top: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch;
+  min-height: calc(var(--w) * 1.42); padding: calc(var(--w) * .05); border-radius: calc(var(--w) * .11); text-align: center; overflow: hidden;
+  background: linear-gradient(160deg, #2a2224, #120c0d 70%);
+  box-shadow: 0 0 0 1.5px var(--c), 0 0 12px color-mix(in srgb, var(--c) 40%, transparent), 0 6px 14px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.14);
+  transition: transform .12s, filter .2s; -webkit-touch-callout: none; user-select: none; }
+.fcard::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.09) 45%, transparent 55%); }
 .fcard:active { transform: scale(.95); }
 .fcard.dim { filter: grayscale(.55) brightness(.6); }
-.fcard-en { position: absolute; left: -5px; top: -5px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 900; color: #2a1600; background: radial-gradient(circle at 35% 30%, #fff1a8, #f0b020 70%); border: 1.5px solid #6a4200; box-shadow: 0 0 8px rgba(255,200,60,.6); }
-.fcard-name { font-size: 11.5px; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
-.fcard-desc { margin-top: 5px; display: flex; flex-direction: column; gap: 1px; font-size: 10.5px; font-weight: 700; line-height: 1.2; color: rgba(255,255,255,.85); }
-.fcard-price { margin-top: auto; padding-top: 6px; display: flex; gap: 6px; font-size: 11px; font-weight: 900; color: #fff; }
+.fcard-art { position: relative; display: block; aspect-ratio: 1; border-radius: calc(var(--w) * .07); overflow: hidden; background: #000;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.fcard-art::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 -14px 14px -10px rgba(0,0,0,.7); pointer-events: none; }
+.fcard-art-alt { display: flex; height: 100%; align-items: center; justify-content: center; font-size: calc(var(--w) * .3);
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 45%, #000), #000 75%); }
+.fcard-en { position: absolute; left: calc(var(--w) * .03); top: calc(var(--w) * .03); z-index: 2; width: max(20px, calc(var(--w) * .25)); aspect-ratio: 1;
+  display: flex; align-items: center; justify-content: center; font-size: max(11px, calc(var(--w) * .14)); font-weight: 900; color: #2a1600;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(135deg, #fff3b0, #f2b21c 55%, #b87400); }
+.fcard-cat { position: absolute; right: calc(var(--w) * .03); top: calc(var(--w) * .03); display: flex; gap: 1px; }
+.fcard-cat i { font-style: normal; font-size: max(8px, calc(var(--w) * .095)); width: max(14px, calc(var(--w) * .17)); aspect-ratio: 1; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: rgba(10,4,4,.75); box-shadow: 0 0 0 1px var(--c); }
+.fcard-name { margin-top: calc(var(--w) * .04); font-size: max(9px, calc(var(--w) * .105)); font-weight: 900; line-height: 1.05; overflow-wrap: anywhere; hyphens: auto;
+  color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.6); }
+.fcard-fx { margin-top: auto; padding-top: 3px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.fcard-chip { display: inline-flex; align-items: center; gap: 1px; padding: 0 calc(var(--w) * .04); border-radius: 999px; font-size: max(9px, calc(var(--w) * .1)); font-weight: 900;
+  line-height: 1.5; color: #fff; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent); }
+.fcard-chip i { font-style: normal; font-size: .9em; }
+.fcard-peek { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px;
+  background: rgba(5,1,1,.82); backdrop-filter: blur(3px); }
+.fcard-peek-text { display: flex; flex-direction: column; gap: 4px; text-align: center; font-size: 15px; font-weight: 800; color: #fff; }
+.fcard-peek-text small { margin-top: 8px; font-size: 11px; font-weight: 600; color: rgba(255,255,255,.5); }
+.fcard-price { margin-top: 4px; display: flex; justify-content: center; gap: 6px; font-size: 11px; font-weight: 900; color: #fff; }
 .fcard-price .no { color: #ff8a7a; }
-.fcard-btn { margin-top: auto; padding: 3px 8px; border-radius: 8px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,.4); color: #ffd0c0; }
-.fc-base { --fc1: #4a4a52; --fc2: #26262c; --fcb: rgba(255,255,255,.25); }
-.fc-rage { --fc1: #a3221a; --fc2: #4a0806; --fcb: rgba(255,120,90,.6); }
-.fc-shadow { --fc1: #3a3d8a; --fc2: #16173e; --fcb: rgba(150,160,255,.6); }
-.fc-life { --fc1: #1f7a3e; --fc2: #0a3018; --fcb: rgba(120,255,160,.55); }
-.fc-mix { --fc1: #8a6a14; --fc2: #3a2a04; --fcb: rgba(255,220,120,.7); }
-.fc-junk { --fc1: #2a1a2a; --fc2: #120812; --fcb: rgba(180,80,180,.4); }
+.fcard-btn { margin: 4px auto 0; padding: 3px 8px; border-radius: 8px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,.4); color: #ffd0c0; }
+.fc-base { --c: #b8b8c6; }
+.fc-rage { --c: #ff5a3a; }
+.fc-shadow { --c: #5f8cff; }
+.fc-life { --c: #3fdc7a; }
+.fc-mix { --c: #ffc44a; }
+.fc-junk { --c: #b45ad8; }
 /* бой */
 .fight-merchant { position: relative; width: 190px; height: 190px; margin-top: 4px; transition: transform .3s, filter .3s; }
 .fight-merchant img { width: 100%; height: 100%; object-fit: contain; filter: sepia(.45) hue-rotate(-30deg) saturate(1.8) brightness(.85) drop-shadow(0 0 18px rgba(255,40,20,.55)); }

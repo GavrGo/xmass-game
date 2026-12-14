@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Карты боя — макет</title>
+<style>
+  body { margin: 0; padding: 16px 12px 40px; font-family: -apple-system, system-ui, sans-serif; color: #fff;
+    background: radial-gradient(120% 60% at 50% 0%, #3a0806, #0a0304 60%); min-height: 100vh; }
+  h3 { margin: 18px 4px 10px; font-size: 13px; font-weight: 800; color: rgba(255,210,190,.7); text-transform: uppercase; letter-spacing: .06em; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+
+  /* ---- сейчас (как в игре) ---- */
+  .old { position: relative; width: 108px; min-height: 142px; display: flex; flex-direction: column; align-items: center; padding: 18px 5px 6px; border-radius: 12px; text-align: center;
+    background: linear-gradient(180deg, var(--o1), var(--o2)); border: 1.5px solid var(--ob); box-shadow: 0 4px 10px rgba(0,0,0,.45); box-sizing: border-box; }
+  .old .en { position: absolute; left: -5px; top: -5px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #2a1600; background: radial-gradient(circle at 35% 30%, #fff1a8, #f0b020 70%); }
+  .old b { font-size: 11.5px; } .old span.d { margin-top: 5px; font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,.85); }
+  .old.rage { --o1:#a3221a; --o2:#4a0806; --ob: rgba(255,120,90,.6); }
+  .old.shadow { --o1:#3a3d8a; --o2:#16173e; --ob: rgba(150,160,255,.6); }
+  .old.life { --o1:#1f7a45; --o2:#0a3018; --ob: rgba(120,255,170,.6); }
+
+  /* ---- новая карта ---- */
+  .fc { --w: 108px; position: relative; width: var(--w); aspect-ratio: 5 / 7.4; box-sizing: border-box; border-radius: calc(var(--w) * .11);
+    padding: calc(var(--w) * .05); display: flex; flex-direction: column; overflow: hidden;
+    background: linear-gradient(160deg, #2a2224, #120c0d 70%);
+    box-shadow: 0 0 0 1.5px var(--c), 0 0 14px color-mix(in srgb, var(--c) 45%, transparent), 0 6px 14px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.14); }
+  .fc::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.10) 45%, transparent 55%); }
+  .fc .art { position: relative; flex: 0 0 auto; aspect-ratio: 1; border-radius: calc(var(--w) * .07); overflow: hidden;
+    background: #000 center / cover; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), inset 0 -18px 18px -10px rgba(0,0,0,.7); }
+  .fc .en { position: absolute; left: calc(var(--w) * -.02); top: calc(var(--w) * -.02); z-index: 2; width: calc(var(--w) * .27); aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center; font-size: calc(var(--w) * .15); font-weight: 900; color: #2a1600;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(135deg, #fff3b0, #f2b21c 55%, #b87400); filter: drop-shadow(0 0 4px rgba(255,200,60,.8)); }
+  .fc .name { margin: calc(var(--w) * .045) 0 0; font-size: calc(var(--w) * .108); font-weight: 900; line-height: 1.05; text-align: center; letter-spacing: -.01em;
+    color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.6); overflow-wrap: anywhere; }
+  .fc .fx { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--w) * .03); }
+  .fc .chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px calc(var(--w) * .045); border-radius: 999px;
+    font-size: calc(var(--w) * .1); font-weight: 900; background: rgba(0,0,0,.45); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent); }
+  .fc .chip i { font-style: normal; font-size: .9em; }
+  .fc .cat { position: absolute; right: calc(var(--w) * .07); top: calc(var(--w) * .07); z-index: 2; font-size: calc(var(--w) * .1);
+    width: calc(var(--w) * .18); aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,4,4,.75); box-shadow: 0 0 0 1px var(--c); }
+  .fc.rage { --c: #ff5a3a; } .fc.shadow { --c: #5f8cff; } .fc.life { --c: #3fdc7a; }
+  .fc.sm { --w: 86px; }
+  .note { margin: 6px 4px 0; font-size: 12px; line-height: 1.4; color: rgba(255,220,210,.6); max-width: 360px; }
+</style></head><body>
+  <h3>Сейчас</h3>
+  <div class="row">
+    <div class="old rage"><span class="en">1</span><b>Клюка</b><span class="d">9 урона</span></div>
+    <div class="old shadow"><span class="en">1</span><b>Занос</b><span class="d">8 брони</span></div>
+    <div class="old life"><span class="en">1</span><b>Каскад</b><span class="d">+6 HP</span></div>
+  </div>
+
+  <h3>Новая — в руке (108)</h3>
+  <div class="row">
+    <div class="fc rage"><span class="en">1</span><div class="art" style="background-image:url(../../public/assets/fight/card-klyuka.webp)"><span class="cat">⚔️</span></div><div class="name">Клюка</div><div class="fx"><span class="chip"><i>⚔️</i>9</span></div></div>
+    <div class="fc shadow"><span class="en">1</span><div class="art" style="background-image:url(../../public/assets/fight/card-zanos.webp)"><span class="cat">🛡</span></div><div class="name">Занос</div><div class="fx"><span class="chip"><i>🛡</i>8</span></div></div>
+    <div class="fc life"><span class="en">1</span><div class="art" style="background-image:url(../../public/assets/fight/card-kaskad.webp)"><span class="cat">💚</span></div><div class="name">Каскад</div><div class="fx"><span class="chip"><i>💚</i>+6</span></div></div>
+  </div>
+
+  <h3>Новая — в лавке (86)</h3>
+  <div class="row">
+    <div class="fc sm rage"><span class="en">1</span><div class="art" style="background-image:url(../../public/assets/fight/card-klyuka.webp)"><span class="cat">⚔️</span></div><div class="name">Клюка</div><div class="fx"><span class="chip"><i>⚔️</i>9</span></div></div>
+    <div class="fc sm shadow"><span class="en">1</span><div class="art" style="background-image:url(../../public/assets/fight/card-zanos.webp)"><span class="cat">🛡</span></div><div class="name">Занос</div><div class="fx"><span class="chip"><i>🛡</i>8</span></div></div>
+    <div class="fc sm life"><span class="en">1</span><div class="art" style="background-image:url(../../public/assets/fight/card-kaskad.webp)"><span class="cat">💚</span></div><div class="name">Каскад</div><div class="fx"><span class="chip"><i>💚</i>+6</span></div></div>
+  </div>
+  <p class="note">Эффекты — значками с числом (подробности — по долгому тапу). Энергия — золотой ромб, категория — кружок на арте, рамка светится цветом категории.</p>
+</body></html>
