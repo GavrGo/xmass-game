@@ -13,6 +13,8 @@ import { getSafeTop } from "../lib/telegram";
 import { журнал } from "../lib/activity";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { навыкиИгры, открытыеНавыки } from "../game/skills";
+import { проклятаяПартия, очкиЗаПартию, прибавкаОчков } from "../lib/curses";
+import { ПлашкаПроклятья, строкаПроклятья } from "../components/CursedTag";
 import { buildCar, autoBody, autoCabin, type ModelApi, type Palette } from "../game/carModels";
 import { DRIFT, ДРИФТ_СЛОЖНОСТИ, порогАпексаВзят, createGame, взятьМодель, итогРекорда, policeAxis, routePts, scoreOf, step, посчитатьНаградуДрифта, type Cop, type Game, type НавыкиДрифта, type Mark, type Pose, type Prop, type PropKind, type Pt, type СложностьДрифта } from "../game/driftBoss";
 
@@ -62,7 +64,11 @@ interface Итог {
   сохранение: "идёт" | "готово" | "ошибка";
   предупреждение?: string;
   текстОшибки?: string;
+  очкиПроклятий: number; // проклятый заезд: очки 🛡 Тени
 }
+
+// Проклятый заезд: вместо воды — лава (draw читает флажок, экран ставит его при входе)
+let проклятыйЗаезд = false;
 
 const isoX = (x: number, y: number) => (x - y) * 0.866;
 const isoY = (x: number, y: number) => (x + y) * 0.5;
@@ -247,8 +253,8 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     }
   } else {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#0a1f3a");
-    bg.addColorStop(1, "#050d1c");
+    bg.addColorStop(0, проклятыйЗаезд ? "#3a0d06" : "#0a1f3a");
+    bg.addColorStop(1, проклятыйЗаезд ? "#120302" : "#050d1c");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
   }
@@ -263,11 +269,14 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
         if (q) ctx.lineTo(rx, ry);
         else ctx.moveTo(rx, ry);
       }
-      ctx.strokeStyle = `rgba(190,225,255,${(0.6 * (1 - k) * alpha).toFixed(3)})`;
+      ctx.strokeStyle = проклятыйЗаезд ? `rgba(255,150,60,${(0.6 * (1 - k) * alpha).toFixed(3)})` : `rgba(190,225,255,${(0.6 * (1 - k) * alpha).toFixed(3)})`;
       ctx.lineWidth = 2 * s;
       ctx.stroke();
     }
-    const layers: [number, number, number, string][] = [
+    const layers: [number, number, number, string][] = проклятыйЗаезд ? [
+      [60, 1.6, 0.22, "rgba(255,90,30,0.32)"],
+      [37, 2.3, 0.16, "rgba(255,170,60,0.2)"],
+    ] : [
       [60, 1.6, 0.22, "rgba(90,150,210,0.22)"],
       [37, 2.3, 0.16, "rgba(140,190,235,0.14)"],
     ];
@@ -302,7 +311,7 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
           const [gx, gy] = P(wx, wy, 0);
           ctx.beginPath();
           ctx.arc(gx, gy, 1.4 * s, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(210,235,255,${(0.55 * (tw - 0.55) / 0.45).toFixed(3)})`;
+          ctx.fillStyle = проклятыйЗаезд ? `rgba(255,190,80,${(0.8 * (tw - 0.55) / 0.45).toFixed(3)})` : `rgba(210,235,255,${(0.55 * (tw - 0.55) / 0.45).toFixed(3)})`;
           ctx.fill();
         }
       }
@@ -1153,6 +1162,22 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
     }
   }
   ctx.globalAlpha = 1;
+  if (проклятыйЗаезд && !учебка) {
+    // жар по краям и искры, летящие вверх
+    const в = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+    в.addColorStop(0, "rgba(60,0,0,0)");
+    в.addColorStop(1, "rgba(70,6,0,0.55)");
+    ctx.fillStyle = в;
+    ctx.fillRect(0, 0, W, H);
+    for (let k = 0; k < 40; k++) {
+      const x = (hash(k * 7.1) * W + Math.sin(time * 1.3 + k) * 18) % W;
+      const y = H - ((time * (30 + hash(k * 3.3) * 50) + hash(k * 9.7) * H) % H);
+      ctx.globalAlpha = 0.4 + 0.5 * Math.abs(Math.sin(time * 5 + k));
+      ctx.fillStyle = k % 3 ? "#ff8a3a" : "#ffd27a";
+      ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 export default function DriftBoss() {
@@ -1161,7 +1186,10 @@ export default function DriftBoss() {
   const navigate = useNavigate();
   useNoSwipes();
 
-  const открытые = new Set(открытыеНавыки("drift", мастерство.уровень).map((н) => н.id));
+  const [проклято] = useState(() => проклятаяПартия("drift")); // лава вместо воды, режим выбирают над списком игр
+  проклятыйЗаезд = проклято;
+  // в проклятом заезде навыки не работают
+  const открытые = new Set(проклято ? [] : открытыеНавыки("drift", мастерство.уровень).map((н) => н.id));
   const навыкиДрифта: НавыкиДрифта = {
     прочность: открытые.has("durability") || открытые.has("durabilityPlus"),
     прочностьПлюс: открытые.has("durabilityPlus"),
@@ -1222,19 +1250,23 @@ export default function DriftBoss() {
       награда,
       личный: рекорд.личный,
       сохранение: "идёт",
+      очкиПроклятий: 0,
       безРекорда: !рекорд.вРекордах,
       предупреждение: рекорд.вРекордах ? undefined : `${правила.название} режим: фишки ×${правила.множительНаград}, рекорд не учитывается`,
     });
     if (рекорд.вРекордах) результат(очки); // престиж: опыт — очки заезда (тренировка не в счёт)
+    const очкиП = проклято && рекорд.вРекордах ? очкиЗаПартию("drift", очки) : 0;
+    const прибавка = прибавкаОчков("drift", очкиП);
+    setИтог((x) => (x ? { ...x, очкиПроклятий: очкиП } : x));
     try {
       начислитьМастерство(награда.итого);
       const записьРекорда = рекорд.значение !== null ? { best_drift_boss: рекорд.значение } : {};
-      if (награда.итого > 0 || новыйРекорд) await изменить(послеДолга({ chips: награда.итого }), записьРекорда);
+      if (награда.итого > 0 || новыйРекорд || очкиП > 0) await изменить(послеДолга({ chips: награда.итого }), записьРекорда, прибавка);
       setИтог((x) => (x ? { ...x, сохранение: "готово" } : x));
     } catch (e: any) {
       if (новыйРекорд && String(e?.message).includes("best_drift_boss")) {
         try {
-          await изменить(послеДолга({ chips: награда.итого }));
+          await изменить(послеДолга({ chips: награда.итого }), {}, прибавка);
           setИтог((x) => (x ? { ...x, сохранение: "готово", предупреждение: Т.предупреждения.дрифт } : x));
         } catch (e2: any) {
           setИтог((x) => (x ? { ...x, сохранение: "ошибка", текстОшибки: e2?.message } : x));
@@ -1590,7 +1622,8 @@ export default function DriftBoss() {
           колонка="best_drift_boss"
           название={Т.игры.дрифтБосс.название}
           мастерство={мастерство}
-          навыки={навыкиИгры("drift")}
+          навыки={проклято ? undefined : навыкиИгры("drift")}
+          сверху={проклято ? <ПлашкаПроклятья игра="drift" /> : undefined}
           сложности={[
             {
               id: "normal",
@@ -1647,6 +1680,7 @@ export default function DriftBoss() {
           лучший={итог.личный}
           лучшийПодпись={Т.игры.дрифтБосс.рекордПодпись}
           колонка="best_drift_boss"
+          проклятье={строкаПроклятья("drift", итог.очкиПроклятий)}
           безРекорда={итог.безРекорда}
           ошибка={итог.сохранение === "ошибка" ? Т.общее.ошибкаСохранения(итог.текстОшибки) : undefined}
           предупреждение={итог.сохранение === "идёт" ? Т.общее.сохраняем : итог.предупреждение}

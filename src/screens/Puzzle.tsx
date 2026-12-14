@@ -16,6 +16,8 @@ import { перемешать, сдвинуть, собрана, награда�
 import { выбратьКартинку } from "../game/puzzleImages";
 import { getPuzzleLeader, ЛидерПазлов } from "../api/users";
 import { журнал } from "../lib/activity";
+import { проклятаяПартия, очкиЗаПартию, прибавкаОчков } from "../lib/curses";
+import { ПлашкаПроклятья, строкаПроклятья } from "../components/CursedTag";
 import { useУходы } from "../lib/useLeaves";
 
 type Фаза = "menu" | "loading" | "playing" | "ending" | "won" | "lost";
@@ -31,6 +33,7 @@ interface Итог {
   сохранение: "готово" | "ошибка";
   предупреждение?: string;
   текстОшибки?: string;
+  очкиПроклятий: number; // проклятые пятнашки: очки 💚 Живучести за победу
 }
 
 const N = ПЯТНАШКИ.размер;
@@ -44,6 +47,7 @@ export default function Puzzle() {
   const уходы = useУходы("puzzle"); // антифрод: выходы из игры посреди партии
 
   const [фаза, setФаза] = useState<Фаза>("menu");
+  const [проклято] = useState(() => проклятаяПартия("puzzle")); // темнота: видно только плитки у пустой клетки, без подсказки
   const [режим, setРежим] = useState<Режим>("zen");
   const [доска, setДоска] = useState<number[]>([]);
   const [картинка, setКартинка] = useState("");
@@ -106,24 +110,26 @@ export default function Puzzle() {
     let предупреждение: string | undefined;
     let текстОшибки: string | undefined;
     if (победа) результат(1); // престиж: опыт — победы
+    const очкиП = проклято && победа ? очкиЗаПартию("puzzle", 1) : 0;
+    const прибавка = прибавкаОчков("puzzle", очкиП);
     try {
       if (награда.итого > 0 || победа) {
         начислитьМастерство(награда.итого);
-        await изменить({ ...послеДолга({ chips: награда.итого }), ...(победа ? { puzzles_solved: 1 } : {}) });
+        await изменить({ ...послеДолга({ chips: награда.итого }), ...(победа ? { puzzles_solved: 1 } : {}) }, {}, прибавка);
       }
     } catch (e: any) {
       if (победа && String(e?.message).includes("puzzles_solved")) {
         // В базе нет колонки счётчика — хотя бы зачисляем фишки
         try {
           начислитьМастерство(награда.итого);
-          await изменить(послеДолга({ chips: награда.итого }));
+          await изменить(послеДолга({ chips: награда.итого }), {}, прибавка);
           предупреждение = Т.предупреждения.puzzle;
         } catch (e2: any) { сохранение = "ошибка"; текстОшибки = e2.message; }
       } else { сохранение = "ошибка"; текстОшибки = e?.message; }
     }
 
     await new Promise((r) => setTimeout(r, победа ? 900 : 300)); // дать увидеть собранную картинку
-    setИтог({ победа, режим: р, награда, секунд, ходов: ходовRef.current, всего, лидер: undefined, сохранение, предупреждение, текстОшибки });
+    setИтог({ победа, режим: р, награда, секунд, ходов: ходовRef.current, всего, лидер: undefined, сохранение, предупреждение, текстОшибки, очкиПроклятий: очкиП });
     setФаза(победа ? "won" : "lost");
 
     try {
@@ -194,18 +200,22 @@ export default function Puzzle() {
         <span>{ТП.ходов(ходов)}</span>
         <div className="flex gap-2">
           <button onClick={() => setНомера(!номера)} className={`btn !rounded-lg !px-3 !py-1 ${номера ? "btn-primary" : "btn-secondary"}`}>{ТП.номера}</button>
-          <button onClick={() => setПодсказка(!подсказка)} className={`btn !rounded-lg !px-3 !py-1 ${подсказка ? "btn-primary" : "btn-secondary"}`}>{ТП.подсказкаКнопка}</button>
+          {!проклято && <button onClick={() => setПодсказка(!подсказка)} className={`btn !rounded-lg !px-3 !py-1 ${подсказка ? "btn-primary" : "btn-secondary"}`}>{ТП.подсказкаКнопка}</button>}
         </div>
       </div>
 
       {/* Поле */}
       <div className="relative mt-3" style={{ width: "min(92vw, calc(100dvh - 190px), 520px)", aspectRatio: "1 / 1" }}>
-        <div className="absolute inset-0 overflow-hidden rounded-xl bg-black/50 ring-2 ring-brand-yellow/60">
+        <div className={`absolute inset-0 overflow-hidden rounded-xl ${проклято ? "puzzle-cursed" : "bg-black/50 ring-2 ring-brand-yellow/60"}`}>
           {картинка && доска.length > 0 && (
             <>
               {плитки.map((t) => {
                 const поз = доска.indexOf(t);
                 const r = Math.floor(поз / N), c = поз % N;
+                // проклятье: светло только вокруг пустой клетки, дальше — темнота
+                const пуст = доска.indexOf(ПУСТАЯ);
+                const даль = Math.abs(Math.floor(пуст / N) - r) + Math.abs((пуст % N) - c);
+                const тьма = проклято && фаза === "playing" ? Math.min(0.92, Math.max(0, (даль - 1) * 0.34)) : 0;
                 return (
                   <div
                     key={t}
@@ -218,7 +228,8 @@ export default function Puzzle() {
                       ...стиль(t),
                     }}
                   >
-                    {номера && <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-xs font-bold">{t + 1}</span>}
+                    {тьма > 0 && <span className="puzzle-dark" style={{ opacity: тьма }} />}
+                    {номера && <span className="absolute left-1 top-1 z-[1] rounded bg-black/60 px-1 text-xs font-bold">{t + 1}</span>}
                   </div>
                 );
               })}
@@ -260,6 +271,7 @@ export default function Puzzle() {
           onВыбор={(id) => setРежим(id as typeof режим)}
           onСтарт={старт}
           onНазад={() => navigate("/games")}
+          сверху={проклято ? <ПлашкаПроклятья игра="puzzle" /> : undefined}
         />
       )}
 
@@ -276,6 +288,7 @@ export default function Puzzle() {
           лучшийПодпись="Решено"
           колонка="puzzles_solved"
           форматРекорда={(n) => `${n}`}
+          проклятье={строкаПроклятья("puzzle", итог.очкиПроклятий)}
           предупреждение={итог.предупреждение}
           ошибка={итог.сохранение === "ошибка" ? Т.общее.ошибкаСохранения(итог.текстОшибки) : undefined}
           основная={{ подпись: Т.общее.игратьЕщё, onClick: старт }}

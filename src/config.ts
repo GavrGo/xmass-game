@@ -1365,7 +1365,7 @@ export const ПРОКЛЯТЫЕ = {
   // категория очков у каждой игры: ⚔️ ярость — атака, 🛡 тень — защита, 💚 живучесть — лечение
   категория: { babka: "rage", jira: "rage", ksuha: "shadow", drift: "shadow", match3: "life", puzzle: "life" } as Record<string, "rage" | "shadow" | "life">,
   // у каких игр уже есть проклятая версия (остальные в проклятом режиме — «скоро»)
-  готовы: ["ksuha", "babka", "match3"] as string[],
+  готовы: ["ksuha", "babka", "match3", "drift", "jira", "puzzle"] as string[],
   // очки за партию: результат / эталон хорошего забега (ПРЕСТИЖ.эталон) × столько; тренировка не в счёт
   очковЗаХорошийЗабег: 100,
   // Бой с торговцем (src/game/merchantFight.ts, экран src/screens/MerchantFight.tsx): пошаговый, на картах.

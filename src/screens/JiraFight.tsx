@@ -21,6 +21,8 @@ import {
   сгенерироватьУровень, времяУровня, наградаДжира, доскНаУровне,
 } from "../game/jira";
 import { журнал } from "../lib/activity";
+import { проклятаяПартия, очкиЗаПартию, прибавкаОчков } from "../lib/curses";
+import { ПлашкаПроклятья, строкаПроклятья } from "../components/CursedTag";
 import { useУходы } from "../lib/useLeaves";
 
 type Фаза = "menu" | "playing" | "ending" | "over";
@@ -32,6 +34,7 @@ interface Итог {
   фишек: number;
   личный: number;
   глобальный: Рекорд | null | "ошибка" | undefined;
+  очкиПроклятий: number; // проклятая Jira: очки ⚔️ Ярости за уровни
 }
 
 const ВЫСОТА_ЗАДАЧИ = 38; // px
@@ -46,6 +49,15 @@ function Задача({ цвет }: { цвет: string }) {
       <div className="absolute left-1.5 top-4 h-1 w-3/4 rounded bg-white/45" />
       <div className="absolute left-1.5 top-[26px] h-1 w-1/2 rounded bg-white/30" />
       <div className="absolute bottom-1 right-1.5 h-3 w-3 rounded-full bg-white/85" />
+    </div>
+  );
+}
+
+// Проклятая Jira: закрытая задача (что под ней — не видно, пока не окажется сверху)
+function СкрытаяЗадача() {
+  return (
+    <div className="jira-hidden relative flex h-full w-full items-center justify-center rounded-md">
+      <span>🔥</span>
     </div>
   );
 }
@@ -71,6 +83,9 @@ export default function JiraFight() {
   const уходы = useУходы("jira"); // антифрод: выходы из игры посреди партии
 
   const [фаза, setФаза] = useState<Фаза>("menu");
+  const [проклято] = useState(() => проклятаяПартия("jira")); // задачи под верхней скрыты, режим выбирают над списком игр
+  const [скрыто, setСкрыто] = useState<number[]>([]); // сколько нижних задач на каждой доске ещё не открыто
+  const скрытоRef = useRef<number[]>([]);
   const [уровень, setУровень] = useState(1);
   const [доски, setДоски] = useState<Доски>([]);
   const [выбрана, setВыбрана] = useState<number | null>(null);
@@ -87,7 +102,7 @@ export default function JiraFight() {
   const доскиRef = useRef<Доски>([]);
   const уровеньRef = useRef(1);
   const награждённые = useRef<Set<number>>(new Set());
-  const сессия = useRef({ уровней: 0, фишек: 0, сырых: 0, чистых: 0 }); // чистых — доход партии для мягкого потолка
+  const сессия = useRef({ уровней: 0, фишек: 0, сырых: 0, чистых: 0, проклятых: 0 }); // чистых — доход партии для мягкого потолка
   const рекордRef = useRef(0);
   const конецRef = useRef(0);
   const очередь = useRef<Promise<void>>(Promise.resolve());
@@ -110,7 +125,7 @@ export default function JiraFight() {
   };
 
   /** Зачисляем фишки (по очереди, чтобы записи в базу не перепутались). */
-  const начислить = (базовая: number, extra: Partial<User> = {}): Promise<boolean> => {
+  const начислить = (базовая: number, extra: Partial<User> = {}, прибавка?: Record<string, number>): Promise<boolean> => {
     const пт = потолок(базовая, сессия.current.чистых);
     сессия.current.чистых += пт.чистая;
     const сумма = пт.итого;
@@ -118,7 +133,7 @@ export default function JiraFight() {
       const { change: изменить } = свежее.current;
       try {
         начислитьМастерство(сумма);
-        await изменить(послеДолга({ chips: сумма }), extra);
+        await изменить(послеДолга({ chips: сумма }), extra, прибавка);
         сессия.current.фишек += сумма;
         сессия.current.сырых += базовая * пт.k;
         setФишекСессии(сессия.current.фишек);
@@ -127,7 +142,7 @@ export default function JiraFight() {
         if (Object.keys(extra).length && String(e?.message).includes("best_jira_level")) {
           try {
             начислитьМастерство(сумма);
-            await изменить(послеДолга({ chips: сумма }));
+            await изменить(послеДолга({ chips: сумма }), {}, прибавка);
             сессия.current.фишек += сумма;
         сессия.current.сырых += базовая * пт.k;
             setФишекСессии(сессия.current.фишек);
@@ -146,6 +161,7 @@ export default function JiraFight() {
   const начатьУровень = (L: number) => {
     const д = сгенерироватьУровень(L);
     доскиRef.current = д; setДоски(д);
+    скрытоRef.current = д.map((x) => (проклято ? Math.max(0, x.length - 1) : 0)); setСкрыто(скрытоRef.current);
     уровеньRef.current = L; setУровень(L);
     награждённые.current = new Set();
     setВыбрана(null);
@@ -160,7 +176,7 @@ export default function JiraFight() {
   const старт = () => {
     стат("plays_jira");
     уходы.начать();
-    сессия.current = { уровней: 0, фишек: 0, сырых: 0, чистых: 0 };
+    сессия.current = { уровней: 0, фишек: 0, сырых: 0, чистых: 0, проклятых: 0 };
     setФишекСессии(0);
     предупреждение.current = undefined;
     рекордRef.current = свежее.current.user?.best_jira_level ?? 0;
@@ -178,7 +194,7 @@ export default function JiraFight() {
     if (!u) return;
     setВыбрана(null);
     const личный = () => Math.max(рекордRef.current, сессия.current.уровней);
-    setИтог({ причина, уровней: сессия.current.уровней, фишек: сессия.current.фишек, база: сессия.current.сырых, личный: личный(), глобальный: undefined });
+    setИтог({ причина, уровней: сессия.current.уровней, фишек: сессия.current.фишек, база: сессия.current.сырых, личный: личный(), глобальный: undefined, очкиПроклятий: сессия.current.проклятых });
     if (причина === "выход") setФаза("over");
     else {
       setФаза("ending");
@@ -214,7 +230,9 @@ export default function JiraFight() {
     if (новыйРекорд) рекордRef.current = L;
     сессия.current.уровней = L;
     результат(1); // престиж: опыт — пройденные уровни
-    начислить(наградаЗаУровень, новыйРекорд ? { best_jira_level: L } : {});
+    const очкиП = проклято ? очкиЗаПартию("jira", 1) : 0; // проклятье: очки Ярости за каждый уровень
+    сессия.current.проклятых += очкиП;
+    начислить(наградаЗаУровень, новыйРекорд ? { best_jira_level: L } : {}, прибавкаОчков("jira", очкиП));
     setВыбрана(null);
     звук.sfx("победа");
     показатьБаннер(ТЖ.баннерУровня(L + 1));
@@ -228,6 +246,11 @@ export default function JiraFight() {
     const рез = перелить(доскиRef.current, a, b);
     доскиRef.current = рез.доски;
     setДоски(рез.доски);
+    if (проклято) {
+      // с доски сняли задачи — новая верхняя открывается
+      скрытоRef.current = скрытоRef.current.map((с, i) => Math.min(с, Math.max(0, рез.доски[i].length - 1)));
+      setСкрыто(скрытоRef.current);
+    }
     setВыбрана(null);
 
     // Доска собрана — награда (один раз за доску)
@@ -284,7 +307,7 @@ export default function JiraFight() {
   const ТЖ = Т.игры.jira;
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col items-center overflow-y-auto px-3 pb-6 pt-3 select-none" style={{ background: "linear-gradient(#0747A6, #091E42)", touchAction: "manipulation" }}>
+    <div className={`fixed inset-0 z-30 flex flex-col items-center overflow-y-auto px-3 pb-6 pt-3 select-none ${проклято ? "jira-cursed" : ""}`} style={{ background: проклято ? "radial-gradient(120% 80% at 50% 0%, #5a0f0a, #1a0405 60%, #0b0203)" : "linear-gradient(#0747A6, #091E42)", touchAction: "manipulation" }}>
       {/* Шапка в стиле Jira */}
       <div className="flex w-full max-w-md items-center justify-between">
         <button onClick={выйти} className="btn btn-secondary !px-3 !py-2 text-sm">{фаза === "playing" ? Т.общее.выйти : Т.общее.назад}</button>
@@ -311,7 +334,7 @@ export default function JiraFight() {
             <button
               key={i}
               onClick={() => нажатьДоску(i)}
-              className={`rounded-lg bg-[#EBECF0] p-1.5 text-left shadow-lg transition ${тряска === i ? "shake" : ""} ${выб ? "ring-4 ring-[#FFC400]" : ""}`}
+              className={`rounded-lg ${проклято ? "jira-board-cursed" : "bg-[#EBECF0]"} p-1.5 text-left shadow-lg transition ${тряска === i ? "shake" : ""} ${выб ? "ring-4 ring-[#FFC400]" : ""}`}
               style={{ width: ШИРИНА_ДОСКИ, borderTop: `5px solid ${К.цветаДосок[i % К.цветаДосок.length]}`, opacity: готова ? 0.75 : 1 }}
             >
               <div className="mb-1 flex items-center justify-between">
@@ -325,7 +348,7 @@ export default function JiraFight() {
                     className="pop-in"
                     style={{ height: ВЫСОТА_ЗАДАЧИ, transform: k >= д.length - порция ? "translateY(-8px)" : undefined, transition: "transform 0.15s" }}
                   >
-                    <Задача цвет={К.эпики[цвет]} />
+                    {k < (скрыто[i] ?? 0) ? <СкрытаяЗадача /> : <Задача цвет={К.эпики[цвет]} />}
                   </div>
                 ))}
               </div>
@@ -361,6 +384,7 @@ export default function JiraFight() {
           мастерство={мастерство}
           onСтарт={старт}
           onНазад={() => navigate("/games")}
+          сверху={проклято ? <ПлашкаПроклятья игра="jira" /> : undefined}
         />
       )}
 
@@ -380,6 +404,7 @@ export default function JiraFight() {
           лучшийПодпись="Лучший ур."
           колонка="best_jira_level"
           форматРекорда={(n) => `Ур. ${n}`}
+          проклятье={строкаПроклятья("jira", итог.очкиПроклятий)}
           основная={{ подпись: Т.общее.игратьЕщё, onClick: старт }}
           вторичная={{ подпись: Т.общее.кСпискуИгр, onClick: () => navigate("/games") }}
         />
