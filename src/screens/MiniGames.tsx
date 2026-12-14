@@ -96,11 +96,19 @@ export default function MiniGames() {
             }}
             className={`card flex flex-col p-2.5 active:brightness-125 ${запертаИгра === и.id ? "seal-card" : ""} ${проклято ? "cursed-card" : ""} ${скоро ? "cursed-soon" : ""}`}>
             <div className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-surface2 text-6xl ${проклято ? "cursed-cover" : ""}`}>
-              <Картинка
-                путь={`${АССЕТЫ.папки.ui}game-${и.id}.png`}
-                fallback={<span>{и.эмодзи}</span>}
-                className="h-full w-full object-cover"
-              />
+              {(() => {
+                const обычная = (
+                  <Картинка
+                    путь={`${АССЕТЫ.папки.ui}game-${и.id}.png`}
+                    fallback={<span>{и.эмодзи}</span>}
+                    className="cover-plain h-full w-full object-cover"
+                  />
+                );
+                // проклятый режим: своя обложка game-<id>-cursed.webp, нет файла — обычная, перекрашенная стилями
+                return проклято ? (
+                  <Картинка путь={`${АССЕТЫ.папки.ui}game-${и.id}-cursed.webp`} fallback={обычная} className="h-full w-full object-cover" />
+                ) : обычная;
+              })()}
               {(запертаИгра === и.id || разбить === и.id) && <Печать разбита={разбить === и.id} />}
               {проклято && <div className="cursed-cover-fx" aria-hidden />}
               {скоро && <div className="cursed-soon-tag">{Т.проклятые.скоро}</div>}

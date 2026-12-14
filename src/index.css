@@ -1209,7 +1209,7 @@ html, body { overflow-x: hidden; }
 .cursed-points b { font-weight: 900; color: #fff; }
 .cursed-points small { font-size: 10px; color: rgba(255,200,180,.6); }
 .cursed-card { background: linear-gradient(180deg, rgba(60,8,8,.85), rgba(20,4,4,.9)) !important; border-color: rgba(255,60,30,.25) !important; box-shadow: 0 0 0 1px rgba(255,60,30,.18), 0 8px 24px rgba(120,0,0,.35); }
-.cursed-cover img { filter: sepia(.6) hue-rotate(-35deg) saturate(2.2) brightness(.62) contrast(1.25); }
+.cursed-cover img.cover-plain { filter: sepia(.6) hue-rotate(-35deg) saturate(2.2) brightness(.62) contrast(1.25); }
 .cursed-cover-fx { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
   background: radial-gradient(80% 70% at 50% 45%, transparent 40%, rgba(40,0,0,.75) 100%), linear-gradient(0deg, rgba(255,60,20,.28), transparent 45%);
   box-shadow: inset 0 0 0 1px rgba(255,80,40,.35); animation: cursed-cover 3.4s ease-in-out infinite; }
