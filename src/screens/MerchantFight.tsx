@@ -298,6 +298,7 @@ export default function MerchantFight() {
   const [удар, setУдар] = useState(0); // вспышка торговца при попадании
   const счёт = useRef(0);
   const записано = useRef(false);
+  const [жетонОшибка, setЖетонОшибка] = useState<string | null>(null);
 
   // ушёл посреди прошлого боя — поражение (иначе можно перезаходить, пока не повезёт)
   const проверено = useRef(false);
@@ -315,7 +316,7 @@ export default function MerchantFight() {
     const награда = победа ? наградаСтадии(бой.стадия) : undefined;
     хаптикУведомление(победа ? "success" : "error");
     setTimeout(() => setИтог({ победа, стадия: бой.стадия, награда }), 700);
-    if (победа) записатьПобеду(change, с, награда!, telegramId); else записатьПоражение(change, с);
+    if (победа) записатьПобеду(change, с, награда!, telegramId, (причина) => setЖетонОшибка(причина)); else записатьПоражение(change, с);
   }, [бой?.итог]);
 
   if (!user) return null;
@@ -534,7 +535,7 @@ export default function MerchantFight() {
     if (занято) return;
     setЗанято(true);
     try { await боемНачат(change, с); } finally { setЗанято(false); }
-    записано.current = false; setИтог(null); setСдаться(false);
+    записано.current = false; setИтог(null); setСдаться(false); setЖетонОшибка(null);
     setБой(начатьБой(с.s, колодаИгрока(с)));
     хаптик("heavy");
   };
@@ -669,7 +670,9 @@ export default function MerchantFight() {
                   {итог.награда.бонус
                     ? ТБ.наградаПятая(формат(итог.награда.фишки), Math.round(итог.награда.бонус * 100), итог.награда.минут / 60)
                     : ТБ.награда(формат(итог.награда.фишки))}
-                  {итог.награда.жетон && <div className="mt-1 text-[13px] text-red-200">{ТБ.жетон[итог.награда.жетон]}</div>}
+                  {итог.награда.жетон && (жетонОшибка
+                    ? <div className="mt-1 text-[12px] font-semibold text-orange-300">{ТБ.жетонНеВыдан(жетонОшибка)}</div>
+                    : <div className="mt-1 text-[13px] text-red-200">{ТБ.жетон[итог.награда.жетон]}</div>)}
                 </div>
               )}
               <button className="fight-end mt-4 w-full" onClick={() => { setБой(null); setИтог(null); }}>{ТБ.кЛавке}</button>

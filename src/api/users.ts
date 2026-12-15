@@ -88,7 +88,8 @@ export async function isAdmin(telegramId: number): Promise<boolean> {
   return !!data;
 }
 
-export type КолонкаРекорда = "best_ksuha_run" | "best_match3" | "best_jira_level" | "best_babka_crash" | "best_drift_boss" | "puzzles_solved";
+export type КолонкаРекорда = "best_ksuha_run" | "best_match3" | "best_jira_level" | "best_babka_crash" | "best_drift_boss" | "puzzles_solved"
+  | "best_cursed_ksuha" | "best_cursed_babka" | "best_cursed_drift" | "best_cursed_match3" | "best_cursed_jira" | "best_cursed_puzzle";
 export interface Рекорд { telegram_id: number; nickname: string; значение: number }
 
 /** Глобальный рекорд в игре: кто и сколько (максимум среди всех игроков). */

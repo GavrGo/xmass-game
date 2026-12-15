@@ -56,8 +56,9 @@ export function наградаСтадии(s: number) {
   return { фишки, бонус: пятая ? Н.бонусМиниИгр : 0, минут: Н.бонусМинут, жетон };
 }
 /** Победа: следующая стадия, колода остаётся, фишки — сразу; на каждой 3-й стадии — жетон дуэли (миграция 033). */
-export function записатьПобеду(change: Change, с: СостояниеБоя, н: ReturnType<typeof наградаСтадии>, я?: number | null) {
-  if (н.жетон && я) выдатьЖетон(я, н.жетон).catch((e) => console.warn("жетон дуэли:", e?.message));
+export function записатьПобеду(change: Change, с: СостояниеБоя, н: ReturnType<typeof наградаСтадии>, я?: number | null, жетонНеВыдан?: (причина: string) => void) {
+  // жетон: сервер может отказать (нет миграции 033, чаще раза в 20 минут) — тогда игроку говорим честно, а не «+ жетон»
+  if (н.жетон && я) выдатьЖетон(я, н.жетон).catch((e) => { console.warn("жетон дуэли:", e?.message); жетонНеВыдан?.(String(e?.message ?? e)); });
   return change({ chips: н.фишки }, (u: User) => {
     const a = сЗаписью({ s: с.s + 1, k: с.k, best: Math.max(с.best, с.s) })(u).artifacts;
     return { artifacts: н.бонус ? [...a.filter((x) => !x.startsWith(ПРЕФ_БОНУСА)), ПРЕФ_БОНУСА + JSON.stringify({ t: Math.round(сейчас()), p: н.бонус })] : a };

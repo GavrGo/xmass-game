@@ -7,6 +7,39 @@ import { useGlobalRecord } from "../lib/useGlobalRecord";
 import { Иконка } from "./Icon";
 import Модалка from "./Modal";
 import { useКлассМастерства } from "./MerchantSeal";
+import { useUser } from "../store/UserContext";
+import { КАТЕГОРИИ, категорияИгры, очкиПроклятий } from "../lib/curses";
+import { useСчётчик } from "../lib/juice";
+
+/** Проклятая партия: крупно — сколько очков проклятий принесла, ниже — сколько теперь в каждой категории. */
+function ОчкиПроклятий({ игра, очки }: { игра: string; очки: number }) {
+  const { user } = useUser();
+  const кат = категорияИгры(игра);
+  const к = Т.проклятые.категории[кат];
+  const всего = очкиПроклятий(user);
+  const видно = useСчётчик(очки, { мс: 900, задержка: 150 });
+  return (
+    <div className={`cursed-hero pill-curse-${кат}`}>
+      <div className="cursed-hero-title">{Т.проклятые.итогПодпись}</div>
+      <div className="cursed-hero-main">
+        <span className="cursed-hero-icon">{к.значок}</span>
+        <b>+{Math.round(видно).toLocaleString("ru-RU")}</b>
+      </div>
+      <div className="cursed-hero-name">{к.название}</div>
+      <div className="cursed-hero-cats">
+        {КАТЕГОРИИ.map((c) => {
+          const кк = Т.проклятые.категории[c];
+          return (
+            <span key={c} className={`pill-curse-${c} ${c === кат ? "on" : ""}`}>
+              {кк.значок} {всего[c].toLocaleString("ru-RU")}
+              <small>{кк.название}</small>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 interface Кнопка { подпись: string; onClick: () => void; disabled?: boolean }
 
@@ -28,8 +61,8 @@ interface Props {
   /** Заезд не идёт в рекорды: вместо цифр рекорда показываем прочерки. */
   безРекорда?: boolean;
   шкала?: () => Срез;
-  /** Проклятый забег: сколько очков проклятий принесла партия (подпись и значение). */
-  проклятье?: { подпись: string; значение: string };
+  /** Проклятая партия: очки проклятий выходят на первое место, фишки и мастерство — ниже (рекорды — свои, `best_cursed_*`). */
+  проклятье?: { игра: string; очки: number };
 }
 
 function Строка({ подпись, значение }: { подпись: string; значение: string }) {
@@ -115,31 +148,45 @@ export default function GameResult({
     мастерство.рекордПроц > 0 && { подпись: "Рекорд", значение: `+${мастерство.рекордПроц}%` },
   ].filter(Boolean) as { подпись: string; значение: string }[];
 
+  const фишки = (
+    <div className={`${проклятье ? "mt-3 flex items-center justify-between rounded-2xl bg-white/5 px-4 py-2.5 ring-1 ring-white/10" : "mt-4 flex flex-col items-center"}`}>
+      <span className="text-[11px] uppercase tracking-wider text-white/50">Итого фишек</span>
+      <div className={`${проклятье ? "" : "mt-1"} flex items-center justify-center gap-2`}>
+        <Иконка имя="фишки" размер={проклятье ? 24 : 38} />
+        <span className={`${проклятье ? "text-2xl" : "text-5xl"} font-extrabold leading-none tabular-nums text-brand-yellow`}>{Math.round(итог).toLocaleString("ru-RU")}</span>
+      </div>
+    </div>
+  );
+  const разбивка = (
+    <div className={`${проклятье ? "mt-2 py-1 text-[12px]" : "mt-3 py-2"} rounded-2xl bg-white/5 px-4 text-left ring-1 ring-white/10`}>
+      <Строка подпись="За забег" значение={Math.round(база).toLocaleString("ru-RU")} />
+      {бонусы.map((б) => <Строка key={б.подпись} подпись={б.подпись} значение={б.значение} />)}
+    </div>
+  );
+
   return (
     <Модалка режим="absolute">
       <div className="text-xs font-bold uppercase tracking-widest text-white/50">{заголовок}</div>
 
-      <div className="mt-3 rounded-2xl bg-white/5 px-4 py-2 text-left ring-1 ring-white/10">
-        <Строка подпись="За забег" значение={Math.round(база).toLocaleString("ru-RU")} />
-        {бонусы.map((б) => <Строка key={б.подпись} подпись={б.подпись} значение={б.значение} />)}
-      </div>
-
-      {срез && <ШкалаМастерства срез={срез} игра={мастерство.игра} />}
-
-      <div className="mt-4 flex flex-col items-center">
-        <span className="text-[11px] uppercase tracking-wider text-white/50">Итого фишек</span>
-        <div className="mt-1 flex items-center justify-center gap-2">
-          <Иконка имя="фишки" размер={38} />
-          <span className="text-5xl font-extrabold leading-none tabular-nums text-brand-yellow">{Math.round(итог).toLocaleString("ru-RU")}</span>
-        </div>
-      </div>
-
-      {проклятье && <div className="cursed-result"><span>{проклятье.подпись}</span><b>{проклятье.значение}</b></div>}
+      {проклятье ? (
+        <>
+          <ОчкиПроклятий игра={проклятье.игра} очки={проклятье.очки} />
+          {срез && <ШкалаМастерства срез={срез} игра={мастерство.игра} />}
+          {фишки}
+          {разбивка}
+        </>
+      ) : (
+        <>
+          {разбивка}
+          {срез && <ШкалаМастерства срез={срез} игра={мастерство.игра} />}
+          {фишки}
+        </>
+      )}
 
       <div className="mt-5 grid grid-cols-3 gap-2">
         <Плитка подпись={прогресс.подпись} значение={прогресс.значение} />
         <Плитка подпись={лучшийПодпись} значение={безРекорда ? "—" : формат(лучший)} />
-        <Плитка подпись="Рекорд" значение={безРекорда || !рекорд ? "—" : формат(рекорд.значение)} под={безРекорда ? undefined : рекорд?.nickname} />
+        <Плитка подпись={проклятье ? Т.проклятые.рекордПроклятый : "Рекорд"} значение={безРекорда || !рекорд ? "—" : формат(рекорд.значение)} под={безРекорда ? undefined : рекорд?.nickname} />
       </div>
 
       {ошибка && <p className="mt-3 text-xs text-red-300">{ошибка}</p>}

@@ -17,6 +17,7 @@ import { ПлашкаЗолота } from "../components/GoldenSlot";
 import { ПлашкаУдачи } from "../components/DiceStrip";
 import { хаптик } from "../lib/haptic";
 import { ПлашкаКостей } from "../components/DiceStrip";
+import { ПлашкаБоя } from "../components/CursedTag";
 import { useПроклятыйРежим, проклятыеОткрыты, естьПроклятая } from "../lib/curses";
 import { состояниеБоя } from "../lib/fight";
 
@@ -53,13 +54,15 @@ export default function MiniGames() {
   }, [запертаИгра, окно]);
   if (!user) return null;
 
+  // в проклятом режиме — свои рекорды проклятых игр (миграция 034)
+  const р = (обычный: number | undefined, проклятый: number | undefined) => (проклято ? проклятый : обычный) ?? 0;
   const игры = [
-    { id: "babka", путь: "/games/babka", эмодзи: "👵", название: Т.игры.бабка.название, описание: Т.игры.бабка.описание(БАБКА_КРАШ.награда.старт), рекорд: Т.игры.бабка.рекорд(user.best_babka_crash ?? 0) },
-    { id: "drift", путь: "/games/drift-boss", эмодзи: "🚗", название: Т.игры.дрифтБосс.название, описание: Т.игры.дрифтБосс.описание, рекорд: Т.игры.дрифтБосс.рекорд(user.best_drift_boss ?? 0) },
-    { id: "match3", путь: "/games/match3", эмодзи: "🍬", название: Т.игры.три_в_ряд.название, описание: Т.игры.три_в_ряд.описание(ТРИ_В_РЯД.колонки, ТРИ_В_РЯД.строки), рекорд: Т.игры.три_в_ряд.рекорд(user.best_match3 ?? 0) },
-    { id: "ksuha", путь: "/games/ksuha-run", эмодзи: "🏃‍♀️", название: Т.игры.ksuha.название, описание: Т.игры.ksuha.описание(), рекорд: Т.игры.ksuha.рекорд(user.best_ksuha_run ?? 0) },
-    { id: "jira", путь: "/games/jira", эмодзи: "🔷", название: Т.игры.jira.название, описание: Т.игры.jira.описание(ДЖИРА_ФАЙТ.награды.заДоску, ДЖИРА_ФАЙТ.награды.заУровень), рекорд: Т.игры.jira.рекорд(user.best_jira_level ?? 0) },
-    { id: "puzzle", путь: "/games/puzzle", эмодзи: "🧩", название: Т.игры.пятнашки.название, описание: Т.игры.пятнашки.описание(ПЯТНАШКИ.дзен.награда, ПЯТНАШКИ.наВремя.наградаЗаСборку), рекорд: Т.игры.пятнашки.рекорд(user.puzzles_solved ?? 0) },
+    { id: "babka", путь: "/games/babka", эмодзи: "👵", название: Т.игры.бабка.название, описание: Т.игры.бабка.описание(БАБКА_КРАШ.награда.старт), рекорд: Т.игры.бабка.рекорд(р(user.best_babka_crash, user.best_cursed_babka)) },
+    { id: "drift", путь: "/games/drift-boss", эмодзи: "🚗", название: Т.игры.дрифтБосс.название, описание: Т.игры.дрифтБосс.описание, рекорд: Т.игры.дрифтБосс.рекорд(р(user.best_drift_boss, user.best_cursed_drift)) },
+    { id: "match3", путь: "/games/match3", эмодзи: "🍬", название: Т.игры.три_в_ряд.название, описание: Т.игры.три_в_ряд.описание(ТРИ_В_РЯД.колонки, ТРИ_В_РЯД.строки), рекорд: Т.игры.три_в_ряд.рекорд(р(user.best_match3, user.best_cursed_match3)) },
+    { id: "ksuha", путь: "/games/ksuha-run", эмодзи: "🏃‍♀️", название: Т.игры.ksuha.название, описание: Т.игры.ksuha.описание(), рекорд: Т.игры.ksuha.рекорд(р(user.best_ksuha_run, user.best_cursed_ksuha)) },
+    { id: "jira", путь: "/games/jira", эмодзи: "🔷", название: Т.игры.jira.название, описание: Т.игры.jira.описание(ДЖИРА_ФАЙТ.награды.заДоску, ДЖИРА_ФАЙТ.награды.заУровень), рекорд: Т.игры.jira.рекорд(р(user.best_jira_level, user.best_cursed_jira)) },
+    { id: "puzzle", путь: "/games/puzzle", эмодзи: "🧩", название: Т.игры.пятнашки.название, описание: Т.игры.пятнашки.описание(ПЯТНАШКИ.дзен.награда, ПЯТНАШКИ.наВремя.наградаЗаСборку), рекорд: Т.игры.пятнашки.рекорд(р(user.puzzles_solved, user.best_cursed_puzzle)) },
   ];
 
   return (
@@ -118,11 +121,12 @@ export default function MiniGames() {
                 {держатели.has(и.id) && <ПлашкаРекорда className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</ПлашкаРекорда>}
                 <ПлашкаЗолота className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
                 <ПлашкаУдачи className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
+                <ПлашкаБоя className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
               </div>
             </div>
             <div className="mt-2 text-sm font-bold">{и.название}</div>
             <div className="line-clamp-2 text-[11px] leading-snug text-muted"><Эм>{и.описание}</Эм></div>
-            <div className={`mt-1 text-[11px] font-semibold text-brand-yellow ${рекордыСняты ? "record-dead-text" : ""}`}>{и.рекорд}</div>
+            <div className={`mt-1 text-[11px] font-semibold text-brand-yellow ${рекордыСняты ? "record-dead-text" : ""}`}>{проклято ? "😈 " : ""}{и.рекорд}</div>
             <div className="mt-1.5 flex items-center gap-1.5">
               <div className={`relative h-3 flex-1 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${инф.престиж ? "prestige-track" : ""} ${инф.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
                 <div className={`h-full rounded-full ${инф.престиж ? "prestige-fill" : "bg-gradient-to-r from-sky-400 to-cyan-300"}`} style={{ width: `${(инф.престиж?.прогресс ?? инф.прогресс) * 100}%` }} />

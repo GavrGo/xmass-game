@@ -2,9 +2,10 @@
 // Открываются вместе с престижем — после «Мести торговца» (тест — админка, карточка «Мести торговца», тест престижа).
 // Очки хранятся в users.mastery под ключами `curse:rage` / `curse:shadow` / `curse:life` (база прибавляет, без миграции).
 import { useEffect, useState } from "react";
-import { ПРОКЛЯТЫЕ, ПРЕСТИЖ } from "../config";
+import { ПРОКЛЯТЫЕ } from "../config";
 import { престижОткрыт } from "./events";
 import type { User } from "../types";
+import type { КолонкаРекорда } from "../api/users";
 
 export type Категория = "rage" | "shadow" | "life";
 export const КАТЕГОРИИ: Категория[] = ["rage", "shadow", "life"];
@@ -40,16 +41,29 @@ export function useПроклятыйРежим(): [boolean, (в: boolean) => vo
 /** Эта партия — проклятая (режим включён и у игры есть проклятая версия). */
 export const проклятаяПартия = (игра: string) => проклятыйРежим() && естьПроклятая(игра);
 
+/** Свои рекорды проклятых игр (миграция 034): с обычными не сравниваются. */
+export const КОЛОНКА_ПРОКЛЯТОГО: Record<string, КолонкаРекорда> = {
+  ksuha: "best_cursed_ksuha", babka: "best_cursed_babka", drift: "best_cursed_drift",
+  match3: "best_cursed_match3", jira: "best_cursed_jira", puzzle: "best_cursed_puzzle",
+};
+/** Колонка рекорда партии: проклятая — своя, иначе обычная. */
+export const колонкаРекорда = (игра: string, обычная: КолонкаРекорда, проклято: boolean): КолонкаРекорда =>
+  (проклято ? КОЛОНКА_ПРОКЛЯТОГО[игра] ?? обычная : обычная);
+/** Ошибка записи из-за того, что колонки проклятого рекорда ещё нет (миграция 034 не выполнена). */
+export const нетКолонки = (e: unknown, колонка: string) => String((e as { message?: string })?.message ?? "").includes(колонка);
+
 /** Очки проклятий игрока по категориям. */
 export function очкиПроклятий(u: Pick<User, "mastery"> | null | undefined): Record<Категория, number> {
   const м = (u?.mastery ?? {}) as Record<string, { xp?: number }>;
   return { rage: Math.floor(м[ключОчков("rage")]?.xp ?? 0), shadow: Math.floor(м[ключОчков("shadow")]?.xp ?? 0), life: Math.floor(м[ключОчков("life")]?.xp ?? 0) };
 }
 
-/** Сколько очков проклятий за партию: результат / эталон хорошего забега × очковЗаХорошийЗабег. */
-export function очкиЗаПартию(игра: string, результат: number): number {
-  const эталон = ПРЕСТИЖ.эталон[игра] ?? 1;
-  return Math.max(0, Math.round((результат / эталон) * ПРОКЛЯТЫЕ.очковЗаХорошийЗабег));
+/** Сколько очков проклятий за партию (или её часть — этап, уровень, доску): от базовых фишек
+ *  (без прокачки ЗП, бонусов и потолка, но с множителем режима). Доход мини-игр выровнен по минутам игры,
+ *  поэтому очки во всех проклятых играх фармятся одинаково быстро и растут вместе со сложностью забега. */
+export function очкиЗаПартию(игра: string, фишки: number): number {
+  const к = ПРОКЛЯТЫЕ.очкиЗаФишку * (ПРОКЛЯТЫЕ.множительОчков[игра] ?? 1);
+  return Math.max(0, Math.round(фишки * к));
 }
 /** Для change(…, …, мастерство): прибавка очков в категорию игры. */
 export const прибавкаОчков = (игра: string, очки: number): Record<string, number> => (очки > 0 ? { [ключОчков(категорияИгры(игра))]: очки } : {});

@@ -25,6 +25,13 @@ export interface User {
   best_jira_level: number;
   best_babka_crash: number;
   best_drift_boss: number;
+  // рекорды проклятых мини-игр (миграция 034; без неё колонок нет)
+  best_cursed_ksuha?: number;
+  best_cursed_babka?: number;
+  best_cursed_drift?: number;
+  best_cursed_match3?: number;
+  best_cursed_jira?: number;
+  best_cursed_puzzle?: number;
   banned?: boolean;
   is_bot?: boolean;  // бот (галочка в админке, миграция 029): не в рекордах, статистике, лидерборде и силе
   verified?: boolean; // участник: значок рядом с эмодзи, право на 1–3 места в лидерборде

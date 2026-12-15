@@ -14,6 +14,7 @@ import { Иконка, ИконкаНавыка } from "./Icon";
 import { Т } from "../texts";
 import { ПлашкаЗолота } from "./GoldenSlot";
 import { ПлашкаУдачи } from "./DiceStrip";
+import { ПлашкаБоя } from "./CursedTag";
 
 export interface Сложность { id: string; название: string; подпись?: string; множитель?: number }
 
@@ -147,6 +148,7 @@ export default function GameMenu({
         <div className={`relative flex items-center gap-3 rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 ${рекордыСняты ? "record-dead" : ""}`}>
           {рекордыСняты && <Цепи />}
           <div className="absolute -right-3 -top-3 z-10 flex items-center gap-2">
+            <ПлашкаБоя className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }} />
             <ПлашкаУдачи className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }} />
             <ПлашкаЗолота className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }} />
             {держатель && (

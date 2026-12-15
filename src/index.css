@@ -370,7 +370,7 @@ html, body { overflow-x: hidden; }
 @keyframes golden-plate-flash { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .golden-plate, .golden-plate::after { animation: none; } }
 
-@media (prefers-reduced-motion: reduce) { .dice-plate, .dice-exchange-btn { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dice-plate, .fight-plate, .dice-exchange-btn { animation: none; } }
 .golden-line {
   color: #fef3c7;
   background: linear-gradient(110deg, rgba(180, 83, 9, 0.35), rgba(253, 224, 71, 0.22), rgba(180, 83, 9, 0.35));
@@ -1086,6 +1086,11 @@ html, body { overflow-x: hidden; }
 .dice-plate-bad { background: linear-gradient(110deg, #1a0c08 0%, #4a1d12 50%, #1a0c08 100%); background-size: 240% 100%; color: #ffb09a; border-color: rgba(255,130,100,.7); box-shadow: 0 3px 0 #120604; }
 .dice-line { background: rgba(31,107,62,.3); color: #f6e7c2; box-shadow: inset 0 0 0 1px rgba(240,192,96,.5); }
 .dice-line-bad { background: rgba(74,29,18,.45); color: #ffb09a; }
+/* бонус за 5-ю стадию боя с торговцем (CursedTag.tsx: ПлашкаБоя, СтрокаБоя) */
+.fight-plate { overflow: hidden; white-space: nowrap; color: #ffe8dc; text-shadow: 0 1px 0 rgba(0,0,0,.5);
+  background: linear-gradient(110deg, #3a0606 0%, #8a1a0c 35%, #d2401a 50%, #8a1a0c 65%, #3a0606 100%); background-size: 240% 100%;
+  border: 1px solid #ff8a5a; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 3px 0 #200303, 0 0 10px rgba(255,80,30,.5); animation: golden-plate-shine 3.2s linear infinite; }
+.fight-line { background: rgba(110,14,8,.4); color: #ffd7c8; box-shadow: inset 0 0 0 1px rgba(255,110,70,.5); }
 
 @media (prefers-reduced-motion: reduce) {
   .dice-hand-hint, .dcard-cube,
@@ -1232,6 +1237,21 @@ html, body { overflow-x: hidden; }
 .cursed-result { margin-top: 10px; padding: 8px 12px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px;
   background: rgba(70,6,6,.6); border: 1px solid rgba(255,80,40,.35); color: #ffd7c8; }
 .cursed-result b { font-weight: 900; color: #fff; font-size: 15px; }
+/* итоги проклятой партии: очки проклятий — на первом месте (GameResult.tsx, ОчкиПроклятий) */
+.cursed-hero { position: relative; margin-top: 12px; padding: 12px 12px 10px; border-radius: 18px; overflow: hidden; text-align: center;
+  background: radial-gradient(90% 70% at 50% 30%, color-mix(in srgb, var(--curse) 28%, transparent), transparent 70%), linear-gradient(180deg, rgba(70,8,6,.9), rgba(22,3,3,.92));
+  border: 1px solid color-mix(in srgb, var(--curse) 55%, transparent); box-shadow: 0 0 26px color-mix(in srgb, var(--curse) 30%, transparent), inset 0 0 18px rgba(0,0,0,.5); }
+.cursed-hero-title { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,215,200,.7); }
+.cursed-hero-main { margin-top: 2px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.cursed-hero-icon { font-size: 36px; filter: drop-shadow(0 0 10px var(--curse)); animation: cursed-hero-pulse 1.6s ease-in-out infinite; }
+.cursed-hero-main b { font-size: 46px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px var(--curse), 0 2px 0 rgba(0,0,0,.5); }
+.cursed-hero-name { font-size: 14px; font-weight: 900; color: var(--curse); text-transform: uppercase; letter-spacing: .06em; }
+.cursed-hero-cats { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cursed-hero-cats span { display: flex; flex-direction: column; align-items: center; padding: 5px 4px; border-radius: 10px; font-size: 13px; font-weight: 900; color: #fff;
+  background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); opacity: .7; }
+.cursed-hero-cats span.on { opacity: 1; border-color: var(--curse); box-shadow: 0 0 10px color-mix(in srgb, var(--curse) 40%, transparent); }
+.cursed-hero-cats small { font-size: 9px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: rgba(255,220,205,.6); }
+@keyframes cursed-hero-pulse { 50% { transform: scale(1.12); } }
 
 /* ===== БОЙ С ТОРГОВЦЕМ (src/screens/MerchantFight.tsx) ===== */
 .fight-entry { position: relative; display: flex; align-items: center; gap: 12px; overflow: hidden; padding: 10px 14px 10px 92px; min-height: 76px; border-radius: 18px;
@@ -1473,11 +1493,73 @@ html, body { overflow-x: hidden; }
 /* ===== ПРОКЛЯТЫЕ JIRA И ПЯТНАШКИ ===== */
 .jira-board-cursed { background: #2a1214; box-shadow: 0 0 0 1px rgba(255, 80, 50, 0.45), 0 6px 18px rgba(0, 0, 0, 0.5); }
 .jira-board-cursed span { color: #ffb4a0 !important; }
-.jira-burning { box-shadow: 0 0 0 2px #ff7a2a, 0 0 22px rgba(255, 90, 20, 0.75) !important; animation: jira-burn 0.9s ease-in-out infinite alternate; }
-@keyframes jira-burn { to { box-shadow: 0 0 0 2px #ffb347, 0 0 30px rgba(255, 120, 30, 0.9); } }
-.jira-fire { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(to top, rgba(255, 80, 10, 0.75), rgba(160, 20, 0, 0.35) 55%, rgba(40, 0, 0, 0.25)); }
-.jira-fire span { font-size: 34px; filter: drop-shadow(0 0 8px rgba(255, 110, 20, 0.95)); animation: m3-skull-pulse 0.8s ease-in-out infinite; }
+.jira-board-cursed > * { position: relative; z-index: 1; }
+.jira-board-cursed.jira-picked { outline: 4px solid #FFC400; outline-offset: 0; } /* выбор виден и на горящей доске (свечение огня перебивает ring) */
+/* горящая доска: свечение растёт вместе с огнём (--p 0…1), снизу — языки пламени, сверху — таймер */
+.jira-burning { box-shadow: 0 0 0 2px #ff7a2a, 0 0 calc(14px + 26px * var(--p)) rgba(255, 90, 20, calc(0.5 + 0.45 * var(--p))) !important;
+  animation: jira-burn 0.9s ease-in-out infinite alternate; }
+@keyframes jira-burn { to { box-shadow: 0 0 0 2px #ffb347, 0 0 calc(20px + 30px * var(--p)) rgba(255, 130, 30, 0.95); } }
+.jira-board-cursed > .jira-flames { position: absolute; inset: 0; z-index: 2; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.jira-flames::before { content: ""; position: absolute; inset: auto 0 0 0; height: calc(18% + 80% * var(--p));
+  background: linear-gradient(to top, rgba(255, 120, 20, 0.85), rgba(220, 50, 10, 0.45) 45%, transparent); mix-blend-mode: screen; transition: height 0.2s linear; }
+.jira-flames i { position: absolute; bottom: -10px; width: 30px; height: calc(30px + 120px * var(--p)); border-radius: 50% 50% 35% 35% / 70% 70% 30% 30%;
+  background: radial-gradient(ellipse at 50% 85%, #fff3b0 0%, #ffb020 25%, #ff5a10 55%, rgba(200, 30, 0, 0) 75%);
+  mix-blend-mode: screen; filter: blur(1.5px); transform-origin: 50% 100%; animation: jira-flame 0.7s ease-in-out infinite alternate; }
+.jira-flames i:nth-child(1) { left: -6px; animation-delay: -0.1s; }
+.jira-flames i:nth-child(2) { left: 12px; animation-delay: -0.45s; animation-duration: 0.55s; }
+.jira-flames i:nth-child(3) { left: 28px; animation-delay: -0.25s; height: calc(36px + 140px * var(--p)); }
+.jira-flames i:nth-child(4) { left: 44px; animation-delay: -0.6s; animation-duration: 0.8s; }
+.jira-flames i:nth-child(5) { left: 58px; animation-delay: -0.35s; }
+@keyframes jira-flame { 0% { transform: scale(0.85, 0.8) skewX(4deg); opacity: 0.75; } 100% { transform: scale(1.1, 1.15) skewX(-5deg); opacity: 1; } }
+.jira-board-cursed > .jira-fire-timer { position: absolute; z-index: 3; top: -12px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; white-space: nowrap;
+  font-size: 12px; font-weight: 900; color: #fff; background: #5a0c06; border: 1px solid #ff8a3a; box-shadow: 0 0 10px rgba(255, 90, 20, 0.6); }
+.jira-fire-timer.hot { background: #c0200c; animation: m3-skull-pulse 0.45s ease-in-out infinite; }
+/* ожог на доске — остаётся после огня (--o 0…1) */
+.jira-board-cursed > .jira-scorch { position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none; opacity: var(--o);
+  background: radial-gradient(60% 30% at 30% 100%, rgba(0, 0, 0, 0.85), transparent 70%), radial-gradient(50% 25% at 80% 95%, rgba(10, 2, 0, 0.8), transparent 70%),
+    radial-gradient(40% 18% at 15% 40%, rgba(20, 5, 0, 0.55), transparent 70%), linear-gradient(to top, rgba(30, 8, 2, 0.9), transparent 65%);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.9), inset 0 -2px 6px rgba(255, 90, 20, calc(0.35 * var(--o))); }
+/* обугленная карточка (--u 0…1): тёмные пятна, тлеющие края */
+.jira-char-fx { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: var(--u);
+  background: radial-gradient(40% 50% at 15% 85%, rgba(0, 0, 0, 0.85), transparent 70%), radial-gradient(30% 40% at 90% 20%, rgba(15, 4, 0, 0.75), transparent 70%),
+    radial-gradient(25% 35% at 60% 100%, rgba(10, 3, 0, 0.7), transparent 70%);
+  box-shadow: inset 0 0 calc(2px + 6px * var(--u)) rgba(255, 110, 30, 0.85); }
+.jira-smoke { position: absolute; left: 0; right: 0; top: -4px; height: 0; pointer-events: none; z-index: 4; }
+.jira-smoke i { position: absolute; top: 0; width: 14px; height: 14px; border-radius: 50%; background: rgba(120, 110, 105, 0.55); filter: blur(4px);
+  animation: jira-smoke 1.8s ease-out infinite; }
+.jira-smoke i:nth-child(1) { left: 10%; }
+.jira-smoke i:nth-child(2) { left: 45%; animation-delay: -0.6s; }
+.jira-smoke i:nth-child(3) { left: 75%; animation-delay: -1.2s; }
+@keyframes jira-smoke { 0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translate(6px, -46px) scale(2.2); opacity: 0; } }
+/* огонь потушен: пар и голубая вспышка */
+.jira-doused { animation: jira-douse 1s ease-out; }
+@keyframes jira-douse { 0% { box-shadow: 0 0 0 2px #bfe6ff, 0 0 30px rgba(160, 220, 255, 0.9); } 100% { box-shadow: 0 0 0 1px rgba(255, 80, 50, 0.45), 0 6px 18px rgba(0, 0, 0, 0.5); } }
+.jira-board-cursed > .jira-steam { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.jira-steam i { position: absolute; bottom: 10%; width: 26px; height: 26px; border-radius: 50%; background: rgba(235, 240, 245, 0.75); filter: blur(6px); animation: jira-steam 1s ease-out forwards; }
+.jira-steam i:nth-child(1) { left: 0; } .jira-steam i:nth-child(2) { left: 22px; animation-delay: 0.08s; }
+.jira-steam i:nth-child(3) { left: 44px; animation-delay: 0.15s; } .jira-steam i:nth-child(4) { left: 24px; bottom: 45%; animation-delay: 0.05s; }
+@keyframes jira-steam { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 25% { opacity: 0.9; } 100% { transform: translateY(-90px) scale(2.4); opacity: 0; } }
+/* доска сгорела: чернеет и осыпается */
+.jira-burnt { animation: jira-burnt 1.2s ease-in forwards; }
+@keyframes jira-burnt { 0% { filter: brightness(1.6) saturate(1.4); } 30% { filter: brightness(0.5) sepia(1); transform: translateX(-3px); } 45% { transform: translateX(3px); }
+  100% { filter: brightness(0.15) grayscale(1); transform: translateY(8px) scale(0.94); opacity: 0.55; } }
+/* адский фон проклятой Jira: глубокий и тёмный, двигается медленно — доски остаются главными */
+.jira-hell { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: radial-gradient(130% 70% at 50% 115%, #3a0805 0%, #1a0403 45%, #080101 75%); }
+.jira-hell i { position: absolute; inset: 0; }
+.jira-hell-glow { background: radial-gradient(90% 35% at 50% 105%, rgba(255, 70, 15, 0.38), transparent 70%), radial-gradient(40% 25% at 15% 100%, rgba(255, 90, 20, 0.22), transparent 70%),
+  radial-gradient(40% 22% at 88% 100%, rgba(255, 60, 10, 0.2), transparent 70%); animation: jira-hell-pulse 6s ease-in-out infinite alternate; }
+@keyframes jira-hell-pulse { from { opacity: 0.65; } to { opacity: 1; } }
+.jira-hell-rocks { top: auto !important; height: 34%; background: #060000; opacity: 0.92;
+  clip-path: polygon(0 38%, 7% 22%, 13% 44%, 20% 30%, 27% 52%, 34% 41%, 41% 62%, 50% 55%, 58% 66%, 66% 46%, 73% 58%, 80% 33%, 87% 47%, 93% 20%, 100% 36%, 100% 100%, 0 100%); }
+.jira-hell-rocks::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(255, 80, 20, 0.18), transparent 30%); }
+.jira-hell-embers { background-image: radial-gradient(1.5px 1.5px at 12% 80%, rgba(255, 150, 60, 0.7), transparent), radial-gradient(1px 1px at 33% 65%, rgba(255, 120, 40, 0.6), transparent),
+  radial-gradient(1.5px 1.5px at 57% 90%, rgba(255, 170, 80, 0.6), transparent), radial-gradient(1px 1px at 76% 72%, rgba(255, 110, 30, 0.6), transparent),
+  radial-gradient(1.5px 1.5px at 90% 85%, rgba(255, 140, 50, 0.5), transparent), radial-gradient(1px 1px at 22% 40%, rgba(255, 120, 40, 0.4), transparent),
+  radial-gradient(1px 1px at 66% 30%, rgba(255, 130, 50, 0.35), transparent);
+  background-size: 100% 100%; animation: jira-hell-embers 14s linear infinite; opacity: 0.8; }
+@keyframes jira-hell-embers { from { transform: translateY(10%); opacity: 0; } 15% { opacity: 0.8; } 85% { opacity: 0.6; } to { transform: translateY(-60%); opacity: 0; } }
+.jira-hell-vignette { background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.75)); }
+@media (prefers-reduced-motion: reduce) { .jira-hell *, .jira-flames i, .jira-smoke i { animation: none !important; } }
 .puzzle-cursed { background: #0b0203; box-shadow: 0 0 0 2px rgba(220, 50, 30, 0.65), 0 0 26px rgba(200, 30, 10, 0.35); }
 .puzzle-cursed > div[style*="background-image"] { filter: sepia(0.35) saturate(1.3) hue-rotate(-18deg) brightness(0.9); }
 .puzzle-cursed-hint { filter: sepia(0.35) saturate(1.3) hue-rotate(-18deg) brightness(0.9); }

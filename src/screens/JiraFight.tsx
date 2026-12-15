@@ -12,7 +12,7 @@ import { useUser } from "../store/UserContext";
 import { послеДолга } from "../lib/merchant"; // «Месть торговца»: доля с выигрыша, если игрок на проценте
 import { useMastery, сБонусом } from "../lib/useMastery";
 import { ДЖИРА_ФАЙТ as К, ПРОКЛЯТЫЕ } from "../config";
-import { хаптик } from "../lib/haptic";
+import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { getGlobalRecord, Рекорд } from "../api/users";
 import { глобальныйРекорд } from "../game/records";
 import { бонусВремениСек, бонусЗарплатыПроц } from "../game/effects";
@@ -22,7 +22,7 @@ import {
   сгенерироватьУровень, времяУровня, наградаДжира, доскНаУровне,
 } from "../game/jira";
 import { журнал } from "../lib/activity";
-import { проклятаяПартия, очкиЗаПартию, прибавкаОчков } from "../lib/curses";
+import { проклятаяПартия, очкиЗаПартию, прибавкаОчков, колонкаРекорда, нетКолонки } from "../lib/curses";
 import { ПлашкаПроклятья, строкаПроклятья } from "../components/CursedTag";
 import { useУходы } from "../lib/useLeaves";
 
@@ -30,42 +30,48 @@ type Фаза = "menu" | "playing" | "ending" | "over";
 
 interface Итог {
   база: number;
-  причина: "нет ходов" | "время" | "выход";
+  причина: "нет ходов" | "время" | "выход" | "сгорела";
   уровней: number;
   фишек: number;
   личный: number;
   глобальный: Рекорд | null | "ошибка" | undefined;
-  очкиПроклятий: number; // проклятая Jira: очки ⚔️ Атаки за уровни
+  очкиПроклятий: number; // проклятая Jira: очки ⚔️ Атаки за доски и уровни
 }
 
 const ВЫСОТА_ЗАДАЧИ = 38; // px
 const ШИРИНА_ДОСКИ = 76;  // px
 const мм = (с: number) => `${Math.floor(с / 60)}:${String(с % 60).padStart(2, "0")}`;
 
-// Схематичная задача: цветной прямоугольник с «намёком на текст»
-function Задача({ цвет }: { цвет: string }) {
+// Схематичная задача: цветной прямоугольник с «намёком на текст».
+// уголь 0…1 — проклятье: карточка обуглена (темнеет, края тлеют); дымит — сейчас на горящей доске.
+function Задача({ цвет, уголь = 0, дымит = false }: { цвет: string; уголь?: number; дымит?: boolean }) {
   return (
-    <div className="relative h-full w-full rounded-md shadow-sm" style={{ background: цвет }}>
+    <div className={`relative h-full w-full rounded-md shadow-sm ${уголь > 0 ? "jira-char" : ""}`}
+      style={{ background: цвет, ...(уголь > 0 ? { ["--u" as string]: уголь.toFixed(3), filter: `saturate(${1 - 0.35 * уголь}) brightness(${1 - 0.35 * уголь})` /* цвет эпика должен читаться и у обугленной */ } : {}) }}>
       <div className="absolute left-1.5 top-1.5 h-1.5 w-1/3 rounded-full bg-white/80" />
       <div className="absolute left-1.5 top-4 h-1 w-3/4 rounded bg-white/45" />
       <div className="absolute left-1.5 top-[26px] h-1 w-1/2 rounded bg-white/30" />
       <div className="absolute bottom-1 right-1.5 h-3 w-3 rounded-full bg-white/85" />
+      {уголь > 0 && <div className="jira-char-fx" aria-hidden />}
+      {дымит && уголь > 0.15 && <div className="jira-smoke" aria-hidden><i /><i /><i /></div>}
     </div>
   );
 }
 
-/** Проклятье: на какую доску перекинуть огонь — на незакрытую с задачами, кроме нынешней,
- *  и только так, чтобы без неё оставался ход (иначе игрок застрянет). Нет такой — огня нет. */
-function новыйОгонь(д: Доски, сейчас: number | null): number | null {
-  const можно = д.map((x, i) => i).filter((i) => i !== сейчас && д[i].length > 0 && !завершена(д[i]) && естьХодБезОгня(д, i));
-  return можно.length ? можно[Math.floor(Math.random() * можно.length)] : null;
+/** Проклятье: какую доску поджечь — незакрытую и не пустую, лучше не ту, что только что потушили. */
+function какуюПоджечь(д: Доски, прошлая: number | null): number | null {
+  const можно = д.map((_, i) => i).filter((i) => д[i].length > 0 && !завершена(д[i]));
+  const лучше = можно.filter((i) => i !== прошлая);
+  const из = лучше.length ? лучше : можно;
+  return из.length ? из[Math.floor(Math.random() * из.length)] : null;
 }
-/** Есть ли ход, не трогая горящую доску. */
-function естьХодБезОгня(д: Доски, огонь: number | null) {
-  for (let a = 0; a < д.length; a++)
-    for (let b = 0; b < д.length; b++) if (a !== огонь && b !== огонь && можноПерелить(д, a, b)) return true;
-  return false;
-}
+/** Сколько горит доска на уровне L, мс. */
+const времяОгня = (L: number) => {
+  const О = ПРОКЛЯТЫЕ.jira.огонь;
+  return Math.max(О.минСек, О.сек - О.минусЗаУровень * (L - 1)) * 1000;
+};
+/** Доска спасена: собрана или пустая. */
+const спасена = (д: number[]) => д.length === 0 || завершена(д);
 
 function Всплытие({ children }: { children: ReactNode }) {
   const [видно, setВидно] = useState(false);
@@ -88,11 +94,17 @@ export default function JiraFight() {
   const уходы = useУходы("jira"); // антифрод: выходы из игры посреди партии
 
   const [фаза, setФаза] = useState<Фаза>("menu");
-  const [проклято] = useState(() => проклятаяПартия("jira")); // горящая доска, +цвет, меньше времени; режим выбирают над списком игр
-  const [огонь, setОгонь] = useState<number | null>(null); // проклятье: горящая доска — с неё и на неё нельзя
-  const огоньRef = useRef<number | null>(null);
-  const доОгняRef = useRef(0); // сколько ходов до прыжка огня
-  const поставитьОгонь = (i: number | null) => { огоньRef.current = i; setОгонь(i); доОгняRef.current = ПРОКЛЯТЫЕ.jira.огоньХодов; };
+  const [проклято] = useState(() => проклятаяПартия("jira")); // 6 досок, горящая доска с таймером, адский фон; режим выбирают над списком игр
+  const колонка = колонкаРекорда("jira", "best_jira_level", проклято); // у проклятой — свой рекорд
+  // Проклятье: одна доска горит своим таймером. Не спас — сгорела, проигрыш. Спас — огонь гаснет, ожоги остаются.
+  const огоньRef = useRef<{ i: number; старт: number; длит: number } | null>(null);
+  const следующийОгоньRef = useRef(0);      // когда загорится следующая доска (мс)
+  const прошлыйОгоньRef = useRef<number | null>(null);
+  const угольRef = useRef<number[][]>([]);  // обугленность каждой карточки (едет вместе с карточкой)
+  const ожогRef = useRef<number[]>([]);     // ожог на самой доске
+  const [, setТикОгня] = useState(0);
+  const [потушена, setПотушена] = useState<number | null>(null); // эффект «огонь гаснет»
+  const [сгорела, setСгорела] = useState<number | null>(null);
   const [уровень, setУровень] = useState(1);
   const [доски, setДоски] = useState<Доски>([]);
   const [выбрана, setВыбрана] = useState<number | null>(null);
@@ -132,28 +144,36 @@ export default function JiraFight() {
   };
 
   /** Зачисляем фишки (по очереди, чтобы записи в базу не перепутались). */
-  const начислить = (базовая: number, extra: Partial<User> = {}, прибавка?: Record<string, number>): Promise<boolean> => {
+  const начислить = (базовая: number, extra: Partial<User> = {}): Promise<boolean> => {
     const пт = потолок(базовая, сессия.current.чистых);
     сессия.current.чистых += пт.чистая;
     const сумма = пт.итого;
+    // «За забег» в итогах — без прокачки ЗП (она отдельной строкой), с урезанием потолка
+    const безПотолкаЗП = базовая / (1 + бонусЗарплатыПроц(свежее.current.user ?? { salary_level: 0 }) / 100);
+    const безЗП = безПотолкаЗП * пт.k;
+    // проклятье: очки ⚔️ Атаки — от базовых фишек каждой доски и уровня
+    const очкиП = проклято ? очкиЗаПартию("jira", безПотолкаЗП) : 0;
+    const прибавка = прибавкаОчков("jira", очкиП);
     const задача = очередь.current.then(async () => {
       const { change: изменить } = свежее.current;
       try {
         начислитьМастерство(сумма);
         await изменить(послеДолга({ chips: сумма }), extra, прибавка);
         сессия.current.фишек += сумма;
-        сессия.current.сырых += базовая * пт.k;
+        сессия.current.сырых += безЗП;
+        сессия.current.проклятых += очкиП;
         setФишекСессии(сессия.current.фишек);
         return true;
       } catch (e: any) {
-        if (Object.keys(extra).length && String(e?.message).includes("best_jira_level")) {
+        if (Object.keys(extra).length && нетКолонки(e, колонка)) {
           try {
             начислитьМастерство(сумма);
             await изменить(послеДолга({ chips: сумма }), {}, прибавка);
             сессия.current.фишек += сумма;
-        сессия.current.сырых += базовая * пт.k;
+            сессия.current.сырых += безЗП;
+            сессия.current.проклятых += очкиП;
             setФишекСессии(сессия.current.фишек);
-            предупреждение.current = Т.предупреждения.jira;
+            предупреждение.current = проклято ? Т.предупреждения.проклятый : Т.предупреждения.jira;
             return true;
           } catch { return false; }
         }
@@ -166,9 +186,15 @@ export default function JiraFight() {
 
   /** Новый уровень. */
   const начатьУровень = (L: number) => {
-    const д = сгенерироватьУровень(L, проклято ? ПРОКЛЯТЫЕ.jira.лишнихЦветов : 0);
+    const ПД = ПРОКЛЯТЫЕ.jira;
+    const д = проклято ? сгенерироватьУровень(L, ПД.лишнихЦветов, ПД.стартЦветов, ПД.минПустых) : сгенерироватьУровень(L);
     доскиRef.current = д; setДоски(д);
-    поставитьОгонь(проклято ? новыйОгонь(д, null) : null);
+    // проклятье: новый уровень — новые доски, без огня и ожогов; первая загорится чуть погодя
+    огоньRef.current = null; прошлыйОгоньRef.current = null;
+    угольRef.current = д.map((x) => x.map(() => 0));
+    ожогRef.current = д.map(() => 0);
+    следующийОгоньRef.current = Date.now() + ПД.огонь.первыйЧерезСек * 1000;
+    setПотушена(null); setСгорела(null);
     уровеньRef.current = L; setУровень(L);
     награждённые.current = new Set();
     setВыбрана(null);
@@ -186,7 +212,7 @@ export default function JiraFight() {
     сессия.current = { уровней: 0, фишек: 0, сырых: 0, чистых: 0, проклятых: 0 };
     setФишекСессии(0);
     предупреждение.current = undefined;
-    рекордRef.current = свежее.current.user?.best_jira_level ?? 0;
+    рекордRef.current = свежее.current.user?.[колонка] ?? 0;
     играЗакончена.current = false;
     setИтог(null);
     setНадпись(false);
@@ -205,7 +231,7 @@ export default function JiraFight() {
     if (причина === "выход") setФаза("over");
     else {
       setФаза("ending");
-      setФразаНетХодов(ТЖ.фразыНетХодов[Math.floor(Math.random() * ТЖ.фразыНетХодов.length)]);
+      setФразаНетХодов(причина === "сгорела" ? Т.проклятые.доскаСгорела : ТЖ.фразыНетХодов[Math.floor(Math.random() * ТЖ.фразыНетХодов.length)]);
       setTimeout(() => setНадпись(true), 900);
       setTimeout(() => setФаза("over"), 3300);
     }
@@ -218,7 +244,7 @@ export default function JiraFight() {
       журнал({ вид: "игра", игра: "jira", очки: сессия.current.уровней, фишки: сессия.current.фишек });
     }
     try {
-      const г = await getGlobalRecord("best_jira_level");
+      const г = await getGlobalRecord(колонка);
       const мой = личный();
       const рекордсмен: Рекорд | null =
         г && г.значение >= мой ? г : мой > 0 ? { telegram_id: u.telegram_id, nickname: u.nickname, значение: мой } : null;
@@ -237,9 +263,7 @@ export default function JiraFight() {
     if (новыйРекорд) рекордRef.current = L;
     сессия.current.уровней = L;
     результат(1); // престиж: опыт — пройденные уровни
-    const очкиП = проклято ? очкиЗаПартию("jira", 1) : 0; // проклятье: очки Атаки за каждый уровень
-    сессия.current.проклятых += очкиП;
-    начислить(наградаЗаУровень, новыйРекорд ? { best_jira_level: L } : {}, прибавкаОчков("jira", очкиП));
+    начислить(наградаЗаУровень, новыйРекорд ? { [колонка]: L } : {});
     setВыбрана(null);
     звук.sfx("победа");
     показатьБаннер(ТЖ.баннерУровня(L + 1));
@@ -252,17 +276,25 @@ export default function JiraFight() {
     звук.sfx("ход"); // ← звук переливания
     const рез = перелить(доскиRef.current, a, b);
     доскиRef.current = рез.доски;
-    setДоски(рез.доски);
     if (проклято) {
-      // огонь перекидывается каждые несколько ходов; и сразу — если из-за него не осталось ходов или его доска закрылась
+      // обугленность едет вместе с карточками
+      const у = угольRef.current.map((x) => [...x]);
+      const снято = у[a].splice(у[a].length - рез.перелито, рез.перелито);
+      у[b].push(...снято);
+      угольRef.current = у;
+      // горящая доска собрана или освобождена — огонь гаснет, ожоги остаются
       const о = огоньRef.current;
-      доОгняRef.current--;
-      if (доОгняRef.current <= 0 || (о !== null && (завершена(рез.доски[о]) || !рез.доски[о].length)) || !естьХодБезОгня(рез.доски, о)) {
-        const н = новыйОгонь(рез.доски, о);
-        поставитьОгонь(н);
-        if (н !== null && н !== о) показатьТост(Т.проклятые.огоньПерекинулся);
+      if (о && спасена(рез.доски[о.i])) {
+        огоньRef.current = null;
+        прошлыйОгоньRef.current = о.i;
+        следующийОгоньRef.current = Date.now() + ПРОКЛЯТЫЕ.jira.огонь.паузаСек * 1000;
+        setПотушена(о.i);
+        setTimeout(() => setПотушена((x) => (x === о.i ? null : x)), 1100);
+        показатьТост(Т.проклятые.огоньПотушен);
+        хаптикУведомление("success");
       }
     }
+    setДоски(рез.доски);
     setВыбрана(null);
 
     // Доска собрана — награда (один раз за доску)
@@ -282,13 +314,6 @@ export default function JiraFight() {
   const нажатьДоску = (i: number) => {
     if (фаза !== "playing") return;
     const д = доскиRef.current;
-    if (проклято && i === огоньRef.current) {
-      // горящую доску не взять и не положить на неё
-      setТряска(i);
-      setTimeout(() => setТряска(null), 320);
-      хаптик("heavy");
-      return;
-    }
     const можноВзять = д[i].length > 0 && !завершена(д[i]);
     if (выбрана === null) {
       if (можноВзять) setВыбрана(i);
@@ -313,6 +338,38 @@ export default function JiraFight() {
     return () => clearInterval(t);
   }, [фаза]);
 
+  // Проклятье: огонь. Загорается доска, горит своим таймером (пламя растёт, карточки обугливаются и дымят);
+  // таймер вышел — доска сгорела, партия проиграна.
+  useEffect(() => {
+    if (фаза !== "playing" || !проклято) return;
+    const t = setInterval(() => {
+      const now = Date.now();
+      const д = доскиRef.current;
+      let о = огоньRef.current;
+      if (!о) {
+        if (now < следующийОгоньRef.current) return;
+        const i = какуюПоджечь(д, прошлыйОгоньRef.current);
+        if (i === null) { следующийОгоньRef.current = now + 1000; return; }
+        о = огоньRef.current = { i, старт: now, длит: времяОгня(уровеньRef.current) };
+        показатьТост(Т.проклятые.доскаГорит);
+        хаптик("heavy");
+      }
+      const p = Math.min(1, (now - о.старт) / о.длит);
+      // огонь идёт снизу вверх: нижние карточки обугливаются раньше
+      const у = угольRef.current;
+      const ряд = у[о.i] ?? [];
+      for (let k = 0; k < ряд.length; k++) ряд[k] = Math.max(ряд[k], Math.min(1, p * 1.35 - (k / К.вместимостьДоски) * 0.45));
+      ожогRef.current[о.i] = Math.max(ожогRef.current[о.i] ?? 0, p);
+      setТикОгня((x) => x + 1);
+      if (p >= 1) {
+        setСгорела(о.i);
+        хаптикУведомление("error");
+        завершить("сгорела");
+      }
+    }, 100);
+    return () => clearInterval(t);
+  }, [фаза]);
+
   const выйти = () => {
     if (фаза === "playing") {
       if (!confirm(Т.игры.jira.выходПодтверждение)) return;
@@ -326,7 +383,9 @@ export default function JiraFight() {
   const ТЖ = Т.игры.jira;
 
   return (
-    <div className={`fixed inset-0 z-30 flex flex-col items-center overflow-y-auto px-3 pb-6 pt-3 select-none ${проклято ? "jira-cursed" : ""}`} style={{ background: проклято ? "radial-gradient(120% 80% at 50% 0%, #5a0f0a, #1a0405 60%, #0b0203)" : "linear-gradient(#0747A6, #091E42)", touchAction: "manipulation" }}>
+    <div className={`fixed inset-0 z-30 flex flex-col items-center overflow-y-auto px-3 pb-6 pt-3 select-none ${проклято ? "jira-cursed" : ""}`} style={{ background: проклято ? "#0b0203" : "linear-gradient(#0747A6, #091E42)", touchAction: "manipulation" }}>
+      {/* проклятье: адский фон — глубокий, тёмный, медленный, чтобы не спорил с досками */}
+      {проклято && <div className="jira-hell" aria-hidden><i className="jira-hell-glow" /><i className="jira-hell-rocks" /><i className="jira-hell-embers" /><i className="jira-hell-vignette" /></div>}
       {/* Шапка в стиле Jira */}
       <div className="flex w-full max-w-md items-center justify-between">
         <button onClick={выйти} className="btn btn-secondary !px-3 !py-2 text-sm">{фаза === "playing" ? Т.общее.выйти : Т.общее.назад}</button>
@@ -349,12 +408,17 @@ export default function JiraFight() {
           const готова = завершена(д);
           const выб = выбрана === i;
           const порция = выб ? верхняяПорция(д) : 0;
+          const о = огоньRef.current;
+          const горит = проклято && о?.i === i && фаза === "playing";
+          const p = горит ? Math.min(1, (Date.now() - о!.старт) / о!.длит) : 0;
+          const ожог = проклято ? ожогRef.current[i] ?? 0 : 0;
+          const уголь = проклято ? угольRef.current[i] ?? [] : [];
           return (
             <button
               key={i}
               onClick={() => нажатьДоску(i)}
-              className={`relative rounded-lg ${проклято ? "jira-board-cursed" : "bg-[#EBECF0]"} ${огонь === i ? "jira-burning" : ""} p-1.5 text-left shadow-lg transition ${тряска === i ? "shake" : ""} ${выб ? "ring-4 ring-[#FFC400]" : ""}`}
-              style={{ width: ШИРИНА_ДОСКИ, borderTop: `5px solid ${К.цветаДосок[i % К.цветаДосок.length]}`, opacity: готова ? 0.75 : 1 }}
+              className={`relative rounded-lg ${проклято ? "jira-board-cursed" : "bg-[#EBECF0]"} ${горит ? "jira-burning" : ""} ${потушена === i ? "jira-doused" : ""} ${сгорела === i ? "jira-burnt" : ""} p-1.5 text-left shadow-lg transition ${тряска === i ? "shake" : ""} ${выб ? (проклято ? "jira-picked" : "ring-4 ring-[#FFC400]") : ""}`}
+              style={{ width: ШИРИНА_ДОСКИ, borderTop: `5px solid ${К.цветаДосок[i % К.цветаДосок.length]}`, opacity: готова ? 0.75 : 1, ...(проклято ? { ["--p" as string]: p.toFixed(3), ["--o" as string]: ожог.toFixed(3) } : {}) }}
             >
               <div className="mb-1 flex items-center justify-between">
                 <div className="h-1.5 w-7 rounded bg-[#5E6C84]/60" />
@@ -367,11 +431,18 @@ export default function JiraFight() {
                     className="pop-in"
                     style={{ height: ВЫСОТА_ЗАДАЧИ, transform: k >= д.length - порция ? "translateY(-8px)" : undefined, transition: "transform 0.15s" }}
                   >
-                    <Задача цвет={К.эпики[цвет]} />
+                    <Задача цвет={К.эпики[цвет]} уголь={уголь[k] ?? 0} дымит={горит} />
                   </div>
                 ))}
               </div>
-              {огонь === i && <div className="jira-fire" aria-hidden><span>🔥</span></div>}
+              {проклято && ожог > 0 && <div className="jira-scorch" aria-hidden />}
+              {горит && (
+                <>
+                  <div className="jira-flames" aria-hidden><i /><i /><i /><i /><i /></div>
+                  <div className={`jira-fire-timer ${p > 0.7 ? "hot" : ""}`}>🔥 {Math.max(0, Math.ceil((о!.длит * (1 - p)) / 1000))}</div>
+                </>
+              )}
+              {потушена === i && <div className="jira-steam" aria-hidden><i /><i /><i /><i /></div>}
             </button>
           );
         })}
@@ -399,7 +470,7 @@ export default function JiraFight() {
       {/* ===== МЕНЮ ===== */}
       {фаза === "menu" && (
         <GameMenu
-          колонка="best_jira_level"
+          колонка={колонка}
           название={Т.игры.jira.название}
           мастерство={мастерство}
           onСтарт={старт}
@@ -414,7 +485,7 @@ export default function JiraFight() {
       {фаза === "over" && итог && (
         <Всплытие>
           <GameResult
-          заголовок={итог.причина === "время" ? ТЖ.итог.времяВышло : итог.причина === "нет ходов" ? ТЖ.итог.нетХодов : ТЖ.итог.завершена}
+          заголовок={итог.причина === "время" ? ТЖ.итог.времяВышло : итог.причина === "сгорела" ? Т.проклятые.итогСгорела : итог.причина === "нет ходов" ? ТЖ.итог.нетХодов : ТЖ.итог.завершена}
           база={итог.база}
           прокачкаПроц={бонусЗарплатыПроц({ salary_level: user?.salary_level ?? 0 })}
           мастерство={мастерство} шкала={шкала}
@@ -422,9 +493,9 @@ export default function JiraFight() {
           прогресс={{ подпись: "Уровень", значение: String(итог.уровней) }}
           лучший={итог.личный}
           лучшийПодпись="Лучший ур."
-          колонка="best_jira_level"
+          колонка={колонка}
           форматРекорда={(n) => `Ур. ${n}`}
-          проклятье={строкаПроклятья("jira", итог.очкиПроклятий)}
+          проклятье={строкаПроклятья("jira", итог.очкиПроклятий, проклято)}
           основная={{ подпись: Т.общее.игратьЕщё, onClick: старт }}
           вторичная={{ подпись: Т.общее.кСпискуИгр, onClick: () => navigate("/games") }}
         />
