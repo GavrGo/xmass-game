@@ -1,4 +1,5 @@
 // Проклятые игры: плашка «😈 Проклятый забег» в меню игры и строка очков проклятий для итогов (src/lib/curses.ts).
+import Эм from "./Emoji";
 import type { CSSProperties } from "react";
 import { Т } from "../texts";
 import { категорияИгры } from "../lib/curses";
@@ -12,7 +13,7 @@ export function ПлашкаБоя({ className = "", style }: { className?: stri
   useИвенты(1000); // время бонуса кончается налету
   const п = Math.round(бонусБоя(user) * 100);
   if (п <= 0) return null;
-  return <span className={`fight-plate ${className}`} style={style}>{Т.бой.плашка(п)}</span>;
+  return <span className={`fight-plate ${className}`} style={style}><Эм размер={13}>{Т.бой.плашка(п)}</Эм></span>;
 }
 /** Строка в окне мастерства: «Победа над торговцем: +25% к фишкам, ещё 1 ч 20 мин». */
 export function СтрокаБоя({ className = "" }: { className?: string }) {
@@ -20,7 +21,7 @@ export function СтрокаБоя({ className = "" }: { className?: string }) {
   useИвенты(1000);
   const п = Math.round(бонусБоя(user) * 100);
   if (п <= 0) return null;
-  return <p className={`fight-line ${className}`}>{Т.бой.строкаМастерства(п, Math.ceil(осталосьБонусаБоя(user) / 60_000))}</p>;
+  return <p className={`fight-line ${className}`}><Эм размер={14}>{Т.бой.строкаМастерства(п, Math.ceil(осталосьБонусаБоя(user) / 60_000))}</Эм></p>;
 }
 
 /** Плашка в меню проклятой игры (проп `сверху` у GameMenu). */
@@ -28,8 +29,8 @@ export function ПлашкаПроклятья({ игра }: { игра: string 
   const к = Т.проклятые.категории[категорияИгры(игра)];
   return (
     <div className="cursed-menu-tag mt-3">
-      <b>{Т.проклятые.вМеню}</b>
-      <span>{Т.проклятые.вМенюПодсказка(игра, к.значок, к.название)}</span>
+      <b><Эм>{Т.проклятые.вМеню}</Эм></b>
+      <span><Эм размер={14}>{Т.проклятые.вМенюПодсказка(игра, к.значок, к.название)}</Эм></span>
       <span className="cursed-menu-noskills">{Т.проклятые.безНавыков}</span>
     </div>
   );

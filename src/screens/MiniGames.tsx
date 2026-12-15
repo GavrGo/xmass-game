@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { ИконкаБоя } from "../components/FightIcons";
 import { useUser } from "../store/UserContext";
 import { КСЮХА_РАН, ПЯТНАШКИ, ТРИ_В_РЯД, ДЖИРА_ФАЙТ, БАБКА_КРАШ, АССЕТЫ, МАСТЕРСТВО, ПРОКЛЯТЫЕ } from "../config";
 import { Картинка } from "../components/Icon";
@@ -73,14 +74,14 @@ export default function MiniGames() {
       {проклятыеЕсть && <>
         <div className="cursed-switch mb-2">
           <button className={!проклято ? "on" : ""} onClick={() => { хаптик("light"); setПроклято(false); }}>{Т.проклятые.обычный}</button>
-          <button className={проклято ? "on cursed" : ""} onClick={() => { хаптик("medium"); setПроклято(true); }}>{Т.проклятые.проклятый}</button>
+          <button className={проклято ? "on cursed" : ""} onClick={() => { хаптик("medium"); setПроклято(true); }}><Эм>{Т.проклятые.проклятый}</Эм></button>
         </div>
         {проклято && <>
           <p className="mb-3 text-[11px] leading-snug text-white/50">{Т.проклятые.подсказка}</p>
           <Link to="/games/merchant" className="fight-entry mb-3">
-            <img src={`/assets/characters/${АССЕТЫ.персонажи.обмен}`} alt="" draggable={false} />
+            <img src={ПРОКЛЯТЫЕ.бой.артТорговца} alt="" draggable={false} className="boss-bust" />
             <span className="relative">
-              <b>⚔️ {Т.бой.название}</b>
+              <b><Эм>{`⚔️ ${Т.бой.название}`}</Эм></b>
               <small>{Т.бой.вход(состояниеБоя(user).s)} · {Т.бой.входПодпись}</small>
             </span>
           </Link>
@@ -114,7 +115,7 @@ export default function MiniGames() {
               {скоро && <div className="cursed-soon-tag">{Т.проклятые.скоро}</div>}
               {проклято && !скоро && ПРОКЛЯТЫЕ.категория[и.id] && (
                 <div className={`curse-cat-tag pill-curse-${ПРОКЛЯТЫЕ.категория[и.id]}`}>
-                  {Т.проклятые.категории[ПРОКЛЯТЫЕ.категория[и.id]].значок} {Т.проклятые.категории[ПРОКЛЯТЫЕ.категория[и.id]].название}
+                  <ИконкаБоя вид={ПРОКЛЯТЫЕ.категория[и.id]} размер={13} className="inline-block align-[-2px]" /> {Т.проклятые.категории[ПРОКЛЯТЫЕ.категория[и.id]].название}
                 </div>
               )}
               <div className="absolute right-1.5 top-1.5 flex flex-col items-end gap-1">
@@ -126,7 +127,7 @@ export default function MiniGames() {
             </div>
             <div className="mt-2 text-sm font-bold">{и.название}</div>
             <div className="line-clamp-2 text-[11px] leading-snug text-muted"><Эм>{и.описание}</Эм></div>
-            <div className={`mt-1 text-[11px] font-semibold text-brand-yellow ${рекордыСняты ? "record-dead-text" : ""}`}>{проклято ? "😈 " : ""}{и.рекорд}</div>
+            <div className={`mt-1 text-[11px] font-semibold text-brand-yellow ${рекордыСняты ? "record-dead-text" : ""}`}>{проклято && <ИконкаБоя вид="демон" размер={13} className="mr-1 inline-block align-[-2px]" />}{и.рекорд}</div>
             <div className="mt-1.5 flex items-center gap-1.5">
               <div className={`relative h-3 flex-1 overflow-hidden rounded-full bg-black/50 ring-1 ring-white/10 ${инф.престиж ? "prestige-track" : ""} ${инф.заблокирован ? "opacity-40 grayscale" : ""} ${классМастерства}`}>
                 <div className={`h-full rounded-full ${инф.престиж ? "prestige-fill" : "bg-gradient-to-r from-sky-400 to-cyan-300"}`} style={{ width: `${(инф.престиж?.прогресс ?? инф.прогресс) * 100}%` }} />

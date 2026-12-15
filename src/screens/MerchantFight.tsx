@@ -816,7 +816,7 @@ export default function MerchantFight() {
                       : ТБ.награда(формат(итог.награда.фишки))}</span></li>}
                   {итог.награда.жетон && (жетонОшибка
                     ? <li className="text-orange-300"><i><ИконкаБоя вид="оберег" размер={18} /></i><span>{ТБ.жетонНеВыдан(жетонОшибка)}</span></li>
-                    : <li className="text-red-200"><i><ИконкаБоя вид="урон" размер={18} /></i><span>{ТБ.жетон[итог.награда.жетон]}</span></li>)}
+                    : <li className="text-red-200"><i><ИконкаБоя вид="урон" размер={18} /></i><span><Эм размер={14}>{ТБ.жетон[итог.награда.жетон]}</Эм></span></li>)}
                   {(["свиток", "оберег"] as const).filter((п) => итог.выпало?.[п]).map((п) => (
                     <li key={п} className="text-violet-200"><i><ИконкаБоя вид={п} размер={18} /></i><span>{ТБ.выпал(ТБ.предметы[п])}</span></li>
                   ))}
@@ -878,14 +878,14 @@ export default function MerchantFight() {
         {сбежал && <p className="mt-3 rounded-xl bg-amber-900/50 px-3 py-2 text-xs text-amber-100">{ТБ.откуп.сбежал}</p>}
 
         <button className="fight-boss-card mt-3 w-full text-left" onClick={() => setОкно("впереди")}>
-          <img src={`/assets/characters/${АССЕТЫ.персонажи.обмен}`} alt="" draggable={false} />
+          <img src={ПРОКЛЯТЫЕ.бой.артТорговца} alt="" draggable={false} className="boss-bust" />
           <div className="relative">
             <div className="text-lg font-black">{ТБ.название}</div>
             <div className="flex items-center gap-1 text-sm text-white/70"><ИконкаБоя вид="hp" размер={14} /> {т.hp} · <ИконкаБоя вид="урон" размер={14} /> {Math.round(т.урон)}</div>
             <div className="mt-1 text-[12px] font-bold text-amber-200">
               {н.повтор ? <span className="text-white/55">{Н2.пройдена}</span>
                 : н.бонус ? ТБ.наградаПятая(формат(н.фишки), Math.round(н.бонус * 100), н.минут / 60) : ТБ.награда(формат(н.фишки))}
-              {н.жетон && <span className="block text-red-200">{ТБ.жетон[н.жетон]}</span>}
+              {н.жетон && <span className="block text-red-200"><Эм размер={13}>{ТБ.жетон[н.жетон]}</Эм></span>}
             </div>
             <div className="mt-0.5 text-[11px] text-white/45">{ТБ.лучшая(с.best)}</div>
           </div>
@@ -983,7 +983,7 @@ export default function MerchantFight() {
         </div>
       </div>
       <div className="fight-start">
-        <button className="fight-end w-full" disabled={занято} onClick={вБой}>⚔️ {ТБ.вБой} · {ТБ.стадия(с.s)}</button>
+        <button className="fight-end w-full" disabled={занято} onClick={вБой}><Эм>{`⚔️ ${ТБ.вБой} · ${ТБ.стадия(с.s)}`}</Эм></button>
       </div>
 
       {/* окно «Путь к торговцу»: что ждёт на следующих стадиях; путь заново */}
@@ -993,6 +993,9 @@ export default function MerchantFight() {
             <button className="fpopup-x" onClick={() => setОкно(null)} aria-label={Т.общее.закрыть}>✕</button>
             <div className="text-xl font-black">{Н2.заголовок}</div>
             <p className="mt-1 text-[12px] text-white/60">{Н2.текст}</p>
+            {(с.s > 1 || с.k.length > 0) && (
+              <button className="fpopup-reset fpopup-reset-top" onClick={() => setОкно("заново")}><ИконкаБоя вид="путь" размер={16} /> {Н2.заново}</button>
+            )}
             <ul className="fahead">
               {Array.from({ length: 10 }, (_, k) => с.s + k).map((s) => {
                 const нс = наградаСтадии(s, повторСтадии(с, s));
@@ -1005,7 +1008,7 @@ export default function MerchantFight() {
                       <>
                         <div className="text-amber-200"><Иконка имя="фишки" размер={13} className="align-[-2px]" /> {Н2.фишки(формат(нс.фишки))}</div>
                         {нс.бонус > 0 && <div className="text-amber-200"><ИконкаБоя вид="mix" размер={13} /> {Н2.бонус(Math.round(нс.бонус * 100), нс.минут / 60)}</div>}
-                        {нс.жетон && <div className="text-red-200">{ТБ.жетон[нс.жетон]}</div>}
+                        {нс.жетон && <div className="text-red-200"><Эм размер={13}>{ТБ.жетон[нс.жетон]}</Эм></div>}
                       </>
                     )}
                     {оба && <div className="text-violet-200"><ИконкаБоя вид="свиток" размер={13} /> {Н2.предметы}</div>}
@@ -1014,9 +1017,6 @@ export default function MerchantFight() {
                 );
               })}
             </ul>
-            {(с.s > 1 || с.k.length > 0) && (
-              <button className="fpopup-reset" onClick={() => setОкно("заново")}><ИконкаБоя вид="путь" размер={16} /> {Н2.заново}</button>
-            )}
           </div>
         </div>
       )}

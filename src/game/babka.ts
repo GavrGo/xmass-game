@@ -807,7 +807,7 @@ export class БабкаДвижок {
       if (пр) {
         // оранжевый свет по верхней кромке и внутренний отсвет огня
         ctx.globalCompositeOperation = "lighter";
-        ctx.drawImage(контурСверху(карт, "#ff8a2a", 0.14), -ш / 2, -вы / 2, ш, вы);
+        ctx.drawImage(контурСверху(карт, "#ff8a2a", 0.08), -ш / 2, -вы / 2, ш, вы);
         ctx.globalAlpha *= 0.22;
         ctx.drawImage(перекрас(карт, "#ff6a1a", 1), -ш / 2, -вы / 2, ш, вы);
         ctx.globalCompositeOperation = "source-over";

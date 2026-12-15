@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
+import Эм from "./Emoji";
 import { useUser } from "../store/UserContext";
 import ПолеЧисла from "./NumberInput";
 import { Иконка } from "./Icon";
@@ -374,7 +375,7 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
                       <button onClick={() => setВид("normal")} disabled={занято} className={`duel-kind ${вид === "normal" ? "on" : ""}`}>{ТД.видОбычная}</button>
                       {(["safe", "force"] as ВидЖетона[]).filter((в) => жетоны[в] > 0).map((в) => (
                         <button key={в} onClick={() => { хаптик("light"); setВид(в); }} disabled={занято} className={`duel-kind duel-kind-${в} ${вид === в ? "on" : ""}`}>
-                          {ТД.вид[в]} <span className="opacity-60">{ТД.жетонов(жетоны[в])}</span>
+                          <Эм размер={14}>{ТД.вид[в]}</Эм> <span className="opacity-60">{ТД.жетонов(жетоны[в])}</span>
                         </button>
                       ))}
                     </div>
@@ -412,7 +413,7 @@ export default function DuelModal({ режим, onClose, onChange }: { режи�
               <>
                 <div className="mb-3 text-base font-bold">{ТД.вызывает(соперник.nickname)}</div>
                 {режим.дуэль.kind && режим.дуэль.kind !== "normal" && (
-                  <div className={`duel-kind-tag duel-kind-${режим.дуэль.kind}`}>{ТД.плашкаВида[режим.дуэль.kind]}</div>
+                  <div className={`duel-kind-tag duel-kind-${режим.дуэль.kind}`}><Эм размер={14}>{ТД.плашкаВида[режим.дуэль.kind]}</Эм></div>
                 )}
                 <div className="text-xs text-white/60">{ТД.ставкаВызова}</div>
                 <div className="my-3"><Сумма n={бетСчёт} размер={44} шрифт="text-6xl text-brand-yellow" /></div>

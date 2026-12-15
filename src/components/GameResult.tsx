@@ -1,4 +1,5 @@
 import type { КолонкаРекорда } from "../api/users";
+import { ИконкаБоя } from "./FightIcons";
 import { Т } from "../texts";
 import type { Мастерство, Срез } from "../lib/useMastery";
 import { подсказкаТребования } from "../game/mastery";
@@ -22,7 +23,7 @@ function ОчкиПроклятий({ игра, очки }: { игра: string; 
     <div className={`cursed-hero pill-curse-${кат}`}>
       <div className="cursed-hero-title">{Т.проклятые.итогПодпись}</div>
       <div className="cursed-hero-main">
-        <span className="cursed-hero-icon">{к.значок}</span>
+        <span className="cursed-hero-icon"><ИконкаБоя вид={кат} размер="1em" /></span>
         <b>+{Math.round(видно).toLocaleString("ru-RU")}</b>
       </div>
       <div className="cursed-hero-name">{к.название}</div>
@@ -31,7 +32,7 @@ function ОчкиПроклятий({ игра, очки }: { игра: string; 
           const кк = Т.проклятые.категории[c];
           return (
             <span key={c} className={`pill-curse-${c} ${c === кат ? "on" : ""}`}>
-              {кк.значок} {всего[c].toLocaleString("ru-RU")}
+              <ИконкаБоя вид={c} размер={14} className="mr-0.5 inline-block align-[-2px]" /> {всего[c].toLocaleString("ru-RU")}
               <small>{кк.название}</small>
             </span>
           );

@@ -8,7 +8,7 @@ export type ВидИконки =
   | "урон" | "серия" | "тяжёлая" | "яд" | "броня" | "уклон" | "шипы" | "лечение" | "реген" | "сила" | "слабость"
   | "добор" | "энергия" | "сжечь" | "порча" | "злость" | "замах"
   | "зелье" | "макс" | "свиток" | "оберег" | "hp" | "колода" | "лавка"
-  | "крит" | "оглушение" | "изгнание" | "путь";
+  | "крит" | "оглушение" | "изгнание" | "путь" | "цепь" | "демон";
 
 const К = "#1a0604"; // контур
 const ш = { stroke: К, strokeWidth: 1.6, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
@@ -61,6 +61,10 @@ const ФИГУРЫ: Record<ВидИконки, ReactNode> = {
   rage: <><Клинок поворот={-40} цв="#ffd7c9" /><Клинок поворот={40} цв="#ff9a7a" /></>,
   shadow: <Щит />,
   life: <><Сердце /><Плюс y={11.6} /></>,
+  // жетон «без отказа»: два звена цепи
+  цепь: <><rect x="2.4" y="8.2" width="11" height="7.6" rx="3.8" transform="rotate(-35 7.9 12)" fill="none" stroke={К} strokeWidth={4.4} /><rect x="2.4" y="8.2" width="11" height="7.6" rx="3.8" transform="rotate(-35 7.9 12)" fill="none" stroke="#c9d0dc" strokeWidth={2.2} /><rect x="10.6" y="8.2" width="11" height="7.6" rx="3.8" transform="rotate(-35 16.1 12)" fill="none" stroke={К} strokeWidth={4.4} /><rect x="10.6" y="8.2" width="11" height="7.6" rx="3.8" transform="rotate(-35 16.1 12)" fill="none" stroke="#eef2f8" strokeWidth={2.2} /></>,
+  // проклятый режим: рогатая морда демона
+  демон: <><path d="M4.6 3.2c.2 3 1.2 4.8 3 5.8M19.4 3.2c-.2 3-1.2 4.8-3 5.8" fill="none" stroke={К} strokeWidth={3.6} strokeLinecap="round" /><path d="M4.6 3.2c.2 3 1.2 4.8 3 5.8M19.4 3.2c-.2 3-1.2 4.8-3 5.8" fill="none" stroke="#ffb347" strokeWidth={1.8} strokeLinecap="round" /><path d="M12 6.4c4.6 0 7.6 3 7.6 7.2 0 4.4-3.4 7.4-7.6 7.4s-7.6-3-7.6-7.4c0-4.2 3-7.2 7.6-7.2z" fill="#d8261c" {...ш} /><path d="M7.6 11.6l3 1.4M16.4 11.6l-3 1.4" stroke={К} strokeWidth={1.8} strokeLinecap="round" /><circle cx="9.2" cy="13.4" r="1.1" fill="#ffe08a" /><circle cx="14.8" cy="13.4" r="1.1" fill="#ffe08a" /><path d="M8.6 16.4c1.2 1.4 5.6 1.4 6.8 0" fill="none" stroke={К} strokeWidth={1.6} strokeLinecap="round" /></>,
   mix: <path d="M12 2.2l2.7 6.3 6.8.6-5.2 4.5 1.6 6.7L12 16.7l-5.9 3.6 1.6-6.7-5.2-4.5 6.8-.6z" fill="#ffd34d" {...ш} />,
   // эффекты карт
   урон: <Клинок поворот={35} />,

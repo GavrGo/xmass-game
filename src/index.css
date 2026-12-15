@@ -1349,8 +1349,9 @@ html, body { overflow-x: hidden; }
 
 /* --- торговец: живой (дышит, качается; реакции — Web Animations в MerchantFight.tsx) --- */
 .fboss-zone { position: relative; flex: 1 1 0; min-height: 150px; display: flex; justify-content: center; }
-.fboss-zone .fintent { position: absolute; left: 10px; top: 8%; z-index: 6; align-items: flex-start; max-width: 42%; }
-.fboss-zone .fintent small { text-align: left; }
+/* намерение — по центру, внизу зоны торговца (на уровне пояса), прямо над табличкой с HP */
+.fboss-zone .fintent { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 14px; z-index: 6; align-items: center; max-width: 72%; }
+.fboss-zone .fintent small { text-align: center; }
 .fboss { position: relative; height: 100%; aspect-ratio: 1.1; display: flex; justify-content: center; will-change: transform; }
 .fboss-react, .fboss-idle { position: absolute; inset: 0; display: flex; justify-content: center; transform-origin: 50% 100%; }
 .fboss-idle { animation: fboss-breathe 3.4s ease-in-out infinite; }
@@ -1511,18 +1512,21 @@ html, body { overflow-x: hidden; }
   animation: jira-burn 0.9s ease-in-out infinite alternate; }
 @keyframes jira-burn { to { box-shadow: 0 0 0 2px #ffb347, 0 0 calc(20px + 30px * var(--p)) rgba(255, 130, 30, 0.95); } }
 .jira-board-cursed > .jira-flames { position: absolute; inset: 0; z-index: 2; overflow: hidden; border-radius: inherit; pointer-events: none; }
-/* огонь идёт по боковым стенкам доски, центр свободен — цвет карточек видно */
-.jira-flames::before, .jira-flames::after { content: ""; position: absolute; bottom: 0; width: 22%; height: calc(25% + 75% * var(--p));
-  mix-blend-mode: screen; transition: height 0.2s linear; }
-.jira-flames::before { left: 0; background: linear-gradient(to right, rgba(255, 110, 20, 0.85), rgba(220, 50, 10, 0.25) 60%, transparent), linear-gradient(to top, rgba(255, 140, 30, 0.3), transparent); }
-.jira-flames::after { right: 0; background: linear-gradient(to left, rgba(255, 110, 20, 0.85), rgba(220, 50, 10, 0.25) 60%, transparent), linear-gradient(to top, rgba(255, 140, 30, 0.3), transparent); }
-.jira-flames i { position: absolute; bottom: -8px; width: 16px; height: calc(26px + 110px * var(--p)); border-radius: 50% 50% 35% 35% / 70% 70% 30% 30%;
-  background: radial-gradient(ellipse at 50% 85%, #fff3b0 0%, #ffb020 25%, #ff5a10 55%, rgba(200, 30, 0, 0) 75%);
+/* огонь идёт по боковым стенкам доски, центр свободен — цвет карточек видно; верх зарева растворяется (маска), а не обрезается полосой */
+.jira-flames::before, .jira-flames::after { content: ""; position: absolute; bottom: 0; width: 24%; height: calc(30% + 55% * var(--p));
+  mix-blend-mode: screen; transition: height 0.3s linear; transform-origin: 50% 100%; animation: jira-glow 1.3s ease-in-out infinite alternate;
+  -webkit-mask-image: linear-gradient(to top, #000 35%, rgba(0,0,0,.45) 70%, transparent); mask-image: linear-gradient(to top, #000 35%, rgba(0,0,0,.45) 70%, transparent); }
+.jira-flames::before { left: 0; background: linear-gradient(to right, rgba(255, 110, 20, 0.8), rgba(220, 50, 10, 0.22) 60%, transparent); }
+.jira-flames::after { right: 0; animation-delay: -0.6s; background: linear-gradient(to left, rgba(255, 110, 20, 0.8), rgba(220, 50, 10, 0.22) 60%, transparent); }
+@keyframes jira-glow { 0% { transform: scaleY(0.92); opacity: 0.8; } 100% { transform: scaleY(1.06); opacity: 1; } }
+/* языки пламени: высота в % доски и не выше ~80%, чтобы кончик не упирался в верхний край */
+.jira-flames i { position: absolute; bottom: -6px; width: 18px; height: calc(18% + 55% * var(--p)); border-radius: 50% 50% 35% 35% / 75% 75% 25% 25%;
+  background: radial-gradient(ellipse 50% 60% at 50% 82%, #fff3b0 0%, #ffb020 28%, #ff5a10 58%, rgba(200, 30, 0, 0) 100%);
   mix-blend-mode: screen; filter: blur(1.2px); transform-origin: 50% 100%; animation: jira-flame 0.7s ease-in-out infinite alternate; }
-.jira-flames i:nth-child(1) { left: -5px; animation-delay: -0.1s; }
-.jira-flames i:nth-child(2) { left: 4px; animation-delay: -0.45s; animation-duration: 0.55s; height: calc(18px + 80px * var(--p)); }
-.jira-flames i:nth-child(3) { right: 4px; animation-delay: -0.25s; height: calc(18px + 85px * var(--p)); }
-.jira-flames i:nth-child(4) { right: -5px; animation-delay: -0.6s; animation-duration: 0.8s; }
+.jira-flames i:nth-child(1) { left: -4px; animation-delay: -0.1s; }
+.jira-flames i:nth-child(2) { left: 8px; width: 14px; animation-delay: -0.45s; animation-duration: 0.55s; height: calc(12% + 40% * var(--p)); }
+.jira-flames i:nth-child(3) { right: 8px; width: 14px; animation-delay: -0.25s; height: calc(12% + 42% * var(--p)); }
+.jira-flames i:nth-child(4) { right: -4px; animation-delay: -0.6s; animation-duration: 0.8s; }
 .jira-flames i:nth-child(5) { left: 50%; margin-left: -10px; width: 20px; bottom: -14px; height: calc(10px + 10px * var(--p)); opacity: 0.7; } /* у самого низа, по центру — только угли */
 @keyframes jira-flame { 0% { transform: scale(0.85, 0.8) skewX(4deg); opacity: 0.75; } 100% { transform: scale(1.1, 1.15) skewX(-5deg); opacity: 1; } }
 .jira-board-cursed > .jira-fire-timer { position: absolute; z-index: 3; top: -12px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; white-space: nowrap;
@@ -1700,3 +1704,7 @@ html, body { overflow-x: hidden; }
 .fexile-card { border-radius: 12px; transition: transform .15s, box-shadow .15s; }
 .fexile-card.on { transform: scale(1.05); box-shadow: 0 0 0 2px #c896ff, 0 0 18px rgba(180,110,255,.8); }
 .fover-fixed { position: fixed; z-index: 40; }
+/* плашки торговца (вход в бой в списке мини-игр, карточка торговца в лавке): арт боя 3:2, кадр — по пояс */
+.fight-entry img.boss-bust { left: -71px; top: -3px; bottom: auto; width: 230px; height: auto; filter: drop-shadow(0 0 10px rgba(255,40,20,.55)); }
+.fight-boss-card img.boss-bust { left: -86px; top: -3px; bottom: auto; width: 284px; height: auto; filter: drop-shadow(0 0 12px rgba(255,40,20,.55)); }
+.fpopup-reset.fpopup-reset-top { margin: 10px 0 2px; }
