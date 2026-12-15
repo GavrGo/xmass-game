@@ -7,7 +7,8 @@ export type ВидИконки =
   | "rage" | "shadow" | "life" | "mix"
   | "урон" | "серия" | "тяжёлая" | "яд" | "броня" | "уклон" | "шипы" | "лечение" | "реген" | "сила" | "слабость"
   | "добор" | "энергия" | "сжечь" | "порча" | "злость" | "замах"
-  | "зелье" | "макс" | "свиток" | "оберег" | "hp" | "колода" | "лавка";
+  | "зелье" | "макс" | "свиток" | "оберег" | "hp" | "колода" | "лавка"
+  | "крит" | "оглушение" | "изгнание" | "путь";
 
 const К = "#1a0604"; // контур
 const ш = { stroke: К, strokeWidth: 1.6, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
@@ -89,6 +90,15 @@ const ФИГУРЫ: Record<ВидИконки, ReactNode> = {
   свиток: <><path d="M6 4.4h11.6a2.4 2.4 0 0 1 0 4.8H17v10.4a2.4 2.4 0 0 1-2.4 2.4H5.4a2.4 2.4 0 0 1 0-4.8H6z" fill="#f3dfb0" {...ш} /><path d="M8.6 9.6l5 5M13.6 9.6l-5 5" stroke="#c0200c" strokeWidth={2.2} strokeLinecap="round" /></>,
   оберег: <><path d="M12 1.8v3.4" stroke={К} strokeWidth={2} /><circle cx="12" cy="13.6" r="7.6" fill="#ffd34d" {...ш} /><circle cx="12" cy="13.6" r="4.4" fill="#ff6a3d" {...ш} /><path d="M12 10.8l.9 1.9 2 .2-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.2z" fill="#fff6c0" /></>,
   hp: <Сердце цв="#ff4d6d" />,
+  // крит: прицел-звезда с разлётом
+  крит: <><path d="M12 1.4l2.2 6.6 6.8-.6-5.4 4.6 2.6 6.6L12 14.8l-6.2 3.8 2.6-6.6L3 7.4l6.8.6z" fill="#ffd23a" {...ш} /><circle cx="12" cy="11" r="2.6" fill="#ff3a1a" {...ш} /><path d="M2 21.4l3.4-3M22 21.4l-3.4-3" stroke="#ffd23a" strokeWidth={1.8} strokeLinecap="round" /></>,
+  // оглушение: звёздочки по кругу над головой
+  оглушение: <><ellipse cx="12" cy="13" rx="9.4" ry="4.2" fill="none" stroke={К} strokeWidth={3.4} /><ellipse cx="12" cy="13" rx="9.4" ry="4.2" fill="none" stroke="#bfe6ff" strokeWidth={1.6} strokeDasharray="3 2" />
+    <path d="M5 6.6l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2L2.1 8.8l2-.3z" fill="#ffd23a" {...ш} /><path d="M18.6 8.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="#ffd23a" {...ш} /><path d="M12 14.6l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="#fff6c0" {...ш} /></>,
+  // изгнание: карта, рассыпающаяся в пепел
+  изгнание: <><path d="M4.6 4.2l9.6-1.6 1.4 8.8-5 6.6-5.2.8z" fill="#f3dfb0" {...ш} /><path d="M15.6 11.4l-5 6.6" stroke="#c0200c" strokeWidth={1.6} strokeLinecap="round" /><rect x="15.6" y="13.4" width="2.4" height="2.4" fill="#ff7a2a" stroke={К} strokeWidth={.8} /><rect x="18.8" y="10.4" width="2" height="2" fill="#ffb347" stroke={К} strokeWidth={.8} /><rect x="17.8" y="17.4" width="1.8" height="1.8" fill="#7a3b1c" stroke={К} strokeWidth={.8} /><rect x="20.6" y="14.8" width="1.4" height="1.4" fill="#ff7a2a" /></>,
+  // путь заново: круговая стрелка
+  путь: <><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.2" fill="none" stroke={К} strokeWidth={4.4} strokeLinecap="round" /><path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.2" fill="none" stroke="#ffb347" strokeWidth={2.2} strokeLinecap="round" /><path d="M20.6 2.6v6h-6z" fill="#ff5a1f" {...ш} /></>,
   колода: <Карты />,
   лавка: <><path d="M3.4 9.4l1.4-5.4h14.4l1.4 5.4z" fill="#ff6a3d" {...ш} /><path d="M4.6 9.4h14.8v11H4.6z" fill="#5a1a10" {...ш} /><path d="M9.6 20.4v-6h4.8v6" fill="#ffd34d" {...ш} /></>,
 };

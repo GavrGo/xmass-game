@@ -15,8 +15,10 @@ const ЖИЗНЬ_МС = [650, 1100]; // сколько летит один ку�
 
 interface Кусочек { x: number; y: number; vx: number; vy: number; старт: number; жизнь: number }
 
-export default function CardDust({ id, rect, боком = false, onDone }: {
-  id: ИдБуста;
+export default function CardDust({ id, rect, боком = false, onDone, нарисовать }: {
+  id: ИдБуста | string;
+  /** Своя отрисовка карты (бой с торговцем): рисует в контекст размером w×h (уже с учётом dpr). Без неё — карта-усилитель слота. */
+  нарисовать?: (ctx: CanvasRenderingContext2D, w: number, h: number) => Promise<void>;
   rect: DOMRect;          // где лежала карта на экране
   боком?: boolean;        // карта повёрнута на 90° (верх смотрит вправо), как на полке
   onDone: () => void;
@@ -50,10 +52,10 @@ export default function CardDust({ id, rect, боком = false, onDone }: {
       sx.clip();
       if (img) sx.drawImage(img, -cw / 2, -ch / 2, cw, ch);
       else {
-        sx.fillStyle = ВИД_РЕДКОСТИ[редкость(id)].цвет;
+        sx.fillStyle = ВИД_РЕДКОСТИ[редкость(id as ИдБуста)].цвет;
         sx.globalAlpha = 0.5; sx.fillRect(-cw / 2, -ch / 2, cw, ch); sx.globalAlpha = 1;
         sx.font = `${cw * 0.5}px sans-serif`; sx.textAlign = "center"; sx.textBaseline = "middle";
-        sx.fillText(Т.бусты.карты[id].значок, 0, 0);
+        sx.fillText(Т.бусты.карты[id as ИдБуста].значок, 0, 0);
       }
       sx.restore();
     };
@@ -107,7 +109,8 @@ export default function CardDust({ id, rect, боком = false, onDone }: {
       кадр = requestAnimationFrame(тик);
     };
 
-    const путь = путьАртаКарты(id);
+    if (нарисовать) { нарисовать(sx, снимок.width, снимок.height).catch(() => {}).finally(пуск); return () => { отменено = true; cancelAnimationFrame(кадр); }; }
+    const путь = путьАртаКарты(id as ИдБуста);
     if (путь) {
       const img = new Image();
       img.onload = () => { нарисоватьКарту(img); пуск(); };
