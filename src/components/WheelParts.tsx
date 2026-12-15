@@ -1,3 +1,4 @@
+import { ИконкаЧерепа } from "./Skull";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { КОЛЕСО, ЧЁРНЫЙ_РЫНОК } from "../config";
@@ -23,15 +24,7 @@ export function Череп({ размер }: { размер: number }) {
   if (естьФайл("assets/icons/wheel-skull.png") === true) {
     return <img src="/assets/icons/wheel-skull.png" width={размер} height={размер} alt="" draggable={false} />;
   }
-  return (
-    <svg width={размер} height={размер} viewBox="-12 -10 24 24" aria-hidden>
-      <path d="M-10,2 C-12,-12 12,-12 10,2 L10,6 C10,8 8,9 6,9 L6,12 L-6,12 L-6,9 C-8,9 -10,8 -10,6 Z" fill="#F4F4F5" />
-      <circle cx="-4" cy="0" r="2.8" fill="#1B1B22" />
-      <circle cx="4" cy="0" r="2.8" fill="#1B1B22" />
-      <path d="M0,3 L-1.5,6 L1.5,6 Z" fill="#1B1B22" />
-      <path d="M-3,9 V12 M0,9 V12 M3,9 V12" stroke="#1B1B22" strokeWidth="0.8" />
-    </svg>
-  );
+  return <ИконкаЧерепа размер={размер} кость="#F4F4F5" дыры="#1B1B22" />; // череп игры, как на костях
 }
 
 const Замок = ({ размер }: { размер: number }) => (

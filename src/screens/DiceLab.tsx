@@ -2,6 +2,7 @@
 // Стол — тот же, что в игре костей при включённом 3D (src/lab/diceLab.ts, создатьСтол); выпадение — по весам материала.
 // Маршрут /lab/dice3d (кнопка в админке, вкладка «События»), грузится отдельным куском — игре не прибавляет веса.
 // Сцена и физика — src/lab/diceLab.ts, тексты — Т.стендКубика.
+import { ИконкаЧерепа } from "../components/Skull";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { создатьСтол, МАТЕРИАЛЫ, type Стол, type ТемаСтола } from "../lab/diceLab";
@@ -87,7 +88,7 @@ export default function DiceLab() {
       {итог && (
         <div className="pointer-events-none absolute inset-x-0 text-center" style={{ top: "38%", textShadow: "0 2px 12px #000" }}>
           <div className="text-[44px] font-black leading-none">{итог.reduce((а, б) => а + б, 0)}</div>
-          <div className="mt-1 text-[15px] font-bold opacity-85">{итог.map((n) => (n === 1 ? "💀" : n)).join(" · ")}</div>
+          <div className="mt-1 text-[15px] font-bold opacity-85">{итог.map((n, i) => <span key={i}>{i > 0 && " · "}{n === 1 ? <ИконкаЧерепа размер="1em" /> : n}</span>)}</div>
           {итог.filter((n) => n === 1).length >= 3 && <div className="mt-1 text-[14px] font-black text-red-400">{ТС.крах}</div>}
         </div>
       )}

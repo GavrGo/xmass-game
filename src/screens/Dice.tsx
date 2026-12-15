@@ -10,6 +10,7 @@
 // и выпадает заново. Бросок пишется в базу в момент начала — выйти и перебросить нельзя.
 // 3D-стол (проба, включается в админке на устройстве — костиВ3D): вместо CSS-стола и руки — сцена three.js + cannon-es
 // (src/lab/diceLab.ts, грузится отдельным куском): кости ждут в лотке внизу, бросок считается честной физикой.
+import Эм from "../components/Emoji";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import ОбучениеКостей, { обучениеПройдено } from "../components/DiceOnboarding";
 import { useNavigate } from "react-router-dom";
@@ -709,7 +710,7 @@ export default function Dice() {
           <div className="mt-4 space-y-2.5 text-left">
             {(торговец ? ТР.правилаТекст : ТК.правилаТекст).map((п) => (
               <div key={п.заголовок} className="flex items-start gap-3 rounded-xl bg-black/25 px-3 py-2.5">
-                <span className="text-xl leading-none">{п.значок}</span>
+                <span className="text-xl leading-none"><Эм размер={22}>{п.значок}</Эм></span>
                 <div><div className="text-[13px] font-black">{п.заголовок}</div><div className="mt-0.5 text-[12px] leading-snug text-white/70">{п.текст}</div></div>
               </div>
             ))}

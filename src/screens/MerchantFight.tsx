@@ -14,7 +14,11 @@ import { useNoSwipes } from "../lib/useNoSwipes";
 import { проклятыеОткрыты, очкиПроклятий, КАТЕГОРИИ } from "../lib/curses";
 import {
   состояниеБоя, колодаИгрока, купитьКарту, вернутьКарту, боемНачат, записатьПоражение, записатьПобеду, наградаСтадии, type СостояниеБоя,
+  базовыеИгрока, максHP, текущееHP, энергияИгрока, входВБой, ЗЕЛЬЯ, ценаЗелья, хватаетНа, купитьЗелье, выпалоПредметов, изгнатьКарту,
+  ценаОткупа, откупиться, type Зелье,
 } from "../lib/fight";
+import { ИконкаБоя, type ВидИконки } from "../components/FightIcons";
+import Эм from "../components/Emoji";
 import {
   карта, категорииКарты, базовые, вЛавке, ценаКарты, хватает, начатьБой, сыграть, конецХода, можноСыграть, торговецСтадии,
   уронТорговца, уронКарты, ПОРЧА, type Бой, type Намерение, type Очки,
@@ -22,7 +26,9 @@ import {
 
 const ТБ = Т.бой;
 const формат = (n: number) => n.toLocaleString("ru-RU");
-const ВКЛАДКИ = ["rage", "shadow", "life", "mix"] as const;
+const ВКЛАДКИ = ["rage", "shadow", "life", "mix", "potions"] as const;
+const ИКОНКА_ВКЛАДКИ: Record<string, ВидИконки> = { rage: "rage", shadow: "shadow", life: "life", mix: "mix", potions: "зелье" };
+const ИКОНКА_ЗЕЛЬЯ: Record<Зелье, ВидИконки> = { лечение: "зелье", ярость: "сила", закалка: "броня", здоровье: "макс", ход: "энергия" };
 type Вкладка = (typeof ВКЛАДКИ)[number];
 
 /** Класс цвета карты по категории. */
@@ -50,22 +56,22 @@ function описание(id: string, б?: Бой): string[] {
   return р;
 }
 
-/** Эффекты карты значками с числом — коротко, для руки и лавки (полный текст — по долгому тапу). */
-function значки(id: string, б?: Бой): { з: string; т: string }[] {
-  if (id === ПОРЧА) return [{ з: "🗑", т: "" }];
-  const к = карта(id), р: { з: string; т: string }[] = [];
-  if (к.урон) р.push({ з: "⚔️", т: `${б ? уронКарты(б, к.урон) : к.урон}${(к.ударов ?? 1) > 1 ? `×${к.ударов}` : ""}` });
-  if (к.яд) р.push({ з: "☠️", т: `${к.яд}` });
-  if (к.броня) р.push({ з: "🛡", т: `${к.броня}` });
-  if (к.уклон) р.push({ з: "💨", т: `${к.уклон}` });
-  if (к.шипы) р.push({ з: "🌵", т: `${к.шипы}` });
-  if (к.лечение) р.push({ з: "💚", т: `+${к.лечение}` });
-  if (к.реген) р.push({ з: "♻️", т: `+${к.реген}` });
-  if (к.сила) р.push({ з: "💪", т: `+${к.сила}` });
-  if (к.слабость) р.push({ з: "🔻", т: `${к.слабость}` });
-  if (к.добор) р.push({ з: "🃏", т: `+${к.добор}` });
-  if (к.энергия) р.push({ з: "⚡", т: `+${к.энергия}` });
-  if (к.сжечь) р.push({ з: "🔥", т: "" });
+/** Эффекты карты значками с числом — коротко, для руки и лавки (полный текст — по долгому тапу). Иконки — FightIcons.tsx. */
+function значки(id: string, б?: Бой): { в: ВидИконки; т: string }[] {
+  if (id === ПОРЧА) return [{ в: "порча", т: "" }];
+  const к = карта(id), р: { в: ВидИконки; т: string }[] = [];
+  if (к.урон) р.push({ в: (к.ударов ?? 1) > 1 ? "серия" : "урон", т: `${б ? уронКарты(б, к.урон) : к.урон}${(к.ударов ?? 1) > 1 ? `×${к.ударов}` : ""}` });
+  if (к.яд) р.push({ в: "яд", т: `${к.яд}` });
+  if (к.броня) р.push({ в: "броня", т: `${к.броня}` });
+  if (к.уклон) р.push({ в: "уклон", т: `${к.уклон}` });
+  if (к.шипы) р.push({ в: "шипы", т: `${к.шипы}` });
+  if (к.лечение) р.push({ в: "лечение", т: `+${к.лечение}` });
+  if (к.реген) р.push({ в: "реген", т: `+${к.реген}` });
+  if (к.сила) р.push({ в: "сила", т: `+${к.сила}` });
+  if (к.слабость) р.push({ в: "слабость", т: `${к.слабость}` });
+  if (к.добор) р.push({ в: "добор", т: `+${к.добор}` });
+  if (к.энергия) р.push({ в: "энергия", т: `+${к.энергия}` });
+  if (к.сжечь) р.push({ в: "сжечь", т: "" });
   return р;
 }
 
@@ -90,11 +96,11 @@ function Карта({ id, б, w = 108, тусклая, onClick, низ }: { id: 
       className={`fcard ${цветКарты(id)} ${тусклая ? "dim" : ""}`} style={{ ["--w" as string]: `${w}px`, width: w }}>
       <span className="fcard-en">{к.эн}</span>
       <span className="fcard-art">
-        <Картинка путь={`${АССЕТЫ.папки.бой}card-${id}.webp`} fallback={<span className="fcard-art-alt">{кат.map((к) => Т.проклятые.категории[к].значок).join("") || "🗑"}</span>} className="h-full w-full object-cover" />
-        {кат.length > 0 && <span className="fcard-cat">{кат.map((к) => <i key={к}>{Т.проклятые.категории[к].значок}</i>)}</span>}
+        <Картинка путь={`${АССЕТЫ.папки.бой}card-${id}.webp`} fallback={<span className="fcard-art-alt">{кат.length ? кат.map((к) => <ИконкаБоя key={к} вид={к} размер="34%" />) : <ИконкаБоя вид="порча" размер="40%" />}</span>} className="h-full w-full object-cover" />
+        {кат.length > 0 && <span className="fcard-cat">{кат.map((к) => <i key={к}><ИконкаБоя вид={к} размер="100%" /></i>)}</span>}
       </span>
       <span className="fcard-name" style={{ fontSize: Math.max(8, w * 0.105 * Math.min(1, 9.5 / Math.max(...(ТБ.карты[id] ?? id).split(" ").map((с) => с.length)))) }}>{ТБ.карты[id] ?? id}</span>
-      <span className="fcard-fx">{значки(id, б).map((з, i) => <span key={i} className="fcard-chip"><i>{з.з}</i>{з.т}</span>)}</span>
+      <span className="fcard-fx">{значки(id, б).map((з, i) => <span key={i} className="fcard-chip"><i><ИконкаБоя вид={з.в} размер="100%" /></i>{з.т}</span>)}</span>
       {низ}
     </button>
   );
@@ -116,11 +122,11 @@ function ПодробноКарты() {
   );
 }
 
-function Цена({ id, очки }: { id: string; очки: Очки }) {
+function Цена({ id, очки, цена }: { id?: string; очки: Очки; цена?: Partial<Очки> }) {
   return (
     <span className="fcard-price">
-      {Object.entries(ценаКарты(id)).map(([кт, n]) => (
-        <span key={кт} className={очки[кт as keyof Очки] >= (n ?? 0) ? "" : "no"}>{Т.проклятые.категории[кт as "rage"].значок}{n}</span>
+      {Object.entries(цена ?? ценаКарты(id!)).map(([кт, n]) => (
+        <span key={кт} className={очки[кт as keyof Очки] >= (n ?? 0) ? "" : "no"}><ИконкаБоя вид={кт as "rage"} размер={12} />{n}</span>
       ))}
     </span>
   );
@@ -132,25 +138,25 @@ function Полоса({ hp, max, броня, класс }: { hp: number; max: nu
       <div className="fbar-ghost" style={{ width: `${(hp / max) * 100}%` }} />
       <div className="fbar-fill" style={{ width: `${(hp / max) * 100}%` }} />
       <span className="fbar-text">{hp} / {max}</span>
-      {броня > 0 && <span className="fbar-armor">🛡 {броня}</span>}
+      {броня > 0 && <span className="fbar-armor"><ИконкаБоя вид="броня" размер={12} /> {броня}</span>}
     </div>
   );
 }
 
 function НамерениеВид({ н, б }: { н: Намерение; б: Бой }) {
   const Н = ТБ.намерения;
-  let значок = "⚔️", текст = "";
-  if (н.вид === "атака") { значок = н.ударов > 1 ? "🗡️" : "⚔️"; текст = Н.атака(уронТорговца(б, н.урон), н.ударов); }
-  if (н.вид === "тяжёлая") { значок = "💥"; текст = String(уронТорговца(б, н.урон)); }
-  if (н.вид === "атакаБроня") { значок = "⚔️🛡"; текст = `${уронТорговца(б, н.урон)} · ${н.n}`; }
-  if (н.вид === "броня") { значок = "🛡"; текст = String(н.n); }
-  if (н.вид === "лечение") { значок = "💚"; текст = `+${н.n}`; }
-  if (н.вид === "сила") { значок = "😠"; текст = `+${н.n}`; }
-  if (н.вид === "замах") { значок = "⏳"; текст = Н.замах; }
-  if (н.вид === "порча") { значок = "🃏"; текст = `${Н.порча} ×${н.n}`; }
+  let значок: ВидИконки[] = ["урон"], текст = "";
+  if (н.вид === "атака") { значок = [н.ударов > 1 ? "серия" : "урон"]; текст = Н.атака(уронТорговца(б, н.урон), н.ударов); }
+  if (н.вид === "тяжёлая") { значок = ["тяжёлая"]; текст = String(уронТорговца(б, н.урон)); }
+  if (н.вид === "атакаБроня") { значок = ["урон", "броня"]; текст = `${уронТорговца(б, н.урон)} · ${н.n}`; }
+  if (н.вид === "броня") { значок = ["броня"]; текст = String(н.n); }
+  if (н.вид === "лечение") { значок = ["лечение"]; текст = `+${н.n}`; }
+  if (н.вид === "сила") { значок = ["злость"]; текст = `+${н.n}`; }
+  if (н.вид === "замах") { значок = ["замах"]; текст = Н.замах; }
+  if (н.вид === "порча") { значок = ["порча"]; текст = `${Н.порча} ×${н.n}`; }
   return (
     <div className={`fintent fi-${н.вид}`}>
-      <span className="fintent-ico">{значок}</span><b>{текст}</b>
+      <span className="fintent-ico">{значок.map((в) => <ИконкаБоя key={в} вид={в} размер={22} />)}</span><b>{текст}</b>
       <small>{ТБ.подсказкиНамерений[н.вид]}</small>
     </div>
   );
@@ -272,7 +278,11 @@ export default function MerchantFight() {
   const с = состояниеБоя(user);
   const очки = очкиПроклятий(user) as Очки;
   const [бой, setБой] = useState<Бой | null>(null);
-  const [итог, setИтог] = useState<null | { победа: boolean; стадия: number; награда?: ReturnType<typeof наградаСтадии> }>(null);
+  const [итог, setИтог] = useState<null | {
+    победа: boolean; стадия: number; награда?: ReturnType<typeof наградаСтадии>;
+    hp?: number; выпало?: { свиток: number; оберег: number }; откуп?: boolean;
+  }>(null);
+  const [сбежал, setСбежал] = useState(false);
   const [вкладка, setВкладка] = useState<Вкладка>("rage");
   const [ждём, setЖдём] = useState(false);
   const [цифры, setЦифры] = useState<Цифра[]>([]);
@@ -315,8 +325,17 @@ export default function MerchantFight() {
     const победа = бой.итог === "победа";
     const награда = победа ? наградаСтадии(бой.стадия) : undefined;
     хаптикУведомление(победа ? "success" : "error");
-    setTimeout(() => setИтог({ победа, стадия: бой.стадия, награда }), 700);
-    if (победа) записатьПобеду(change, с, награда!, telegramId, (причина) => setЖетонОшибка(причина)); else записатьПоражение(change, с);
+    if (победа) {
+      // рогалик: здоровье восстанавливается наполовину от потерянного, с торговца могут выпасть предметы
+      const выпало = выпалоПредметов(бой.стадия);
+      const max = бой.игрок.max, было = Math.max(1, бой.игрок.hp);
+      const hp = Math.min(max, было + Math.ceil((max - было) * ПРОКЛЯТЫЕ.бой.восстановление));
+      setTimeout(() => setИтог({ победа, стадия: бой.стадия, награда, hp, выпало }), 700);
+      записатьПобеду(change, с, награда!, telegramId, (причина) => setЖетонОшибка(причина), бой.игрок.hp, выпало);
+    } else if (бой.игрок.hp <= 0) {
+      // здоровье кончилось — можно откупиться (колода цела, 1 HP); пока не выбрал — ничего не пишем (ушёл — поражение, флаг b)
+      setTimeout(() => setИтог({ победа, стадия: бой.стадия, откуп: true }), 700);
+    } else записатьПоражение(change, с); // сдался
   }, [бой?.итог]);
 
   if (!user) return null;
@@ -536,7 +555,8 @@ export default function MerchantFight() {
     setЗанято(true);
     try { await боемНачат(change, с); } finally { setЗанято(false); }
     записано.current = false; setИтог(null); setСдаться(false); setЖетонОшибка(null);
-    setБой(начатьБой(с.s, колодаИгрока(с)));
+    setБой(начатьБой(с.s, колодаИгрока(с), входВБой(с))); // рогалик: здоровье, энергия и бусты из лавки
+    setСбежал(false);
     хаптик("heavy");
   };
   const купить = async (id: string) => {
@@ -544,6 +564,26 @@ export default function MerchantFight() {
     if (с.k.length >= ПРОКЛЯТЫЕ.бой.максКупленных || !хватает(очки, id)) { хаптик("light"); return; }
     setЗанято(true); хаптик("medium");
     try { await купитьКарту(change, с, id); } finally { setЗанято(false); }
+  };
+  const зелье = async (з: Зелье) => {
+    if (занято) return;
+    if (!хватаетНа(очки, ценаЗелья(с, з))) { хаптик("light"); return; }
+    setЗанято(true); хаптик("medium");
+    try { await купитьЗелье(change, с, з); } finally { setЗанято(false); }
+  };
+  const изгнать = async (что: { база: string } | { купленная: number }) => {
+    if (занято) return;
+    setЗанято(true); хаптик("heavy");
+    try { await изгнатьКарту(change, с, что); } finally { setЗанято(false); }
+  };
+  const откуп = async (чем: "хэпэшки" | "оберег" | "нет") => {
+    if (занято) return;
+    setЗанято(true);
+    try {
+      if (чем === "нет") await записатьПоражение(change, с);
+      else { await откупиться(change, с, чем); setСбежал(true); хаптикУведомление("success"); }
+    } finally { setЗанято(false); }
+    setБой(null); setИтог(null);
   };
   const вернуть = async (i: number) => {
     if (занято || !с.v) return;
@@ -581,8 +621,13 @@ export default function MerchantFight() {
               <div className="fboss-aura" />
               <div ref={реакцияRef} className="fboss-react">
                 <div className="fboss-idle">
-                  <img ref={торгImgRef} src={ПРОКЛЯТЫЕ.бой.артТорговца} alt="" draggable={false} className="fboss-img"
-                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = `/assets/characters/${АССЕТЫ.персонажи.обмен}`; }} />
+                  <div className="fboss-body">
+                    <img ref={торгImgRef} src={ПРОКЛЯТЫЕ.бой.артТорговца} alt="" draggable={false} className="fboss-img"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = `/assets/characters/${АССЕТЫ.персонажи.обмен}`; }} />
+                    {/* горящие глаза демона — по месту глаз на арте art-angry-merchant.webp */}
+                    <i className="fboss-eye" style={{ left: "47.9%", top: "20.1%" }} aria-hidden />
+                    <i className="fboss-eye" style={{ left: "52.6%", top: "19.8%", animationDelay: "-.37s" }} aria-hidden />
+                  </div>
                 </div>
               </div>
               <div className="fboss-shield" />
@@ -596,9 +641,9 @@ export default function MerchantFight() {
             <div className="fplate-top"><b>{ТБ.имяТорговца}</b><span>{ТБ.стадия(бой.стадия)}</span></div>
             <Полоса hp={т.hp} max={т.max} броня={т.броня} класс="enemy" />
             <div className="fstatus">
-              {т.яд > 0 && <span className="st-yad">☠ {ТБ.статусы.яд} {т.яд}</span>}
-              {т.сила > 0 && <span className="st-sila">😠 {ТБ.статусы.сила} {т.сила}</span>}
-              {т.слабость > 0 && <span className="st-slab">🌀 {ТБ.статусы.слабость} {т.слабость}</span>}
+              {т.яд > 0 && <span className="st-yad"><ИконкаБоя вид="яд" размер={13} /> {ТБ.статусы.яд} {т.яд}</span>}
+              {т.сила > 0 && <span className="st-sila"><ИконкаБоя вид="злость" размер={13} /> {ТБ.статусы.сила} {т.сила}</span>}
+              {т.слабость > 0 && <span className="st-slab"><ИконкаБоя вид="слабость" размер={13} /> {ТБ.статусы.слабость} {т.слабость}</span>}
             </div>
           </div>
 
@@ -638,7 +683,7 @@ export default function MerchantFight() {
             {цифры.filter((ц) => ц.кто === "игрок").map((ц, k) => <span key={ц.id} className={`ffloat ${ц.класс}`} style={{ left: `${40 + ((k * 23) % 30)}%`, top: -24 }}>{ц.текст}</span>)}
             <div className="flex flex-col items-start gap-2">
               <div className={`forb ${бой.энергия ? "" : "empty"}`} title={ТБ.энергия}>
-                <b>{бой.энергия}</b><small>/{ПРОКЛЯТЫЕ.бой.энергия}</small>
+                <b>{бой.энергия}</b><small>/{бой.энергияХода}</small>
               </div>
               <div ref={колодаRef} className="fpile" title={ТБ.добор(бой.добор.length)}><span /><b>{бой.добор.length}</b></div>
             </div>
@@ -646,10 +691,11 @@ export default function MerchantFight() {
               <div className="fhud-name">{ТБ.ты}</div>
               <Полоса hp={и.hp} max={и.max} броня={и.броня} класс="me" />
               <div className="fstatus fstatus-left">
-                {и.уклон > 0 && <span className="st-uklon">💨 {и.уклон}</span>}
-                {и.шипы > 0 && <span className="st-ship">🌵 {и.шипы}</span>}
-                {и.сила > 0 && <span className="st-sila">💪 {и.сила}</span>}
-                {и.реген.ходов > 0 && <span className="st-regen">💚 {и.реген.n}×{и.реген.ходов}</span>}
+                {и.уклон > 0 && <span className="st-uklon"><ИконкаБоя вид="уклон" размер={13} /> {и.уклон}</span>}
+                {и.шипы > 0 && <span className="st-ship"><ИконкаБоя вид="шипы" размер={13} /> {и.шипы}</span>}
+                {и.сила > 0 && <span className="st-sila"><ИконкаБоя вид="сила" размер={13} /> {и.сила}</span>}
+                {бой.броняХода > 0 && <span className="st-ship"><ИконкаБоя вид="броня" размер={13} /> +{бой.броняХода}/ход</span>}
+                {и.реген.ходов > 0 && <span className="st-regen"><ИконкаБоя вид="реген" размер={13} /> {и.реген.n}×{и.реген.ходов}</span>}
               </div>
             </div>
             <div className="flex flex-col items-end gap-2">
@@ -660,7 +706,27 @@ export default function MerchantFight() {
         </div>
         <div ref={сценаRef} className="fhand-stage" aria-hidden />
 
-        {итог && (
+        {итог?.откуп && (() => {
+          const цена = ценаОткупа(итог.стадия), хватит = (user.hearts ?? 0) >= цена, ТО = ТБ.откуп;
+          return (
+            <div className="fight-over">
+              <div className="fight-over-card lose">
+                <div className="text-2xl font-black">{ТО.заголовок}</div>
+                <p className="mt-1 text-sm text-white/70">{ТО.текст}</p>
+                <button className="fight-end mt-4 w-full" disabled={занято || !хватит} onClick={() => откуп("хэпэшки")}>
+                  <Эм>{хватит ? ТО.хэпэшки(цена) : ТО.мало(цена)}</Эм>
+                </button>
+                {(с.ob ?? 0) > 0 && (
+                  <button className="fight-end fight-amulet mt-2 w-full" disabled={занято} onClick={() => откуп("оберег")}>
+                    <ИконкаБоя вид="оберег" размер={18} /> {ТО.оберег(с.ob ?? 0)}
+                  </button>
+                )}
+                <button className="mt-3 w-full text-[13px] font-bold text-white/55 underline" disabled={занято} onClick={() => откуп("нет")}>{ТО.нет}</button>
+              </div>
+            </div>
+          );
+        })()}
+        {итог && !итог.откуп && (
           <div className="fight-over">
             <div className={`fight-over-card ${итог.победа ? "win" : "lose"}`}>
               <div className="text-2xl font-black">{итог.победа ? ТБ.победа : ТБ.поражение}</div>
@@ -673,6 +739,10 @@ export default function MerchantFight() {
                   {итог.награда.жетон && (жетонОшибка
                     ? <div className="mt-1 text-[12px] font-semibold text-orange-300">{ТБ.жетонНеВыдан(жетонОшибка)}</div>
                     : <div className="mt-1 text-[13px] text-red-200">{ТБ.жетон[итог.награда.жетон]}</div>)}
+                  {(["свиток", "оберег"] as const).filter((п) => итог.выпало?.[п]).map((п) => (
+                    <div key={п} className="mt-1 flex items-center justify-center gap-1.5 text-[13px] text-violet-200"><ИконкаБоя вид={п} размер={18} />{ТБ.выпал(ТБ.предметы[п])}</div>
+                  ))}
+                  {итог.hp !== undefined && <div className="mt-1 flex items-center justify-center gap-1.5 text-[12px] font-semibold text-rose-200"><ИконкаБоя вид="hp" размер={14} />{ТБ.восстановлено(итог.hp, итог.награда ? бой.игрок.max : 0)}</div>}
                 </div>
               )}
               <button className="fight-end mt-4 w-full" onClick={() => { setБой(null); setИтог(null); }}>{ТБ.кЛавке}</button>
@@ -686,11 +756,12 @@ export default function MerchantFight() {
   // ===== ЛАВКА =====
   const т = торговецСтадии(с.s);
   const н = наградаСтадии(с.s);
-  const товары = вЛавке().filter((id) => {
+  const товары = вкладка === "potions" ? [] : вЛавке().filter((id) => {
     const к = категорииКарты(карта(id));
     return вкладка === "mix" ? к.length > 1 : к.length === 1 && к[0] === вкладка;
   }).sort((a, b) => карта(a).цена - карта(b).цена);
   const полна = с.k.length >= ПРОКЛЯТЫЕ.бой.максКупленных;
+  const можноИзгнать = (с.sv ?? 0) > 0 && колодаИгрока(с).length > ПРОКЛЯТЫЕ.бой.минКолода;
   return (
     <div className="fight-root overflow-y-auto">
       <div className="fight-embers" aria-hidden />
@@ -701,12 +772,13 @@ export default function MerchantFight() {
           <span className="fight-stage">{ТБ.стадия(с.s)}</span>
         </div>
         {ушёл && <p className="mt-3 rounded-xl bg-red-900/50 px-3 py-2 text-xs text-red-100">{ТБ.ушёл}</p>}
+        {сбежал && <p className="mt-3 rounded-xl bg-amber-900/50 px-3 py-2 text-xs text-amber-100">{ТБ.откуп.сбежал}</p>}
 
         <div className="fight-boss-card mt-3">
           <img src={`/assets/characters/${АССЕТЫ.персонажи.обмен}`} alt="" draggable={false} />
           <div className="relative">
             <div className="text-lg font-black">{ТБ.название}</div>
-            <div className="text-sm text-white/70">❤️ {т.hp} · ⚔️ {Math.round(т.урон)}</div>
+            <div className="flex items-center gap-1 text-sm text-white/70"><ИконкаБоя вид="hp" размер={14} /> {т.hp} · <ИконкаБоя вид="урон" размер={14} /> {Math.round(т.урон)}</div>
             <div className="mt-1 text-[12px] font-bold text-amber-200">
               {н.бонус ? ТБ.наградаПятая(формат(н.фишки), Math.round(н.бонус * 100), н.минут / 60) : ТБ.награда(формат(н.фишки))}
               {н.жетон && <span className="block text-red-200">{ТБ.жетон[н.жетон]}</span>}
@@ -715,27 +787,66 @@ export default function MerchantFight() {
           </div>
         </div>
 
-        <div className="cursed-points mt-3">
-          {КАТЕГОРИИ.map((к) => <span key={к}>{Т.проклятые.категории[к].значок} <b>{формат(очки[к])}</b> <small>{Т.проклятые.категории[к].название}</small></span>)}
+        {/* рогалик: здоровье игрока между боями, энергия, бусты на следующий бой, предметы */}
+        <div className="fshop-me mt-3">
+          <div className="flex items-center justify-between text-[12px] font-bold text-white/70">
+            <span>{ТБ.ты} · {ТБ.здоровье}</span>
+            <span className="flex items-center gap-1"><ИконкаБоя вид="энергия" размер={13} />{ТБ.энергияХода(энергияИгрока(с))}</span>
+          </div>
+          <Полоса hp={текущееHP(с)} max={максHP(с)} броня={0} класс="me" />
+          <div className="fstatus fstatus-left mt-1.5">
+            {с.ba && <span className="st-sila"><ИконкаБоя вид="сила" размер={13} /> {ТБ.бустВключён.ярость}</span>}
+            {с.bd && <span className="st-ship"><ИконкаБоя вид="броня" размер={13} /> {ТБ.бустВключён.закалка}</span>}
+            {(с.sv ?? 0) > 0 && <span className="st-item"><ИконкаБоя вид="свиток" размер={13} /> {ТБ.предметы.свиток} ×{с.sv}</span>}
+            {(с.ob ?? 0) > 0 && <span className="st-item"><ИконкаБоя вид="оберег" размер={13} /> {ТБ.предметы.оберег} ×{с.ob}</span>}
+          </div>
         </div>
 
-        <h3 className="fight-h">{ТБ.колода(базовые().length + с.k.length)}</h3>
+        <div className="cursed-points mt-3">
+          {КАТЕГОРИИ.map((к) => <span key={к} className="flex items-center gap-1"><ИконкаБоя вид={к} размер={15} /> <b>{формат(очки[к])}</b> <small>{ТБ.вкладки[к]}</small></span>)}
+        </div>
+
+        <h3 className="fight-h">{ТБ.колода(колодаИгрока(с).length)}</h3>
+        {(с.sv ?? 0) > 0 && <p className="mb-1 text-[11px] font-semibold text-violet-200">{колодаИгрока(с).length > ПРОКЛЯТЫЕ.бой.минКолода ? ТБ.изгнатьПодсказка(с.sv ?? 0) : ТБ.изгнатьМинимум(ПРОКЛЯТЫЕ.бой.минКолода)}</p>}
         <p className="text-[11px] text-white/45">{ТБ.базовые}</p>
         <div className="fight-row">
-          {базовые().map((id, i) => <Карта key={"b" + i} id={id} w={86} />)}
+          {базовыеИгрока(с).map((id, i) => <Карта key={"b" + i} id={id} w={86} низ={можноИзгнать ? <span className="fcard-btn fcard-btn-exile" onClick={(e) => { e.stopPropagation(); изгнать({ база: id }); }}>{ТБ.изгнать}</span> : undefined} />)}
         </div>
         <p className="mt-2 text-[11px] text-white/45">{с.k.length ? (с.v ? ТБ.вернутьПодсказка : ТБ.купленные) : ТБ.пусто}</p>
         {с.k.length > 0 && (
           <div className="fight-row">
-            {с.k.map((id, i) => <Карта key={"k" + i} id={id} w={86} низ={с.v ? <span className="fcard-btn" onClick={(e) => { e.stopPropagation(); вернуть(i); }}>{ТБ.вернуть}</span> : undefined} />)}
+            {с.k.map((id, i) => <Карта key={"k" + i} id={id} w={86} низ={с.v
+              ? <span className="fcard-btn" onClick={(e) => { e.stopPropagation(); вернуть(i); }}>{ТБ.вернуть}</span>
+              : можноИзгнать ? <span className="fcard-btn fcard-btn-exile" onClick={(e) => { e.stopPropagation(); изгнать({ купленная: i }); }}>{ТБ.изгнать}</span> : undefined} />)}
           </div>
         )}
 
         <h3 className="fight-h">{ТБ.лавка}</h3>
         {полна && <p className="text-[11px] text-orange-300">{ТБ.максимум(ПРОКЛЯТЫЕ.бой.максКупленных)}</p>}
         <div className="fight-tabs">
-          {ВКЛАДКИ.map((в) => <button key={в} className={вкладка === в ? "on" : ""} onClick={() => setВкладка(в)}>{ТБ.вкладки[в]}</button>)}
+          {ВКЛАДКИ.map((в) => <button key={в} className={вкладка === в ? "on" : ""} onClick={() => setВкладка(в)}><ИконкаБоя вид={ИКОНКА_ВКЛАДКИ[в]} размер={15} /><span>{ТБ.вкладки[в]}</span></button>)}
         </div>
+        {вкладка === "potions" && (
+          <div className="flex flex-col gap-2">
+            <p className="text-[11px] text-white/45">{ТБ.зельяПодсказка}</p>
+            {ЗЕЛЬЯ.map((з) => {
+              const ц = ценаЗелья(с, з), можно = хватаетНа(очки, ц);
+              const З = ПРОКЛЯТЫЕ.бой.зелья, т = ТБ.зелья[з];
+              const n = з === "лечение" ? максHP(с) - текущееHP(с) : з === "ярость" ? З.ярость.сила : з === "закалка" ? З.закалка.броня : з === "здоровье" ? З.здоровье.hp : 1;
+              const куплено = (з === "ярость" && с.ba) || (з === "закалка" && с.bd);
+              return (
+                <button key={з} className={`fpotion ${з === "ход" ? "rare" : ""} ${можно ? "" : "dim"}`} disabled={!ц || занято} onClick={() => зелье(з)}>
+                  <span className="fpotion-ico"><ИконкаБоя вид={ИКОНКА_ЗЕЛЬЯ[з]} размер={30} /></span>
+                  <span className="min-w-0 flex-1 text-left">
+                    <b>{т.название}</b>
+                    <small>{т.описание(n)}</small>
+                  </span>
+                  {ц ? <Цена очки={очки} цена={ц} /> : <span className="fpotion-done">{куплено ? ТБ.зельеКуплено : з === "лечение" ? "✓" : ТБ.зельеПредел}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-2">
           {товары.map((id) => {
             const можно = !полна && хватает(очки, id);

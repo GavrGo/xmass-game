@@ -5,6 +5,7 @@
 //      нет картинки — рисуется кодом (рамка, узор, масти в углах, медальон со значком);
 //   2) текст — название и описание внизу карты (нижняя треть), бейджи «низ» — в правом верхнем углу;
 //   3) эффекты редкости — перелив, фольга, дым (поверх всего, анимированные).
+import { ИконкаЧерепа } from "./Skull";
 import { useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { АССЕТЫ, type ИдБуста, type РедкостьБуста } from "../config";
@@ -50,8 +51,8 @@ export function АртКарты({ id, w, мини = false }: { id: ИдБуст
         </div>
       ) : (
         <>
-          <div className="bcard-corner" style={{ left: w * 0.07, top: w * 0.06, color: вид.цвет, fontSize: w * 0.12 }}>{вид.масть}</div>
-          <div className="bcard-corner" style={{ right: w * 0.07, bottom: w * 0.06, color: вид.цвет, fontSize: w * 0.12, transform: "rotate(180deg)" }}>{вид.масть}</div>
+          <div className="bcard-corner" style={{ left: w * 0.07, top: w * 0.06, color: вид.цвет, fontSize: w * 0.12 }}>{вид.масть === "☠" ? <ИконкаЧерепа размер="0.9em" кость={вид.цвет} дыры="#1a0408" /> : вид.масть}</div>
+          <div className="bcard-corner" style={{ right: w * 0.07, bottom: w * 0.06, color: вид.цвет, fontSize: w * 0.12, transform: "rotate(180deg)" }}>{вид.масть === "☠" ? <ИконкаЧерепа размер="0.9em" кость={вид.цвет} дыры="#1a0408" /> : вид.масть}</div>
           <div className="absolute left-1/2 -translate-x-1/2" style={{ top: w * 0.13 }}>
             <div className="bcard-medal" style={{ width: w * 0.5, height: w * 0.5, fontSize: w * 0.3 }}>
               <span style={{ filter: "drop-shadow(0 3px 3px rgba(0,0,0,.6))" }}>{текст.значок}</span>

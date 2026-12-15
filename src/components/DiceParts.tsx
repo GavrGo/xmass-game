@@ -1,5 +1,7 @@
 // «Бросок удачи»: объёмный кубик (CSS 3D), свет на гранях и выбор материала картами (как выбор карт-усилителей).
 // Экран — src/screens/Dice.tsx, стили — раздел «БРОСОК УДАЧИ» в src/index.css.
+import { ИконкаЧерепа } from "./Skull";
+import { ЧЕРЕП, ЧЕРЕП_ДЫРЫ } from "../lib/skull";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Т } from "../texts";
 import { МАТЕРИАЛЫ, ОСОБЫЕ, вероятности, поворотГрани, type Материал } from "../game/dice";
@@ -42,11 +44,8 @@ export function Череп() {
   return (
     // строгий череп: круглый свод, скулы, челюсть с прорезями зубов; глазницы и нос — скруглённые
     <svg className="die-skull" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
-      <path className="bone" d="M50 6C27 6 9 23 9 45c0 9 2.5 15 6 19.5-2.6 4.6-1.3 10.6 3.6 12.4 4.4 1.6 9.4 1.4 12.4 3.6V89c0 2.8 2.2 5 5 5h28c2.8 0 5-2.2 5-5v-8.5c3-2.2 8-2 12.4-3.6 4.9-1.8 6.2-7.8 3.6-12.4C88.5 60 91 54 91 45 91 23 73 6 50 6z" />
-      <rect x="22" y="49" width="22" height="12.5" rx="6" />
-      <rect x="56" y="49" width="22" height="12.5" rx="6" />
-      <path d="M50 66.5c1.4 0 2.4.8 3.1 2l3.5 6.4c.9 1.7-.3 3.6-2.2 3.6h-8.8c-1.9 0-3.1-1.9-2.2-3.6l3.5-6.4c.7-1.2 1.7-2 3.1-2z" />
-      <path d="M40.5 85.5a1.6 1.6 0 0 1 3.2 0V95h-3.2zM48.4 85.5a1.6 1.6 0 0 1 3.2 0V95h-3.2zM56.3 85.5a1.6 1.6 0 0 1 3.2 0V95h-3.2z" />
+      <path className="bone" d={ЧЕРЕП} />
+      <path d={ЧЕРЕП_ДЫРЫ} />
     </svg>
   );
 }
@@ -140,7 +139,7 @@ function Карта({ м, w, выбрана, спрайт, закрыта = fals
         {в.map((p, i) => (
           <div key={i} className="dcard-bar">
             <i style={{ height: `${(p / макс) * 100}%`, opacity: p ? 1 : 0 }} className={i === 0 ? "skull" : ""} />
-            <span>{i === 0 ? "☠" : i + 1}</span>
+            <span>{i === 0 ? <ИконкаЧерепа размер="1em" /> : i + 1}</span>
           </div>
         ))}
       </div>

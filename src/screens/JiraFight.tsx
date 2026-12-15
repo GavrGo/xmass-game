@@ -47,12 +47,13 @@ const мм = (с: number) => `${Math.floor(с / 60)}:${String(с % 60).padStart(
 function Задача({ цвет, уголь = 0, дымит = false }: { цвет: string; уголь?: number; дымит?: boolean }) {
   return (
     <div className={`relative h-full w-full rounded-md shadow-sm ${уголь > 0 ? "jira-char" : ""}`}
-      style={{ background: цвет, ...(уголь > 0 ? { ["--u" as string]: уголь.toFixed(3), filter: `saturate(${1 - 0.35 * уголь}) brightness(${1 - 0.35 * уголь})` /* цвет эпика должен читаться и у обугленной */ } : {}) }}>
+      style={{ background: цвет, ...(уголь > 0 ? { ["--u" as string]: уголь.toFixed(3), filter: `saturate(${1 - 0.15 * уголь}) brightness(${1 - 0.3 * уголь})` /* цвет эпика должен читаться и у обугленной */ } : {}) }}>
       <div className="absolute left-1.5 top-1.5 h-1.5 w-1/3 rounded-full bg-white/80" />
       <div className="absolute left-1.5 top-4 h-1 w-3/4 rounded bg-white/45" />
       <div className="absolute left-1.5 top-[26px] h-1 w-1/2 rounded bg-white/30" />
       <div className="absolute bottom-1 right-1.5 h-3 w-3 rounded-full bg-white/85" />
       {уголь > 0 && <div className="jira-char-fx" aria-hidden />}
+      {уголь > 0.2 && <div className="jira-embers" aria-hidden style={{ opacity: Math.min(1, уголь * 1.4) }}><i /><i />{уголь > 0.5 && <><i /><i /></>}</div>}
       {дымит && уголь > 0.15 && <div className="jira-smoke" aria-hidden><i /><i /><i /></div>}
     </div>
   );

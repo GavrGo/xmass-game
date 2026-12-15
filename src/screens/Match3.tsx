@@ -1,3 +1,4 @@
+import { ИконкаЧерепа } from "../components/Skull";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
@@ -592,7 +593,7 @@ export default function Match3() {
                     )}
                     {к.череп ? (
                       <>
-                        <span className="m3-skull">💀</span>
+                        <span className="m3-skull"><ИконкаЧерепа размер="62%" кость="#f3e6e0" дыры="#2a0303" /></span>
                         <span className={`m3-skull-n ${к.череп <= 1 ? "m3-skull-hot" : ""}`}>{к.череп}</span>
                       </>
                     ) : null}
@@ -615,7 +616,7 @@ export default function Match3() {
 
         {тост && (
           <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 -translate-y-1/2 text-center">
-            <span className="inline-block rounded-2xl bg-black/75 px-4 py-2 text-lg font-bold text-brand-yellow ring-2 ring-brand-yellow">{тост}</span>
+            <span className="inline-block rounded-2xl bg-black/75 px-4 py-2 text-lg font-bold text-brand-yellow ring-2 ring-brand-yellow"><Эм размер={20}>{тост}</Эм></span>
           </div>
         )}
         </div>
