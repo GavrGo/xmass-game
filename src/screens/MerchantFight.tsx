@@ -10,6 +10,7 @@ import { Картинка } from "../components/Icon";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 import { трясти } from "../lib/juice";
 import { getSafeTop } from "../lib/telegram";
+import { useNoSwipes } from "../lib/useNoSwipes";
 import { проклятыеОткрыты, очкиПроклятий, КАТЕГОРИИ } from "../lib/curses";
 import {
   состояниеБоя, колодаИгрока, купитьКарту, вернутьКарту, боемНачат, записатьПоражение, записатьПобеду, наградаСтадии, type СостояниеБоя,
@@ -78,12 +79,12 @@ function Карта({ id, б, w = 108, тусклая, onClick, низ }: { id: 
   const долгий = useRef(false);
   const нажал = () => {
     долгий.current = false;
-    таймер.current = window.setTimeout(() => { долгий.current = true; хаптик("medium"); показатьПодробно?.({ id, б }); }, 420);
+    таймер.current = window.setTimeout(() => { if (тащим) return; долгий.current = true; хаптик("medium"); показатьПодробно?.({ id, б }); }, 420);
   };
   const отпустил = () => window.clearTimeout(таймер.current);
   return (
     <button type="button"
-      onClick={() => { if (долгий.current) { долгий.current = false; return; } onClick?.(); }}
+      onClick={() => { if (долгий.current) { долгий.current = false; return; } if (performance.now() - тащилиДо < 350) return; onClick?.(); }}
       onPointerDown={нажал} onPointerUp={отпустил} onPointerLeave={отпустил} onPointerCancel={отпустил}
       onContextMenu={(e) => e.preventDefault()}
       className={`fcard ${цветКарты(id)} ${тусклая ? "dim" : ""}`} style={{ ["--w" as string]: `${w}px`, width: w }}>
@@ -128,6 +129,7 @@ function Цена({ id, очки }: { id: string; очки: Очки }) {
 function Полоса({ hp, max, броня, класс }: { hp: number; max: number; броня: number; класс: string }) {
   return (
     <div className={`fbar ${класс}`}>
+      <div className="fbar-ghost" style={{ width: `${(hp / max) * 100}%` }} />
       <div className="fbar-fill" style={{ width: `${(hp / max) * 100}%` }} />
       <span className="fbar-text">{hp} / {max}</span>
       {броня > 0 && <span className="fbar-armor">🛡 {броня}</span>}
@@ -175,12 +177,45 @@ function ключиРуки(было: { рука: string[]; ключи: string[]
 const картаАтаки = (id: string) => { const к = карта(id); return !!(к.урон || к.яд || к.слабость); };
 const центр = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight / 2 }; };
 
-/** Карта в веере руки: прилетает из колоды при появлении, плавно переезжает при перестройке веера. */
-function КартаВРуке({ ключ, x, y, угол, задержка, колода, регистрация, children }: {
+// ===== Эффекты удара (искры, кольца, надписи) — DOM-частицы в слое .fhand-stage =====
+type Искры = { n: number; цвета: string[]; разлёт: number; вверх?: number; размер?: [number, number]; мс?: number };
+function искры(слой: HTMLElement | null, x: number, y: number, о: Искры) {
+  if (!слой) return;
+  for (let k = 0; k < о.n; k++) {
+    const d = document.createElement("i");
+    const [a, b] = о.размер ?? [3, 7];
+    const r = a + Math.random() * (b - a);
+    const цвет = о.цвета[k % о.цвета.length];
+    d.className = "fspark";
+    d.style.cssText = `left:${x - r / 2}px;top:${y - r / 2}px;width:${r}px;height:${r}px;background:${цвет};box-shadow:0 0 ${r * 1.6}px ${цвет}`;
+    слой.appendChild(d);
+    const ug = Math.random() * Math.PI * 2, dist = о.разлёт * (0.35 + Math.random() * 0.65);
+    const dx = Math.cos(ug) * dist, dy = Math.sin(ug) * dist - (о.вверх ?? 0) * (0.5 + Math.random());
+    d.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(.2)`, opacity: 0 }],
+      { duration: (о.мс ?? 520) * (0.7 + Math.random() * 0.6), easing: "cubic-bezier(.15,.7,.35,1)", fill: "forwards" }).onfinish = () => d.remove();
+  }
+}
+/** Разовый эффект-элемент (кольцо, разрез, щит, надпись): живёт, пока идёт его CSS-анимация. */
+function эффект(слой: HTMLElement | null, x: number, y: number, класс: string, текст = "", мс = 700) {
+  if (!слой) return;
+  const d = document.createElement("i");
+  d.className = класс;
+  d.style.left = `${x}px`; d.style.top = `${y}px`;
+  if (текст) d.textContent = текст;
+  слой.appendChild(d);
+  setTimeout(() => d.remove(), мс);
+}
+let тащим = false;   // карту тянут пальцем — долгий тап не открывает подробности
+let тащилиДо = 0;    // когда отпустили (клик сразу после перетаскивания не считается)
+
+/** Карта в веере руки: прилетает из колоды, плавно переезжает при перестройке веера; тап — сыграть, смахнуть вверх на стол — тоже. */
+function КартаВРуке({ ключ, x, y, угол, задержка, колода, регистрация, можно, сыграть, тяга, children }: {
   ключ: string; x: number; y: number; угол: number; задержка: number; колода: React.RefObject<HTMLDivElement>;
-  регистрация: (ключ: string, el: HTMLDivElement | null) => void; children: React.ReactNode;
+  регистрация: (ключ: string, el: HTMLDivElement | null) => void; можно: boolean; сыграть: () => boolean; тяга: (с: 0 | 1 | 2) => void;
+  children: React.ReactNode;
 }) {
   const внутр = useRef<HTMLDivElement>(null);
+  const т = useRef<{ x0: number; y0: number; drag: boolean } | null>(null);
   useLayoutEffect(() => {
     const el = внутр.current; if (!el) return;
     const к = центр(колода.current), я = центр(el);
@@ -191,8 +226,39 @@ function КартаВРуке({ ключ, x, y, угол, задержка, ко
       { transform: "none", opacity: 1 },
     ], { duration: А().раздача, delay: задержка, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
   }, []);
+  const сброситьТягу = (el: HTMLDivElement) => {
+    const было = el.style.translate || "0px 0px";
+    el.style.translate = ""; el.style.rotate = ""; el.style.scale = ""; el.style.transition = "";
+    el.animate([{ translate: было }, { translate: "0px 0px" }], { duration: 240, easing: "cubic-bezier(.3,1.5,.5,1)" });
+  };
+  const вниз = (e: React.PointerEvent) => { т.current = { x0: e.clientX, y0: e.clientY, drag: false }; };
+  const движение = (e: React.PointerEvent) => {
+    const t = т.current, el = внутр.current; if (!t || !el) return;
+    const dx = e.clientX - t.x0, dy = e.clientY - t.y0;
+    if (!t.drag) {
+      if (Math.hypot(dx, dy) < 10) return;
+      if (!можно) { т.current = null; return; }
+      t.drag = true; тащим = true;
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      el.style.transition = "none";
+      хаптик("light");
+    }
+    const над = dy < -А().свайп;
+    el.style.translate = `${dx}px ${dy}px`;
+    el.style.rotate = `${Math.max(-14, Math.min(14, dx * 0.1))}deg`;
+    el.style.scale = над ? "1.14" : "1.05";
+    тяга(над ? 2 : 1);
+  };
+  const отпустил = (e: React.PointerEvent, отмена = false) => {
+    const t = т.current, el = внутр.current; т.current = null;
+    if (!t?.drag || !el) return;
+    тащим = false; тащилиДо = performance.now(); тяга(0);
+    if (!отмена && e.clientY - t.y0 < -А().свайп && сыграть()) return;
+    сброситьТягу(el);
+  };
   return (
-    <div className="fhand-pos" style={{ transform: `translate(${x}px, ${y}px) rotate(${угол}deg)` }}>
+    <div className="fhand-pos" style={{ transform: `translate(${x}px, ${y}px) rotate(${угол}deg)` }}
+      onPointerDown={вниз} onPointerMove={движение} onPointerUp={(e) => отпустил(e)} onPointerCancel={(e) => отпустил(e, true)}>
       <div ref={(el) => { (внутр as React.MutableRefObject<HTMLDivElement | null>).current = el; регистрация(ключ, el); }} className="fhand-card">{children}</div>
     </div>
   );
@@ -200,6 +266,7 @@ function КартаВРуке({ ключ, x, y, угол, задержка, ко
 
 export default function MerchantFight() {
   const { user, change, telegramId } = useUser();
+  useNoSwipes();
   const navigate = useNavigate();
   const [safeTop] = useState(getSafeTop());
   const с = состояниеБоя(user);
@@ -213,6 +280,11 @@ export default function MerchantFight() {
   const [ушёл, setУшёл] = useState(false);
   const [занято, setЗанято] = useState(false);
   const торгRef = useRef<HTMLDivElement>(null);
+  const торгImgRef = useRef<HTMLImageElement>(null);
+  const реакцияRef = useRef<HTMLDivElement>(null);
+  const аренаRef = useRef<HTMLDivElement>(null);
+  const больRef = useRef<HTMLDivElement>(null);
+  const [тяга, setТяга] = useState<0 | 1 | 2>(0); // 1 — карту тянут, 2 — над столом (отпустишь — сыграет)
   const игрокRef = useRef<HTMLDivElement>(null);
   const колодаRef = useRef<HTMLDivElement>(null);
   const сбросRef = useRef<HTMLDivElement>(null);
@@ -254,62 +326,158 @@ export default function MerchantFight() {
     </div>
   );
 
-  const показать = (б: Бой) => {
-    const нов = б.журнал.map((с) => {
-      const знак = с.что === "урон" || с.что === "яд" || с.что === "шипы" ? "−" : "+";
-      const текст = с.что === "уклон" ? "Уклон!" : с.что === "порча" ? `🃏 +${с.n}` : с.что === "слабость" ? `Слабость ${с.n}` : с.что === "сила" ? `Сила +${с.n}` : с.n ? `${знак}${с.n}` : "";
-      return { id: ++счёт.current, кто: с.кто, текст, класс: `ff-${с.что}` };
-    }).filter((ц) => ц.текст);
-    if (!нов.length) return;
-    setЦифры((ц) => [...ц, ...нов]);
-    setTimeout(() => setЦифры((ц) => ц.filter((x) => !нов.includes(x))), 1100);
-    if (б.журнал.some((с) => с.кто === "торг" && (с.что === "урон" || с.что === "шипы") && с.n > 0)) трясти(торгRef.current, 6, 260);
-    if (б.журнал.some((с) => с.кто === "игрок" && с.что === "урон" && с.n > 0)) { трясти(игрокRef.current, 8, 320); хаптик("heavy"); }
+  // точки для эффектов: грудь торговца, панель игрока
+  const грудь = () => {
+    const r = торгImgRef.current?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height * 0.42 } : { x: innerWidth / 2, y: innerHeight * 0.3 };
+  };
+  const яТочка = () => центр(игрокRef.current);
+  /** Торговец живой: отшатывается от удара, светится от лечения/брони/злости. */
+  const реакция = (вид: "удар" | "блок" | "броня" | "лечение" | "сила" | "яд" | "слабость", сила = 1) => {
+    const r = реакцияRef.current, img = торгImgRef.current;
+    if (!r || !img) return;
+    if (вид === "удар") {
+      const k = Math.min(2, сила);
+      r.animate([{ transform: "none" }, { transform: `translate(${12 * k}px,${-6 * k}px) rotate(${4 * k}deg) scale(${1 - 0.04 * k})`, offset: 0.14 },
+        { transform: `translate(${-3 * k}px,2px) rotate(${-1.2 * k}deg)`, offset: 0.55 }, { transform: "none" }], { duration: 480, easing: "ease-out" });
+      img.animate([{ filter: "brightness(5) saturate(0)" }, { filter: "brightness(1.5) sepia(1) saturate(4) hue-rotate(-35deg)", offset: 0.22 }, { filter: "none" }], { duration: 420 });
+    }
+    if (вид === "блок") {
+      r.animate([{ transform: "none" }, { transform: "translate(5px,-2px) scale(.98)", offset: 0.2 }, { transform: "none" }], { duration: 300 });
+      img.animate([{ filter: "brightness(2) hue-rotate(180deg) drop-shadow(0 0 20px #6a9cff)" }, { filter: "none" }], { duration: 380 });
+    }
+    if (вид === "броня") {
+      r.animate([{ transform: "none" }, { transform: "scale(.97,1.02)", offset: 0.3 }, { transform: "none" }], { duration: 500, easing: "ease-out" });
+      img.animate([{ filter: "drop-shadow(0 0 0 #6a9cff)" }, { filter: "brightness(1.3) drop-shadow(0 0 26px #6a9cff)", offset: 0.3 }, { filter: "none" }], { duration: 700 });
+    }
+    if (вид === "лечение") {
+      r.animate([{ transform: "none" }, { transform: "translateY(-10px) scale(1.03)", offset: 0.4 }, { transform: "none" }], { duration: 760, easing: "ease-in-out" });
+      img.animate([{ filter: "none" }, { filter: "brightness(1.35) drop-shadow(0 0 28px #3fdc7a)", offset: 0.4 }, { filter: "none" }], { duration: 900 });
+    }
+    if (вид === "сила") {
+      r.animate([{ transform: "none" }, { transform: "scale(1.07) translateY(-4px)", offset: 0.25 }, { transform: "scale(1.03)", offset: 0.6 }, { transform: "none" }], { duration: 700, easing: "ease-out" });
+      img.animate([{ filter: "none" }, { filter: "brightness(1.3) saturate(1.6) drop-shadow(0 0 30px #ff3a12)", offset: 0.3 }, { filter: "none" }], { duration: 900 });
+    }
+    if (вид === "яд") img.animate([{ filter: "none" }, { filter: "hue-rotate(80deg) brightness(1.2) drop-shadow(0 0 18px #9cff5a)", offset: 0.3 }, { filter: "none" }], { duration: 700 });
+    if (вид === "слабость") {
+      r.animate([{ transform: "none" }, { transform: "scale(1.02,.95) translateY(6px)", offset: 0.35 }, { transform: "none" }], { duration: 640, easing: "ease-in-out" });
+      img.animate([{ filter: "none" }, { filter: "saturate(.3) brightness(.8) drop-shadow(0 0 16px #5f8cff)", offset: 0.35 }, { filter: "none" }], { duration: 760 });
+    }
   };
 
-  /** Разыграть карту: выхватывается из веера, взлетает к центру, бьёт торговца (или уходит в игрока), улетает в сброс. */
-  const играть = (i: number, ключ: string) => {
+  /** Числа над бойцами и эффекты всего, что случилось за действие (журнал боя). было — состояние до действия. */
+  const показать = (б: Бой, было?: Бой) => {
+    // сколько урона прошло сквозь броню (в журнале — урон до брони)
+    const броня = { торг: было?.торг.броня ?? 0, игрок: было?.игрок.броня ?? 0 };
+    const сквозь = б.журнал.map((с) => {
+      if (с.что !== "урон" && с.что !== "шипы") return с.n;
+      const вБроню = Math.min(броня[с.кто], с.n); броня[с.кто] -= вБроню;
+      return с.n - вБроню;
+    });
+    const нов = б.журнал.map((с0, k) => {
+      const с = { ...с0, n: с0.что === "урон" || с0.что === "шипы" ? сквозь[k] : с0.n };
+      const знак = с.что === "урон" || с.что === "яд" || с.что === "шипы" ? "−" : "+";
+      const текст = с.что === "уклон" ? (с.n ? `+${с.n}` : "") : с.что === "порча" ? `🃏 +${с.n}` : с.что === "слабость" ? `Слабость ${с.n}` : с.что === "сила" ? `Сила +${с.n}` : с.n ? `${знак}${с.n}` : "";
+      return { id: ++счёт.current, кто: с.кто, текст, класс: `ff-${с.что}${с.что === "урон" && с.n >= 12 ? " ff-big" : ""}` };
+    }).filter((ц) => ц.текст);
+    if (нов.length) {
+      setЦифры((ц) => [...ц, ...нов]);
+      setTimeout(() => setЦифры((ц) => ц.filter((x) => !нов.includes(x))), 1200);
+    }
+    const слой = сценаRef.current;
+    const г = грудь(), я = яТочка();
+    for (let k = 0; k < б.журнал.length; k++) {
+      const с = б.журнал[k];
+      if (с.кто === "торг") {
+        if ((с.что === "урон" || с.что === "шипы") && с.n > 0) {
+          if (сквозь[k] <= 0) {
+            // всё ушло в броню торговца
+            реакция("блок");
+            искры(слой, г.x, г.y, { n: 12, цвета: ["#bcd2ff", "#6a9cff", "#fff"], разлёт: 70 });
+            эффект(слой, г.x, г.y, "fx-shield");
+            хаптик("medium");
+            continue;
+          }
+          const сила = Math.min(2, 0.6 + сквозь[k] / 12);
+          реакция("удар", сила);
+          искры(слой, г.x, г.y, { n: Math.round(12 + 8 * сила), цвета: ["#fff6c8", "#ffb03a", "#ff5a1a", "#fff"], разлёт: 70 + 40 * сила, размер: [3, 8] });
+          эффект(слой, г.x, г.y, "fx-slash");
+          эффект(слой, г.x, г.y, "fx-ring");
+          трясти(аренаRef.current, 4 + 4 * сила, 300);
+          хаптик("heavy");
+        }
+        if (с.что === "яд" && с.n > 0) { реакция("яд"); искры(слой, г.x, г.y, { n: 12, цвета: ["#b6ff7a", "#5adf3a"], разлёт: 50, вверх: 50, мс: 800 }); }
+        if (с.что === "слабость") { реакция("слабость"); искры(слой, г.x, г.y, { n: 12, цвета: ["#9ad0ff", "#5f8cff"], разлёт: 60, мс: 700 }); }
+        if (с.что === "броня") { реакция("броня"); эффект(слой, г.x, г.y, "fx-shield"); }
+        if (с.что === "лечение") { реакция("лечение"); искры(слой, г.x, г.y + 40, { n: 16, цвета: ["#6aff9a", "#c8ffd8"], разлёт: 60, вверх: 90, мс: 900 }); }
+        if (с.что === "сила") { реакция("сила"); эффект(слой, г.x, г.y, "fx-ring fx-ring-red"); искры(слой, г.x, г.y + 30, { n: 18, цвета: ["#ff3a12", "#ffb03a"], разлёт: 70, вверх: 80, мс: 800 }); }
+      } else {
+        if (с.что === "урон" && сквозь[k] > 0) {
+          трясти(аренаRef.current, 10, 380); трясти(игрокRef.current, 8, 320); хаптик("heavy");
+          больRef.current?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0 }], { duration: 520 });
+          искры(слой, я.x, я.y - 10, { n: 16, цвета: ["#ff5a3a", "#ffb03a", "#fff"], разлёт: 90 });
+        }
+        if (с.что === "уклон" && с.n === 0) { эффект(слой, я.x, я.y - 30, "fx-label fx-label-dodge", ТБ.уклон, 900); хаптик("light"); }
+        if (с.что === "уклон" && с.n > 0) искры(слой, я.x, я.y, { n: 10, цвета: ["#e0f0ff", "#9ad0ff"], разлёт: 70, мс: 500 });
+        if (с.что === "броня" && с.n > 0) { эффект(слой, я.x, я.y - 6, "fx-shield"); искры(слой, я.x, я.y, { n: 12, цвета: ["#bcd2ff", "#6a9cff"], разлёт: 70 }); }
+        if (с.что === "лечение") искры(слой, я.x, я.y, { n: 16, цвета: ["#6aff9a", "#c8ffd8"], разлёт: 70, вверх: 70, мс: 900 });
+        if (с.что === "сила") искры(слой, я.x, я.y, { n: 14, цвета: ["#ffb37a", "#ff5a1a"], разлёт: 70, вверх: 50 });
+        if (с.что === "шипы") искры(слой, я.x, я.y, { n: 12, цвета: ["#9cff5a", "#3fdc7a"], разлёт: 60 });
+        if (с.что === "порча") { const с2 = центр(сбросRef.current); искры(слой, с2.x, с2.y, { n: 14, цвета: ["#e090ff", "#b45ad8"], разлёт: 50, вверх: 40 }); }
+      }
+    }
+  };
+
+  /** Разыграть карту: выхватывается из веера (или с того места, куда её дотянули), взлетает к центру, бьёт торговца (или уходит в игрока), улетает в сброс. */
+  const играть = (i: number, ключ: string): boolean => {
     const б = бойRef.current;
-    if (!б || ждём || занятАнимацией.current || б.итог || !можноСыграть(б, i)) { хаптик("light"); return; }
+    if (!б || ждём || занятАнимацией.current || б.итог || !можноСыграть(б, i)) { хаптик("light"); return false; }
     const el = картыEl.current.get(ключ);
     const сцена = сценаRef.current;
     const id = б.рука[i];
     const нов = сыграть(б, i);
+    const атака = картаАтаки(id);
     хаптик("medium");
     занятАнимацией.current = true;
     const применить = () => {
-      setБой(нов); показать(нов); setСкрыта(null);
-      if (картаАтаки(id)) { setУдар((x) => x + 1); хаптик("heavy"); }
+      setБой(нов); показать(нов, б); setСкрыта(null);
+      if (атака) setУдар((x) => x + 1);
       занятАнимацией.current = false;
       // ходить больше нечем — ход заканчивается сам
       if (!нов.итог && нов.рука.every((_, k) => !можноСыграть(нов, k))) setTimeout(() => ход(), А().паузаПередКонцом);
     };
-    if (!el || !сцена) { применить(); return; }
+    if (!el || !сцена) { применить(); return true; }
     const r = el.getBoundingClientRect();
+    const w0 = el.offsetWidth || r.width, h0 = el.offsetHeight || r.height;
+    const s0 = r.width / w0;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const копия = el.cloneNode(true) as HTMLDivElement;
     копия.className = "fhand-fly";
-    Object.assign(копия.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    копия.style.translate = ""; копия.style.rotate = ""; копия.style.scale = ""; копия.style.transition = "";
+    Object.assign(копия.style, { left: `${cx - w0 / 2}px`, top: `${cy - h0 / 2}px`, width: `${w0}px`, height: `${h0}px` });
     сцена.appendChild(копия);
     setСкрыта(ключ);
-    const сер = { x: innerWidth / 2 - (r.left + r.width / 2), y: innerHeight * 0.5 - (r.top + r.height / 2) };
-    const цель = картаАтаки(id) ? центр(торгRef.current) : центр(игрокRef.current);
-    const ц = { x: цель.x - (r.left + r.width / 2), y: цель.y - (r.top + r.height / 2) };
+    const сер = { x: innerWidth / 2 - cx, y: innerHeight * 0.46 - cy };
+    const цель = атака ? грудь() : яТочка();
+    const ц = { x: цель.x - cx, y: цель.y - cy };
     const сб = центр(сбросRef.current);
-    const с2 = { x: сб.x - (r.left + r.width / 2), y: сб.y - (r.top + r.height / 2) };
+    const с2 = { x: сб.x - cx, y: сб.y - cy };
     const t = А().розыгрыш;
     const ан = копия.animate([
-      { transform: "translate(0,0) scale(1)", offset: 0 },
-      { transform: `translate(${сер.x * 0.3}px, ${-40}px) scale(1.25) rotate(-4deg)`, offset: 0.16 },
-      { transform: `translate(${сер.x}px, ${сер.y}px) scale(1.45) rotate(0)`, offset: 0.42 },
-      { transform: `translate(${сер.x}px, ${сер.y + 14}px) scale(1.5) rotate(0)`, offset: 0.52 },
-      картаАтаки(id)
-        ? { transform: `translate(${ц.x}px, ${ц.y}px) scale(.8) rotate(8deg)`, offset: 0.66, opacity: 1 }
-        : { transform: `translate(${ц.x}px, ${ц.y}px) scale(.6) rotate(0)`, offset: 0.66, opacity: 0.85 },
+      { transform: `translate(0,0) scale(${s0})`, offset: 0 },
+      { transform: `translate(${сер.x * 0.3}px, ${Math.min(-40, сер.y * 0.3)}px) scale(1.25) rotate(-4deg)`, offset: 0.16 },
+      { transform: `translate(${сер.x}px, ${сер.y}px) scale(1.45) rotate(0)`, offset: 0.4 },
+      { transform: `translate(${сер.x}px, ${сер.y + (атака ? 18 : -6)}px) scale(${атака ? 1.52 : 1.5}) rotate(${атака ? -6 : 0}deg)`, offset: 0.52 },
+      атака
+        ? { transform: `translate(${ц.x}px, ${ц.y}px) scale(.85) rotate(10deg)`, offset: 0.64, opacity: 1 }
+        : { transform: `translate(${ц.x}px, ${ц.y}px) scale(.6) rotate(0)`, offset: 0.64, opacity: 0.85 },
       { transform: `translate(${(ц.x + с2.x) / 2}px, ${Math.min(ц.y, с2.y) - 40}px) scale(.45) rotate(90deg)`, offset: 0.84, opacity: 0.8 },
       { transform: `translate(${с2.x}px, ${с2.y}px) scale(.2) rotate(180deg)`, offset: 1, opacity: 0 },
     ], { duration: t, easing: "cubic-bezier(.45,.05,.4,1)", fill: "forwards" });
-    setTimeout(применить, t * 0.66);
+    // импакт: в момент удара карта на миг замирает (стоп-кадр)
+    setTimeout(() => { применить(); if (атака) { ан.pause(); setTimeout(() => ан.play(), А().стопКадр); } }, t * 0.64);
     ан.onfinish = () => копия.remove();
+    return true;
   };
   /** Конец хода: оставшиеся карты веером улетают в сброс, торговец делает свой ход, потом сдаётся новая рука. */
   const ход = () => {
@@ -331,15 +499,35 @@ export default function MerchantFight() {
     setTimeout(() => {
       const т = торгRef.current;
       const атака = б.намерение.вид === "атака" || б.намерение.вид === "атакаБроня" || б.намерение.вид === "тяжёлая";
+      const тяжело = б.намерение.вид === "тяжёлая";
+      const мс = А().торговец * (тяжело ? 1.4 : 1);
       if (т && атака) т.animate([
-        { transform: "none" }, { transform: "translateY(-10px) scale(.97)", offset: 0.35 },
-        { transform: "translateY(46px) scale(1.12)", offset: 0.6 }, { transform: "none" },
-      ], { duration: А().торговец, easing: "ease-in-out" });
+        { transform: "none" },
+        { transform: `translateY(-${тяжело ? 22 : 12}px) scale(${тяжело ? 0.93 : 0.96}) rotate(-2deg)`, offset: 0.4 },
+        { transform: `translateY(${тяжело ? 90 : 60}px) scale(${тяжело ? 1.32 : 1.2})`, offset: 0.62 },
+        { transform: `translateY(${тяжело ? 80 : 54}px) scale(${тяжело ? 1.3 : 1.18})`, offset: 0.72 },
+        { transform: "none" },
+      ], { duration: мс * 1.5, easing: "cubic-bezier(.5,0,.3,1)" });
       setTimeout(() => {
-        const нов = конецХода(бойRef.current!);
-        setБой(нов); показать(нов);
+        const до = бойRef.current!;
+        const нов = конецХода(до);
+        setБой(нов); показать(нов, до);
+        // парирование: броня приняла удар
+        if (атака) {
+          const удары = нов.журнал.filter((с) => с.кто === "игрок" && с.что === "урон").reduce((a, с) => a + с.n, 0);
+          const лечение = нов.журнал.filter((с) => с.кто === "игрок" && с.что === "лечение").reduce((a, с) => a + с.n, 0);
+          const потерял = Math.max(0, до.игрок.hp - (нов.игрок.hp - лечение));
+          const блок = Math.min(до.игрок.броня, удары - потерял);
+          if (блок > 0) {
+            const я = яТочка();
+            эффект(сценаRef.current, я.x, я.y - 6, "fx-shield fx-shield-big");
+            эффект(сценаRef.current, я.x, я.y - 40, `fx-label ${потерял ? "" : "fx-label-parry"}`, потерял ? ТБ.блок(блок) : ТБ.парировал, 1000);
+            искры(сценаRef.current, я.x, я.y - 10, { n: 22, цвета: ["#e8f0ff", "#6a9cff", "#fff"], разлёт: 110, размер: [2, 6] });
+            if (!потерял) { трясти(аренаRef.current, 5, 220); хаптик("heavy"); }
+          }
+        }
         setTimeout(() => { setЖдём(false); занятАнимацией.current = false; }, А().раздача * 0.6 + нов.рука.length * А().шагРаздачи);
-      }, атака ? А().торговец * 0.6 : 200);
+      }, атака ? мс * 1.5 * 0.62 : 200);
     }, послеСброса);
   };
   const вБой = async () => {
@@ -365,26 +553,46 @@ export default function MerchantFight() {
   // ===== БОЙ =====
   if (бой) {
     const т = бой.торг, и = бой.игрок;
+    const вид = бой.намерение.вид;
+    const заряд = вид === "замах" || вид === "тяжёлая";
     return (
-      <div className="fight-root">
+      <div className="fight-root farena">
         <ПодробноКарты />
-        <div className="fight-embers" aria-hidden />
-        <div className="relative z-10 flex h-full flex-col" style={{ paddingTop: safeTop + 8 }}>
-          <div className="flex items-center justify-between px-4">
+        {/* фон: бесконечная пустота — пол уходит в темноту, кольца-порталы, туман, угли */}
+        <div className="fvoid" aria-hidden>
+          <div className="fvoid-rings">{[0, 1, 2, 3, 4, 5].map((k) => <i key={k} style={{ animationDelay: `${-k * 1.5}s` }} />)}</div>
+          <div className="fvoid-floor" />
+          <div className="fvoid-fog" />
+          <div className="fvoid-embers" />
+        </div>
+        <div ref={больRef} className="fhurt" aria-hidden />
+        <div ref={аренаRef} className="relative z-10 flex h-full flex-col" style={{ paddingTop: safeTop + 6 }}>
+          <div className="flex items-center justify-between px-3">
             <button className="fight-give" onClick={() => { if (!сдаться) { setСдаться(true); setTimeout(() => setСдаться(false), 2500); return; } записано.current = false; setБой((б) => (б ? { ...б, итог: "поражение" } : б)); }}>
               {сдаться ? "Точно? Колода сгорит" : "Сдаться"}
             </button>
-            <span className="fight-stage">{ТБ.стадия(бой.стадия)}</span>
           </div>
 
-          {/* торговец */}
-          <div className="relative mt-2 flex flex-col items-center px-4">
+          {/* торговец — живой */}
+          <div className="fboss-zone">
             <НамерениеВид н={бой.намерение} б={бой} />
-            <div ref={торгRef} className={`fight-merchant ${т.hp <= 0 ? "dead" : ""}`}>
+            <div ref={торгRef} className={`fboss ${т.hp <= 0 ? "dead" : ""} ${заряд ? "charge" : ""} ${т.броня > 0 ? "armored" : ""} ${т.яд > 0 ? "poisoned" : ""} ${т.сила > 0 ? "angry" : ""}`}>
+              <div className="fboss-aura" />
+              <div ref={реакцияRef} className="fboss-react">
+                <div className="fboss-idle">
+                  <img ref={торгImgRef} src={ПРОКЛЯТЫЕ.бой.артТорговца} alt="" draggable={false} className="fboss-img"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = `/assets/characters/${АССЕТЫ.персонажи.обмен}`; }} />
+                </div>
+              </div>
+              <div className="fboss-shield" />
               {удар > 0 && <span key={удар} className="fhit-flash" aria-hidden />}
-              <img src={`/assets/characters/${АССЕТЫ.персонажи.обмен}`} alt="" draggable={false} />
-              {цифры.filter((ц) => ц.кто === "торг").map((ц, k) => <span key={ц.id} className={`ffloat ${ц.класс}`} style={{ left: `${45 + ((k * 17) % 30) - 15}%` }}>{ц.текст}</span>)}
+              {цифры.filter((ц) => ц.кто === "торг").map((ц, k) => <span key={ц.id} className={`ffloat ${ц.класс}`} style={{ left: `${50 + ((k * 17) % 30) - 15}%` }}>{ц.текст}</span>)}
             </div>
+          </div>
+
+          {/* табличка торговца */}
+          <div className="fplate">
+            <div className="fplate-top"><b>{ТБ.имяТорговца}</b><span>{ТБ.стадия(бой.стадия)}</span></div>
             <Полоса hp={т.hp} max={т.max} броня={т.броня} класс="enemy" />
             <div className="fstatus">
               {т.яд > 0 && <span className="st-yad">☠ {ТБ.статусы.яд} {т.яд}</span>}
@@ -393,22 +601,7 @@ export default function MerchantFight() {
             </div>
           </div>
 
-          {/* игрок */}
-          <div ref={игрокRef} className="relative mt-auto px-4">
-            {цифры.filter((ц) => ц.кто === "игрок").map((ц, k) => <span key={ц.id} className={`ffloat ${ц.класс}`} style={{ left: `${40 + ((k * 23) % 30)}%`, top: -30 }}>{ц.текст}</span>)}
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🧍</span>
-              <div className="flex-1"><Полоса hp={и.hp} max={и.max} броня={и.броня} класс="me" /></div>
-            </div>
-            <div className="fstatus">
-              {и.уклон > 0 && <span className="st-uklon">💨 {ТБ.статусы.уклон} {и.уклон}</span>}
-              {и.шипы > 0 && <span className="st-ship">🌵 {ТБ.статусы.шипы} {и.шипы}</span>}
-              {и.сила > 0 && <span className="st-sila">💪 {ТБ.статусы.сила} {и.сила}</span>}
-              {и.реген.ходов > 0 && <span className="st-regen">💚 {ТБ.статусы.реген} {и.реген.n}×{и.реген.ходов}</span>}
-            </div>
-          </div>
-
-          {/* рука — веером */}
+          {/* рука — веером; над ней «стол», куда смахивают карту */}
           {(() => {
             const ключи = ключиРуки(рукаКлючи.current, бой.рука, бой.ход);
             рукаКлючи.current = { рука: бой.рука, ключи, ход: бой.ход };
@@ -417,30 +610,54 @@ export default function MerchantFight() {
             const видимые = ключи.map((к, i) => ({ к, i })).filter((x) => x.к !== скрыта);
             const n = видимые.length;
             const w = Math.min(92, innerWidth * 0.23);
-            const шаг = n > 1 ? Math.min(w * 0.9, (Math.min(innerWidth, 480) - 44 - w) / (n - 1)) : 0;
+            const шаг = n > 1 ? Math.min(w * 0.9, (Math.min(innerWidth, 480) - 30 - w) / (n - 1)) : 0;
             return (
               <div className="fight-hand">
+                <div className={`ftable ${тяга ? "drag" : ""} ${тяга === 2 ? "on" : ""}`} aria-hidden>
+                  <span>{тяга === 2 ? ТБ.наСтол : бой.ход === 1 && !тяга ? ТБ.подсказкаСвайп : ""}</span>
+                </div>
                 {видимые.map(({ к, i }, j) => {
                   const о = j - (n - 1) / 2;
+                  const можно = !ждём && можноСыграть(бой, i);
                   return (
                     <КартаВРуке key={к} ключ={к} колода={колодаRef} задержка={j * А().шагРаздачи}
-                      x={о * шаг} y={о * о * 3} угол={о * 3}
+                      x={о * шаг} y={о * о * 3} угол={о * 3} можно={можно}
+                      сыграть={() => играть(i, к)} тяга={setТяга}
                       регистрация={(ключ, el) => { if (el) картыEl.current.set(ключ, el); else картыEl.current.delete(ключ); }}>
-                      <Карта id={бой.рука[i]} б={бой} w={w} тусклая={!можноСыграть(бой, i) || ждём} onClick={() => играть(i, к)} />
+                      <Карта id={бой.рука[i]} б={бой} w={w} тусклая={!можно} onClick={() => играть(i, к)} />
                     </КартаВРуке>
                   );
                 })}
               </div>
             );
           })()}
-          <div className="flex items-center gap-3 px-4 pb-5 pt-2">
-            <div ref={колодаRef} className="fpile" title={ТБ.добор(бой.добор.length)}><span>🂠</span><b>{бой.добор.length}</b></div>
-            <div className="fight-energy"><b>{бой.энергия}</b><small>/{ПРОКЛЯТЫЕ.бой.энергия}</small></div>
-            <div ref={сбросRef} className="fpile fpile-discard ml-auto" title={ТБ.сброс(бой.сброс.length)}><span>🂠</span><b>{бой.сброс.length}</b></div>
-            <button className="fight-end" disabled={ждём || !!бой.итог} onClick={ход}>{ТБ.конецХода}</button>
+
+          {/* панель игрока */}
+          <div ref={игрокRef} className="fhud" style={{ paddingBottom: 14 }}>
+            {цифры.filter((ц) => ц.кто === "игрок").map((ц, k) => <span key={ц.id} className={`ffloat ${ц.класс}`} style={{ left: `${40 + ((k * 23) % 30)}%`, top: -24 }}>{ц.текст}</span>)}
+            <div className="flex flex-col items-start gap-2">
+              <div className={`forb ${бой.энергия ? "" : "empty"}`} title={ТБ.энергия}>
+                <b>{бой.энергия}</b><small>/{ПРОКЛЯТЫЕ.бой.энергия}</small>
+              </div>
+              <div ref={колодаRef} className="fpile" title={ТБ.добор(бой.добор.length)}><span /><b>{бой.добор.length}</b></div>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="fhud-name">{ТБ.ты}</div>
+              <Полоса hp={и.hp} max={и.max} броня={и.броня} класс="me" />
+              <div className="fstatus fstatus-left">
+                {и.уклон > 0 && <span className="st-uklon">💨 {и.уклон}</span>}
+                {и.шипы > 0 && <span className="st-ship">🌵 {и.шипы}</span>}
+                {и.сила > 0 && <span className="st-sila">💪 {и.сила}</span>}
+                {и.реген.ходов > 0 && <span className="st-regen">💚 {и.реген.n}×{и.реген.ходов}</span>}
+              </div>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <button className="fight-end fhud-end" disabled={ждём || !!бой.итог} onClick={ход}>{ТБ.конецХода}</button>
+              <div ref={сбросRef} className="fpile fpile-discard" title={ТБ.сброс(бой.сброс.length)}><span /><b>{бой.сброс.length}</b></div>
+            </div>
           </div>
-          <div ref={сценаRef} className="fhand-stage" aria-hidden />
         </div>
+        <div ref={сценаRef} className="fhand-stage" aria-hidden />
 
         {итог && (
           <div className="fight-over">

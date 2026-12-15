@@ -1298,10 +1298,111 @@ html, body { overflow-x: hidden; }
 .fc-mix { --c: #ffc44a; }
 .fc-junk { --c: #b45ad8; }
 /* бой */
-.fight-merchant { position: relative; width: 190px; height: 190px; margin-top: 4px; transition: transform .3s, filter .3s; }
-.fight-merchant img { width: 100%; height: 100%; object-fit: contain; filter: sepia(.45) hue-rotate(-30deg) saturate(1.8) brightness(.85) drop-shadow(0 0 18px rgba(255,40,20,.55)); }
-.fight-merchant.acting { transform: scale(1.06) translateY(6px); }
-.fight-merchant.dead { filter: grayscale(1) brightness(.4); transform: rotate(-8deg) translateY(16px); }
+/* --- арена: бесконечная пустота (пол уходит к горизонту, кольца-порталы тянутся в темноту, туман, угли) --- */
+.farena { background: #050102; overflow: hidden; }
+.fvoid { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  background: radial-gradient(60% 34% at 50% 34%, rgba(120,18,10,.55), transparent 70%), radial-gradient(120% 70% at 50% 36%, #1c0506 0%, #0b0203 45%, #030001 80%); }
+.fvoid-rings { position: absolute; left: 50%; top: 33%; width: 0; height: 0; }
+.fvoid-rings i { position: absolute; left: 0; top: 0; width: 260px; height: 330px; margin: -165px 0 0 -130px; border-radius: 46% 46% 8% 8% / 40% 40% 6% 6%;
+  border: 2px solid rgba(255,70,30,.55); box-shadow: 0 0 18px rgba(255,50,20,.35), inset 0 0 18px rgba(255,50,20,.25);
+  animation: fvoid-ring 9s linear infinite; opacity: 0; }
+@keyframes fvoid-ring { 0% { transform: scale(.05); opacity: 0; } 15% { opacity: .5; } 70% { opacity: .35; } 100% { transform: scale(2.4); opacity: 0; } }
+.fvoid-floor { position: absolute; left: -60%; right: -60%; top: 50%; height: 80%; transform-origin: 50% 0; transform: perspective(240px) rotateX(72deg);
+  background-image: linear-gradient(rgba(255,80,40,.35) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(255,80,40,.28) 1.5px, transparent 1.5px);
+  background-size: 54px 54px; animation: fvoid-floor 2.6s linear infinite;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.25) 18%, #000 70%); mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,.25) 18%, #000 70%); }
+@keyframes fvoid-floor { from { background-position: 0 0; } to { background-position: 0 -54px; } }
+.fvoid-fog { position: absolute; inset: -20% -40%; background: radial-gradient(40% 18% at 30% 52%, rgba(90,20,16,.35), transparent 70%), radial-gradient(36% 16% at 72% 48%, rgba(70,14,12,.35), transparent 70%);
+  animation: fvoid-fog 14s ease-in-out infinite alternate; }
+@keyframes fvoid-fog { to { transform: translateX(12%); } }
+.fvoid-embers { position: absolute; inset: 0;
+  background-image: radial-gradient(1.6px 1.6px at 20% 80%, #ff9a4a, transparent), radial-gradient(1.4px 1.4px at 70% 90%, #ffc07a, transparent), radial-gradient(1.2px 1.2px at 45% 70%, #ff6a2a, transparent),
+    radial-gradient(1.6px 1.6px at 85% 60%, #ff8a3a, transparent), radial-gradient(1.2px 1.2px at 10% 50%, #ffb06a, transparent), radial-gradient(1.4px 1.4px at 60% 40%, #ff7a3a, transparent);
+  background-size: 100% 100%; animation: fvoid-embers 7s linear infinite; opacity: .8; }
+@keyframes fvoid-embers { from { transform: translateY(20%); opacity: 0; } 20% { opacity: .9; } to { transform: translateY(-40%); opacity: 0; } }
+.fhurt { position: absolute; inset: 0; z-index: 30; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px rgba(255,20,10,.75); background: rgba(255,0,0,.12); }
+
+/* --- торговец: живой (дышит, качается; реакции — Web Animations в MerchantFight.tsx) --- */
+.fboss-zone { position: relative; flex: 1 1 0; min-height: 150px; display: flex; justify-content: center; }
+.fboss-zone .fintent { position: absolute; left: 10px; top: 8%; z-index: 6; align-items: flex-start; max-width: 42%; }
+.fboss-zone .fintent small { text-align: left; }
+.fboss { position: relative; height: 100%; aspect-ratio: 1.1; display: flex; justify-content: center; will-change: transform; }
+.fboss-react, .fboss-idle { position: absolute; inset: 0; display: flex; justify-content: center; transform-origin: 50% 100%; }
+.fboss-idle { animation: fboss-breathe 3.4s ease-in-out infinite; }
+@keyframes fboss-breathe { 0%, 100% { transform: scale(1, 1) rotate(0); } 30% { transform: scale(1.012, 1.026) rotate(.4deg); } 65% { transform: scale(1.004, 1.008) rotate(-.4deg); } }
+.fboss-img { height: 112%; max-width: none; margin-top: -4%; aspect-ratio: 3 / 2; object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 0 22px rgba(255,40,20,.45));
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 98%); mask-image: linear-gradient(to bottom, #000 72%, transparent 98%); }
+.fboss-aura { position: absolute; left: 18%; right: 18%; top: 8%; bottom: 0; border-radius: 50%; pointer-events: none; opacity: .5;
+  background: radial-gradient(closest-side, rgba(255,60,20,.45), transparent); animation: fboss-aura 3.4s ease-in-out infinite; }
+@keyframes fboss-aura { 50% { opacity: .8; transform: scale(1.05); } }
+.fboss.charge .fboss-idle { animation-duration: 1.1s; }
+.fboss.charge .fboss-react { transform: rotate(-2deg) translateY(-4px); transition: transform .4s; }
+.fboss.charge .fboss-aura { opacity: 1; background: radial-gradient(closest-side, rgba(255,30,10,.8), transparent); animation-duration: .7s; }
+.fboss.angry .fboss-aura { background: radial-gradient(closest-side, rgba(255,40,10,.7), transparent); }
+.fboss.poisoned .fboss-img { filter: drop-shadow(0 0 16px rgba(150,255,80,.45)) hue-rotate(10deg); }
+.fboss-shield { position: absolute; left: 22%; right: 22%; top: 4%; bottom: 6%; border-radius: 48% 48% 40% 40%; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(closest-side, transparent 70%, rgba(110,160,255,.35) 92%, rgba(190,215,255,.7));
+  box-shadow: 0 0 22px rgba(110,160,255,.4); }
+.fboss.armored .fboss-shield { opacity: 1; animation: fboss-shield 2.2s ease-in-out infinite; }
+@keyframes fboss-shield { 50% { opacity: .6; transform: scale(1.02); } }
+.fboss.dead .fboss-react { animation: fboss-die 1s ease-in forwards; }
+.fboss.dead .fboss-aura, .fboss.dead .fboss-shield { opacity: 0; }
+@keyframes fboss-die { 30% { transform: translateY(-6px) rotate(-3deg); filter: brightness(3) saturate(0); } 100% { transform: translateY(40px) rotate(8deg) scale(.92); filter: grayscale(1) brightness(.25); opacity: .35; } }
+.fboss .ffloat { top: 34%; }
+.ff-big { font-size: 40px !important; color: #ffe07a !important; text-shadow: 0 3px 0 #7a0f08, 0 0 18px rgba(255,120,30,.9) !important; }
+
+/* --- табличка торговца (имя, стадия, здоровье) --- */
+.fplate { position: relative; margin: -6px 22px 0; padding: 8px 16px 6px; z-index: 5;
+  background: linear-gradient(180deg, rgba(40,8,8,.92), rgba(16,3,4,.92)); border: 1px solid rgba(255,110,60,.45);
+  clip-path: polygon(0 50%, 12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%); box-shadow: 0 0 22px rgba(255,40,20,.25); }
+.fplate-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 5px; }
+.fplate-top b { font-size: 15px; font-weight: 900; letter-spacing: .03em; color: #ffe1d6; }
+.fplate-top span { font-size: 11px; font-weight: 900; color: #ffb08a; text-transform: uppercase; letter-spacing: .05em; }
+.fplate .fstatus { margin-top: 4px; min-height: 0; }
+.fbar-ghost { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; background: rgba(255,240,200,.85); transition: width .5s ease .3s; }
+.fbar-fill { position: relative; }
+
+/* --- стол: куда смахивают карту --- */
+.ftable { position: absolute; left: 14px; right: 14px; bottom: calc(100% - 4px); height: 64px; border-radius: 50%; pointer-events: none; display: flex; align-items: center; justify-content: center;
+  border: 1.5px dashed rgba(255,140,80,0); transition: all .2s; }
+.ftable span { font-size: 11px; font-weight: 800; color: rgba(255,210,190,.55); text-align: center; }
+.ftable.drag { border-color: rgba(255,140,80,.45); background: radial-gradient(closest-side, rgba(255,90,40,.14), transparent); }
+.ftable.on { border-color: #ffb08a; border-style: solid; background: radial-gradient(closest-side, rgba(255,120,50,.35), transparent); box-shadow: 0 0 30px rgba(255,90,40,.45); }
+.ftable.on span { color: #fff; font-size: 13px; }
+
+/* --- панель игрока --- */
+.fhud { position: relative; display: flex; align-items: flex-start; gap: 10px; margin: 0 8px; padding: 10px 10px 14px; border-radius: 18px 18px 14px 14px;
+  background: linear-gradient(180deg, rgba(34,10,10,.94), rgba(14,4,5,.97)); border: 1px solid rgba(255,110,60,.3); box-shadow: 0 -6px 24px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,180,140,.12); }
+.fhud-name { margin: 2px 0 4px; font-size: 12px; font-weight: 900; color: #c8ffd8; letter-spacing: .04em; }
+.fhud .fbar { height: 20px; }
+.fstatus-left { justify-content: flex-start; margin-top: 5px; min-height: 18px; }
+.fhud-end { padding: 10px 12px; font-size: 13px; border-radius: 12px; white-space: nowrap; }
+.forb { position: relative; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: baseline; justify-content: center; padding-top: 10px; color: #2a1600;
+  background: radial-gradient(circle at 35% 30%, #fff6c0, #f0b020 55%, #9a5a00); border: 2px solid #ffe08a; box-shadow: 0 0 18px rgba(255,190,40,.7), inset 0 -4px 8px rgba(120,60,0,.6);
+  animation: forb 2.4s ease-in-out infinite; }
+.forb b { font-size: 22px; font-weight: 900; line-height: 1; } .forb small { font-size: 11px; font-weight: 800; }
+.forb.empty { filter: grayscale(.85) brightness(.55); animation: none; }
+@keyframes forb { 50% { box-shadow: 0 0 28px rgba(255,200,60,.95), inset 0 -4px 8px rgba(120,60,0,.6); } }
+
+/* --- эффекты удара (DOM-частицы в .fhand-stage) --- */
+.fspark { position: fixed; border-radius: 50%; pointer-events: none; will-change: transform, opacity; }
+.fx-slash, .fx-ring, .fx-shield, .fx-label { position: fixed; pointer-events: none; font-style: normal; }
+.fx-slash { width: 190px; height: 7px; margin: -3.5px 0 0 -95px; border-radius: 50%; background: linear-gradient(90deg, transparent, #fff 45%, #ffe08a 55%, transparent);
+  box-shadow: 0 0 18px #ffb03a; transform: rotate(-32deg) scaleX(0); animation: fx-slash .32s ease-out forwards; }
+@keyframes fx-slash { 0% { transform: rotate(-32deg) scaleX(0); opacity: 1; } 45% { transform: rotate(-32deg) scaleX(1.1); opacity: 1; } 100% { transform: rotate(-32deg) scaleX(1.25) scaleY(.2); opacity: 0; } }
+.fx-ring { width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 4px solid #ffd27a; box-shadow: 0 0 20px #ff7a1a, inset 0 0 12px #ff7a1a; animation: fx-ring .45s ease-out forwards; }
+.fx-ring-red { border-color: #ff3a12; box-shadow: 0 0 24px #ff1a0a, inset 0 0 14px #ff1a0a; }
+@keyframes fx-ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(4); opacity: 0; border-width: 1px; } }
+.fx-shield { width: 74px; height: 84px; margin: -42px 0 0 -37px; clip-path: polygon(50% 0, 100% 18%, 92% 62%, 50% 100%, 8% 62%, 0 18%);
+  background: radial-gradient(circle at 50% 35%, rgba(230,240,255,.95), rgba(110,160,255,.75) 45%, rgba(40,70,200,.5)); animation: fx-shield .55s ease-out forwards; }
+.fx-shield-big { animation-duration: .75s; }
+@keyframes fx-shield { 0% { transform: scale(.4); opacity: 0; } 25% { transform: scale(1.15); opacity: 1; } 60% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+.fx-label { z-index: 2; transform: translate(-50%, -50%); white-space: nowrap; font-size: 22px; font-weight: 900; color: #cfe0ff; text-shadow: 0 2px 0 #102060, 0 0 14px rgba(110,160,255,.9);
+  animation: fx-label .9s ease-out forwards; }
+.fx-label-parry { font-size: 28px; color: #fff; text-shadow: 0 2px 0 #102060, 0 0 22px #6a9cff, 0 0 40px #6a9cff; }
+.fx-label-dodge { color: #e8f6ff; }
+@keyframes fx-label { 0% { transform: translate(-50%, -30%) scale(.5); opacity: 0; } 20% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -110%) scale(1); opacity: 0; } }
 .fbar { position: relative; width: 100%; height: 18px; border-radius: 999px; overflow: visible; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.15); }
 .fbar-fill { height: 100%; border-radius: 999px; transition: width .35s ease; }
 .fbar.enemy .fbar-fill { background: linear-gradient(90deg, #ff4a2a, #b01208); }
@@ -1322,7 +1423,7 @@ html, body { overflow-x: hidden; }
 .ff-сила { color: #ffb37a; font-size: 18px; } .ff-слабость { color: #9ad0ff; font-size: 18px; } .ff-порча { color: #e090ff; font-size: 18px; }
 @keyframes ffloat { from { opacity: 0; transform: translate(-50%, 10px) scale(.7); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } to { opacity: 0; transform: translate(-50%, -46px) scale(1); } }
 /* рука веером: карты стоят от центра, при перестройке плавно переезжают; полёт карт — Web Animations в MerchantFight.tsx */
-.fight-hand { position: relative; height: 158px; margin-top: 8px; }
+.fight-hand { position: relative; height: 150px; margin-top: 10px; touch-action: none; }
 .fhand-pos { position: absolute; left: 50%; top: 10px; width: 0; display: flex; justify-content: center; transform-origin: 50% 100%;
   transition: transform .28s cubic-bezier(.2,.8,.3,1); }
 .fhand-card { flex-shrink: 0; transition: translate .15s; }
@@ -1332,9 +1433,9 @@ html, body { overflow-x: hidden; }
 .fhand-fly { position: fixed; z-index: 40; pointer-events: none; display: flex; justify-content: center; will-change: transform;
   filter: drop-shadow(0 12px 18px rgba(0,0,0,.7)); }
 .fhand-fly .fcard { box-shadow: 0 0 0 2px var(--c), 0 0 26px var(--c); }
-.fpile { position: relative; width: 40px; height: 54px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+.fpile { position: relative; width: 36px; height: 48px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
   background: linear-gradient(160deg, #3a2224, #160a0b); box-shadow: 0 0 0 1.5px rgba(255,190,120,.45), 3px 3px 0 -1px #2a1214, 3px 3px 0 0 rgba(255,190,120,.25); }
-.fpile span { font-size: 26px; color: rgba(255,200,150,.35); line-height: 1; }
+.fpile span { position: absolute; inset: 5px; border-radius: 5px; border: 1px solid rgba(255,190,120,.35); background: repeating-linear-gradient(45deg, rgba(255,120,60,.18) 0 3px, transparent 3px 7px); }
 .fpile b { position: absolute; right: -6px; bottom: -6px; min-width: 20px; padding: 0 4px; border-radius: 10px; font-size: 11px; font-weight: 900; text-align: center;
   color: #fff; background: #7a0f08; box-shadow: 0 0 0 1.5px #ffb08a; }
 .fpile-discard { filter: saturate(.4) brightness(.8); }
@@ -1351,6 +1452,16 @@ html, body { overflow-x: hidden; }
 @keyframes fover { from { opacity: 0; } }
 
 /* ===== ПРОКЛЯТЫЙ 3 В РЯД: черепа ===== */
+/* 3 в ряд: собранная фишка испепеляется — вспыхивает, темнеет и сгорает снизу вверх тлеющей кромкой (длительность — --m3t) */
+@property --m3b { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.m3-burn { animation: m3-burn var(--m3t, 400ms) ease-in forwards; pointer-events: none; }
+.m3-burn > div {
+  animation: m3-burn-mask var(--m3t, 400ms) ease-in forwards;
+  -webkit-mask-image: linear-gradient(to top, transparent calc(var(--m3b) - 4%), #000 calc(var(--m3b) + 14%));
+  mask-image: linear-gradient(to top, transparent calc(var(--m3b) - 4%), #000 calc(var(--m3b) + 14%));
+}
+@keyframes m3-burn { 0% { filter: none; transform: scale(1); } 25% { filter: brightness(1.8) sepia(1) saturate(4) hue-rotate(-25deg) drop-shadow(0 0 6px #ff7a1a); transform: scale(1.08); } 70% { filter: brightness(0.6) sepia(1) saturate(3) hue-rotate(-30deg) drop-shadow(0 0 5px #ff4a10); } 100% { filter: brightness(0.2) sepia(1) drop-shadow(0 0 3px #ff4a10); transform: scale(0.94) translateY(-6%); opacity: 0.2; } }
+@keyframes m3-burn-mask { 0% { --m3b: -20%; } 30% { --m3b: -10%; } 100% { --m3b: 110%; } }
 .m3-cursed { background: radial-gradient(120% 90% at 50% 40%, rgba(60, 8, 8, 0.75), rgba(10, 2, 4, 0.92)); box-shadow: 0 0 0 2px rgba(220, 50, 30, 0.65), 0 0 26px rgba(200, 30, 10, 0.35), inset 0 0 40px rgba(255, 60, 20, 0.12); }
 .m3-skull-cell { background: rgba(30, 6, 8, 0.85); box-shadow: inset 0 0 0 1.5px rgba(255, 70, 40, 0.55), inset 0 0 14px rgba(255, 40, 20, 0.35); }
 .m3-skull-cell [data-sym] { filter: grayscale(1) brightness(0.45); opacity: 0.55; }

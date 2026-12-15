@@ -215,35 +215,43 @@ export default function Match3() {
     const tx = ц.left + ц.width * заполнено, ty = ц.top + ц.height / 2;
     const доляОчков = очкиБатча / части.length;
     части.forEach((i, n) => {
-      const к = п[i]!;
-      const сим = К.символы[к.тип];
       const размер = Math.min(шагX, шагY) * 0.7;
       const x0 = р.left + (i % КОЛ) * шагX + (шагX - размер) / 2;
       const y0 = р.top + Math.floor(i / КОЛ) * шагY + (шагY - размер) / 2;
-      const el = document.createElement("div");
-      el.style.cssText = `position:absolute;left:${x0}px;top:${y0}px;width:${размер}px;height:${размер}px;display:flex;align-items:center;justify-content:center;pointer-events:none;will-change:transform,opacity`;
-      if (фото[сим.id]) {
-        const img = document.createElement("img");
-        img.src = К.папка + сим.файл;
-        img.alt = "";
-        img.draggable = false;
-        img.style.cssText = "width:100%;height:100%;object-fit:contain";
-        el.appendChild(img);
-      } else {
-        el.textContent = сим.эмодзи;
-        el.style.fontSize = `${размер * 0.8}px`;
-        el.style.lineHeight = "1";
+      // фишка сгорает на месте (класс m3-burn), к полосе прогресса летит её уголёк, вокруг — искры
+      const cx = x0 + размер / 2, cy = y0 + размер / 2;
+      for (let k = 0; k < К.испепеление.искр; k++) {
+        const ис = document.createElement("div");
+        const r = 2 + Math.random() * 3;
+        const пепел = k % 3 === 2;
+        ис.style.cssText = `position:absolute;left:${cx - r}px;top:${cy - r}px;width:${r * 2}px;height:${r * 2}px;border-radius:50%;pointer-events:none;will-change:transform,opacity;` +
+          (пепел ? "background:#3a2a26;" : `background:${Math.random() < 0.5 ? "#ffd27a" : "#ff7a1a"};box-shadow:0 0 6px 2px rgba(255,120,30,.8);`);
+        слой.appendChild(ис);
+        const ugol = Math.random() * Math.PI * 2, dist = размер * (0.25 + Math.random() * 0.45);
+        const sx = Math.cos(ugol) * dist, sy = Math.sin(ugol) * dist * 0.6 - размер * (0.35 + Math.random() * 0.6);
+        ис.animate(
+          [
+            { transform: "translate(0,0) scale(1)", opacity: 1 },
+            { transform: `translate(${sx}px,${sy}px) scale(${пепел ? 0.8 : 0.3})`, opacity: 0 },
+          ],
+          { duration: К.испепеление.мс * (1.2 + Math.random()), delay: n * 20 + Math.random() * 120, easing: "cubic-bezier(.2,.7,.4,1)", fill: "backwards" }
+        ).finished.then(() => ис.remove(), () => ис.remove());
       }
+      const el = document.createElement("div");
+      const ру = размер * 0.22;
+      el.style.cssText = `position:absolute;left:${cx - ру}px;top:${cy - ру}px;width:${ру * 2}px;height:${ру * 2}px;border-radius:50%;pointer-events:none;will-change:transform,opacity;` +
+        "background:radial-gradient(circle,#fff6c8 0%,#ffb03a 40%,rgba(255,90,20,0) 72%);";
       слой.appendChild(el);
-      const dx = tx - (x0 + размер / 2), dy = ty - (y0 + размер / 2);
-      const подъём = -(60 + Math.random() * 50);
+      const dx = tx - cx, dy = ty - cy;
+      const подъём = -(50 + Math.random() * 40);
       const анимация = el.animate(
         [
-          { transform: "translate(0px,0px) scale(1)", opacity: 1 },
-          { transform: `translate(${dx * 0.3}px,${подъём}px) scale(1.15)`, opacity: 1, offset: 0.35 },
-          { transform: `translate(${dx}px,${dy}px) scale(0.3)`, opacity: 0.4 },
+          { transform: "translate(0px,0px) scale(0.4)", opacity: 0 },
+          { transform: `translate(${dx * 0.15}px,${подъём * 0.6}px) scale(1.3)`, opacity: 1, offset: 0.3 },
+          { transform: `translate(${dx * 0.4}px,${подъём}px) scale(1)`, opacity: 1, offset: 0.5 },
+          { transform: `translate(${dx}px,${dy}px) scale(0.5)`, opacity: 0.7 },
         ],
-        { duration: 600, delay: n * 25, easing: "cubic-bezier(.5,0,.85,.5)", fill: "forwards" }
+        { duration: К.испепеление.мс + 420, delay: n * 25, easing: "cubic-bezier(.5,0,.85,.5)", fill: "forwards" }
       );
       анимация.finished.then(
         () => { el.remove(); if (токен === визТокен.current) прибавитьВизуально(доляОчков); },
@@ -400,7 +408,7 @@ export default function Match3() {
         else if (каскад > 1) показатьПопап(Т.игры.три_в_ряд.каскад(каскад));
 
         setУдаляются(new Set([...р.индексы].map((i) => п[i]!.id)));
-        await пауза(240);
+        await пауза(К.испепеление.мс);
 
         const после = [...п];
         р.индексы.forEach((i) => { после[i] = null; });
@@ -574,7 +582,7 @@ export default function Match3() {
                   transition: "none",
                 }}
               >
-                <div className={`h-full w-full p-[4%] transition-all duration-200 ${удал ? "scale-0 opacity-0" : ""} ${выбрана ? "scale-110" : ""}`}>
+                <div className={`h-full w-full p-[4%] transition-transform duration-200 ${удал ? "m3-burn" : ""} ${выбрана ? "scale-110" : ""}`} style={удал ? ({ "--m3t": `${К.испепеление.мс}ms` } as React.CSSProperties) : undefined}>
                   <div className={`relative flex h-full w-full items-center justify-center rounded-lg ${выбрана ? "bg-white/30 ring-2 ring-brand-yellow" : к.череп ? "m3-skull-cell" : "bg-white/10"}`}>
                     {фото[сим.id] ? (
                       <img src={К.папка + сим.файл} alt="" draggable={false} data-sym className="h-[84%] w-[84%] object-contain" style={idle(к.id)} />

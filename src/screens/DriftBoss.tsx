@@ -1151,12 +1151,25 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
       poly(контур(arr, о.p, z), `rgb(${Math.round(42 + 120 * (1 - k) * о.h)},${Math.round(30 + 20 * (1 - k))},${Math.round(30 - 10 * k)})`);
     }
     ctx.globalAlpha = alpha;
-    // целые — боковина и асфальт, у самого края — раскалённые трещины
+    // целые — боковина (асфальт — поверх целой дороги, чтобы граница была рваной, а не прямой)
+    const дрожьО = (о: Осколок, d: number) => (d > -2 ? Math.sin(time * 40 + о.h * 50) * (2 + d) * 0.5 : 0);
     for (const { arr, о, d } of осколки) {
       if (d > 0) continue;
-      const дрожь = d > -2 ? Math.sin(time * 40 + о.h * 50) * (2 + d) * 0.5 : 0;
-      poly(контур(arr, о.p, -WALL_H + дрожь), "#140806");
-      poly(контур(arr, о.p, дрожь), "#2a2324");
+      poly(контур(arr, о.p, -WALL_H + дрожьО(о, d)), "#140806");
+    }
+    roadPath(-WALL_H);
+    ctx.fillStyle = проклятыйЗаезд ? "#140806" : WALL;
+    ctx.fill();
+    roadPath(0);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = проклятыйЗаезд ? "#ff6a24" : ROAD_EDGE;
+    ctx.lineWidth = 2.4 * s;
+    ctx.stroke();
+    ctx.fillStyle = проклятыйЗаезд ? "#2a2324" : ASPHALT;
+    ctx.fill();
+    for (const { arr, о, d } of осколки) {
+      if (d > 0) continue;
+      poly(контур(arr, о.p, дрожьО(о, d)), "#2a2324");
     }
     ctx.globalCompositeOperation = "lighter";
     ctx.lineJoin = "round";
@@ -1170,31 +1183,33 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, W: number, H: numbe
       ctx.stroke();
     }
     ctx.globalCompositeOperation = "source-over";
-    roadPath(-WALL_H);
-    ctx.fillStyle = проклятыйЗаезд ? "#140806" : WALL;
-    ctx.fill();
-    roadPath(0);
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = проклятыйЗаезд ? "#ff6a24" : ROAD_EDGE;
-    ctx.lineWidth = 2.4 * s;
-    ctx.stroke();
-    ctx.fillStyle = проклятыйЗаезд ? "#2a2324" : ASPHALT;
-    ctx.fill();
-    for (const light of [false, true]) {
-      ctx.beginPath();
-      for (let i = rfs; i < to; i++) {
-        for (const arr of routesAt(i)) {
-          for (let j = 0; j < 6; j++) {
-            if (hash(i * 11 + j) > 0.5 !== light) continue;
-            const [sx, sy] = segPoint(arr, i, (j + 0.2 + 0.6 * hash(i * 5 + j)) / 6, -0.85 + 1.7 * hash(i * 7 + j + 0.5), 0);
-            const r = (0.6 + 1.1 * hash(i * 3 + j)) * s;
-            ctx.moveTo(sx + r, sy);
-            ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    const крапинки = (от: number, до: number) => {
+      for (const light of [false, true]) {
+        ctx.beginPath();
+        for (let i = от; i < до; i++) {
+          for (const arr of routesAt(i)) {
+            for (let j = 0; j < 6; j++) {
+              if (hash(i * 11 + j) > 0.5 !== light) continue;
+              const [sx, sy] = segPoint(arr, i, (j + 0.2 + 0.6 * hash(i * 5 + j)) / 6, -0.85 + 1.7 * hash(i * 7 + j + 0.5), 0);
+              const r = (0.6 + 1.1 * hash(i * 3 + j)) * s;
+              ctx.moveTo(sx + r, sy);
+              ctx.arc(sx, sy, r, 0, Math.PI * 2);
+            }
           }
         }
+        ctx.fillStyle = light ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.45)";
+        ctx.fill();
       }
-      ctx.fillStyle = light ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.45)";
-      ctx.fill();
+    };
+    крапинки(rfs, to);
+    // и на целых осколках зоны трещин — чтобы асфальт не обрывался ровной строчкой
+    if (rfs > rf) {
+      ctx.save();
+      ctx.beginPath();
+      for (const { arr, о, d } of осколки) if (d <= 0) addQuad(контур(arr, о.p, 0));
+      ctx.clip();
+      крапинки(Math.max(from, rf - 2), rfs);
+      ctx.restore();
     }
   }
 
