@@ -10,7 +10,14 @@ export type Категория = "rage" | "shadow" | "life";
 export const КАТЕГОРИИ: Категория[] = ["rage", "shadow", "life"];
 export const ключОчков = (к: Категория) => `curse:${к}`;
 
-export const проклятыеОткрыты = () => престижОткрыт();
+// Тестер до релиза: админ ставит игроку галочку «Тестер проклятых игр» (карточка игрока) — флаг в users.mastery
+// под ключом `beta:curses` (клиент mastery только прибавляет, поэтому флаг не затрётся; без миграции).
+export const КЛЮЧ_ТЕСТЕРА = "beta:curses";
+export const тестерПроклятых = (u: Pick<User, "mastery"> | null | undefined) => ((u?.mastery ?? {})[КЛЮЧ_ТЕСТЕРА]?.xp ?? 0) > 0;
+let тестер = false;
+/** Вызывается при каждой отрисовке игры с текущим игроком (App.tsx). */
+export function запомнитьТестера(u: Pick<User, "mastery"> | null | undefined) { тестер = тестерПроклятых(u); }
+export const проклятыеОткрыты = () => тестер || престижОткрыт();
 export const естьПроклятая = (игра: string) => ПРОКЛЯТЫЕ.готовы.includes(игра);
 export const категорияИгры = (игра: string): Категория => ПРОКЛЯТЫЕ.категория[игра] ?? "rage";
 

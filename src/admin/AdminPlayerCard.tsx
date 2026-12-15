@@ -1,5 +1,6 @@
 // Карточка игрока в админке. Свёрнута — одна строка (эмодзи, ник, хэпэшки).
 // Развёрнута — поля разложены по раскрывающимся разделам: баланс, прокачка, рекорды, мастерство, управление.
+import { тестерПроклятых } from "../lib/curses";
 import { useState, type ReactNode } from "react";
 import type { User } from "../types";
 import { Т } from "../texts";
@@ -37,7 +38,7 @@ function Раздел({ заголовок, итог, children, открыт: о
 const стильПоля = "mt-1 h-10 w-full rounded-xl bg-black/30 px-3 text-base font-semibold text-white outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-blue";
 
 export default function КарточкаИгрока({
-  u, изменён, сохраняется, onПоле, onМастерство, onСохранить, onУчастник, onБот, onБан, onУдалить,
+  u, изменён, сохраняется, onПоле, onМастерство, onСохранить, onУчастник, onБот, onТестер, onБан, onУдалить,
 }: {
   u: User;
   изменён: boolean;
@@ -47,6 +48,7 @@ export default function КарточкаИгрока({
   onСохранить: () => void;
   onУчастник: (да: boolean) => void;
   onБот: (да: boolean) => void;
+  onТестер: (да: boolean) => void;
   onБан: (да: boolean) => void;
   onУдалить: () => void;
 }) {
@@ -133,6 +135,13 @@ export default function КарточкаИгрока({
               <span className="flex-1">
                 <span className="block text-sm font-bold">{ТА.ботГалочка}</span>
                 <span className="block text-[11px] text-white/40">{ТА.ботПодсказка}</span>
+              </span>
+            </label>
+            <label className="mt-2 flex items-center gap-2.5 rounded-xl bg-black/20 px-3 py-2.5">
+              <input type="checkbox" checked={тестерПроклятых(u)} onChange={(e) => onТестер(e.target.checked)} className="h-5 w-5 accent-red-500" />
+              <span className="flex-1">
+                <span className="block text-sm font-bold">{ТА.тестерГалочка}</span>
+                <span className="block text-[11px] text-white/40">{ТА.тестерПодсказка}</span>
               </span>
             </label>
             <div className="mt-2 grid grid-cols-2 gap-2">

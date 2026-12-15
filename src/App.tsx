@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { запомнитьТестера } from "./lib/curses";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useUser } from "./store/UserContext";
 import Onboarding, { забытьКодДоступа } from "./screens/Onboarding";
@@ -48,6 +49,7 @@ function Game() {
     return () => clearTimeout(t);
   }, []);
 
+  запомнитьТестера(user); // тестер проклятых игр (галочка в админке) — открыть их до релиза
   const игрокЕсть = !!user;
   useEffect(() => { запомнитьИгрокаДляДоли(user); }, [user]); // «Месть торговца»: доля с выигрышей
   useEffect(() => {

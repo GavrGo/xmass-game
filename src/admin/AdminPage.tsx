@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { listUsers, updateUser, deleteUser } from "../api/users";
+import { supabase } from "../lib/supabase";
+import { КЛЮЧ_ТЕСТЕРА } from "../lib/curses";
 import type { User } from "../types";
 import { Т } from "../texts";
 import { загрузитьСтатистику, загрузитьВсеДуэли, загрузитьВсеРекорды } from "../lib/stats";
@@ -191,6 +193,22 @@ export default function AdminPage() {
     }
   };
 
+  // Галочка «Тестер проклятых игр»: открывает игроку проклятые игры и бой с торговцем до релиза.
+  // Флаг — в users.mastery; mastery читаем свежий из базы прямо перед записью, чтобы не затереть опыт, набранный с момента загрузки списка.
+  const переключитьТестера = async (u: User, да: boolean) => {
+    try {
+      const { data, error } = await supabase.from("users").select("mastery").eq("telegram_id", u.telegram_id).single();
+      if (error) throw error;
+      const м = { ...((data?.mastery ?? {}) as Record<string, { xp: number }>) };
+      if (да) м[КЛЮЧ_ТЕСТЕРА] = { xp: 1 }; else delete м[КЛЮЧ_ТЕСТЕРА];
+      const сохранён = await updateUser(u.telegram_id, { mastery: м });
+      setИгроки((л) => л.map((x) => (x.telegram_id === u.telegram_id ? сохранён : x)));
+      setСообщение(да ? Т.админка.тестерСтал(u.nickname) : Т.админка.тестерСнят(u.nickname));
+    } catch (e: any) {
+      setОшибка(e.message ?? Т.админка.ошибкаСохранения(""));
+    }
+  };
+
   return (
     <div className="p-4 pb-16">
       <div className="mb-3 flex items-center justify-between">
@@ -252,6 +270,7 @@ export default function AdminPage() {
             onСохранить={() => сохранить(u)}
             onУчастник={(да) => pereklyuchitUchastnika(u, да)}
             onБот={(да) => переключитьБота(u, да)}
+            onТестер={(да) => переключитьТестера(u, да)}
             onБан={(да) => переключитьБан(u, да)}
             onУдалить={() => удалить(u)}
           />
