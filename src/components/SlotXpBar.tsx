@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Modal from "./Modal";
+import Эм from "./Emoji";
 import { Иконка, Картинка } from "./Icon";
 import { Т } from "../texts";
-import { СЛОТ, ОПЫТ_СЛОТА, СИМВОЛЫ_СЛОТА, путьКартинкиСимвола } from "../config";
-import { уровеньОпытаСлота } from "../game/slotXp";
+import { СЛОТ, ОПЫТ_СЛОТА, ПРЕСТИЖ_СЛОТА, СИМВОЛЫ_СЛОТА, путьКартинкиСимвола } from "../config";
+import { уровеньОпытаСлота, ценаПрестижаСлота, наградаПрестижаСлота, перкиСлота, type ПрестижСлота, type ВидПерка } from "../game/slotXp";
 
 type Искра = { id: number; x: number; dx: number; dy: number; размер: number; тип: "падает" | "взрыв" };
 
@@ -20,11 +21,21 @@ const CSS = `
 .slot-xp-flash { animation: slotXpFlash .6s ease-out forwards; }
 `;
 
-export default function SlotXpBar({ спинов, активна }: { спинов: number; активна: boolean }) {
+const ТП = Т.престижСлота;
+const ВИДЫ_ПЕРКОВ = Object.keys(ПРЕСТИЖ_СЛОТА.перки) as ВидПерка[];
+
+/** Какие перки открываются ровно на уровне ур (текстом). */
+function перкиУровня(ур: number) {
+  return ВИДЫ_ПЕРКОВ.flatMap((вид) => ПРЕСТИЖ_СЛОТА.перки[вид].filter(([с]) => с === ур).map(([, v]) => ТП.перки[вид](v)));
+}
+
+export default function SlotXpBar({ спинов, активна, престиж = null }: { спинов: number; активна: boolean; престиж?: ПрестижСлота | null }) {
   const [открыт, setОткрыт] = useState(false);
   const [искры, setИскры] = useState<Искра[]>([]);
   const [вспышка, setВспышка] = useState(0);
-  const у = уровеньОпытаСлота(спинов);
+  const у0 = уровеньОпытаСлота(спинов);
+  // в престиже шкала показывает его прогресс; уровень для взрыва — общий (11 + престиж)
+  const у = престиж ? { ...у0, уровень: у0.уровень + престиж.уровень, прогресс: престиж.прогресс } : у0;
   const процент = у.прогресс * 100;
   const счётчик = useRef(0);
   const прогрессRef = useRef(процент);
@@ -75,10 +86,10 @@ export default function SlotXpBar({ спинов, активна }: { спино
         <button
           onClick={() => setОткрыт(true)}
           aria-label="Опыт слота"
-          className="relative flex h-full w-full items-center overflow-hidden rounded-full bg-black/50 ring-1 ring-white/15 active:scale-[0.98]"
+          className={`relative flex h-full w-full items-center overflow-hidden rounded-full bg-black/50 ring-1 ring-white/15 active:scale-[0.98] ${престиж ? "prestige-track" : ""}`}
         >
-          <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-[width] duration-500" style={{ width: `${процент}%` }} />
-          <span className="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white drop-shadow">{у.уровень}</span>
+          <div className={`h-full rounded-full transition-[width] duration-500 ${престиж ? "prestige-fill" : "bg-gradient-to-r from-amber-400 to-orange-500"}`} style={{ width: `${процент}%` }} />
+          <span className="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white drop-shadow">{престиж ? `✦${престиж.уровень}` : у.уровень}</span>
         </button>
 
         {активна && процент > 0 && (
@@ -102,20 +113,22 @@ export default function SlotXpBar({ спинов, активна }: { спино
 
       {открыт && createPortal(
         <Modal тон="calm" onClose={() => setОткрыт(false)}>
+          {престиж && <ПрестижСлотаБлок п={престиж} />}
           <h3 className="text-lg font-bold">Опыт слота</h3>
           <p className="mb-4 text-xs text-white/60">Прокачка влияет только на получаемые сердца.</p>
           <div className="mb-1.5 flex items-baseline justify-between text-sm font-bold">
-            <span>Ур. {у.уровень}</span>
-            <span className="tabular-nums">{у.следующийПорог !== null ? `${спинов}/${у.следующийПорог}` : "Макс"}</span>
+            <span>Ур. {у0.уровень}</span>
+            <span className="tabular-nums">{у0.следующийПорог !== null ? `${спинов}/${у0.следующийПорог}` : "Макс"}</span>
           </div>
           <div className="mb-4 h-2.5 overflow-hidden rounded-full bg-black/40 ring-1 ring-white/10">
-            <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 transition-[width] duration-500" style={{ width: `${Math.round(у.прогресс * 100)}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-yellow-400 transition-[width] duration-500" style={{ width: `${Math.round(у0.прогресс * 100)}%` }} />
           </div>
+          {!престиж && у0.следующийПорог === null && <p className="mb-3 rounded-xl bg-fuchsia-500/10 px-3 py-2 text-xs text-fuchsia-200 ring-1 ring-fuchsia-300/30">✦ {ТП.закрыт}</p>}
           <ul className="space-y-1.5 text-left text-xs">
             {ОПЫТ_СЛОТА.спинов.map((порог, i) => {
               const ур = i + 1;
-              const пройден = ур < у.уровень;
-              const текущий = ур === у.уровень;
+              const пройден = ур < у0.уровень;
+              const текущий = ур === у0.уровень;
               const новые = СИМВОЛЫ_СЛОТА.filter((с) => с.открытьНаУровне === ур);
               return (
                 <li
@@ -143,5 +156,53 @@ export default function SlotXpBar({ спинов, активна }: { спино
         document.body,
       )}
     </>
+  );
+}
+
+/** Престиж слота в окне опыта: уровень, прогресс в спинах, бонус хэпэшек и бусты, лестница из 20 уровней. */
+function ПрестижСлотаБлок({ п }: { п: ПрестижСлота }) {
+  const перки = перкиСлота(п.уровень);
+  const сейчас = [
+    ТП.хэпэшки(Math.round(п.уровень * ПРЕСТИЖ_СЛОТА.бонусХэпэшек * 100)),
+    ...ВИДЫ_ПЕРКОВ.filter((вид) => ПРЕСТИЖ_СЛОТА.перки[вид].some(([с]) => п.уровень >= с)).map((вид) => ТП.перки[вид](перки[вид])),
+  ];
+  return (
+    <div className="prestige-card mb-5 rounded-2xl p-3 text-left">
+      <h3 className="prestige-text text-lg font-extrabold">{ТП.заголовок} · ✦{п.уровень}</h3>
+      <p className="mb-3 text-xs text-white/60">{ТП.подсказка}</p>
+      <div className="mb-1.5 flex items-baseline justify-between text-sm font-bold">
+        <span>{ТП.уровень(п.уровень)}</span>
+        <span className="tabular-nums">{п.нужно ? ТП.прогресс(п.накоплено, п.нужно) : ТП.максимум}</span>
+      </div>
+      <div className="prestige-track mb-3 h-2.5 overflow-hidden rounded-full">
+        <div className="prestige-fill h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.round(п.прогресс * 100)}%` }} />
+      </div>
+      {п.уровень > 0 && (
+        <div className="mb-3 text-xs">
+          <div className="mb-1 font-bold text-white/70">{ТП.сейчас}</div>
+          <ul className="space-y-0.5 text-fuchsia-100">{сейчас.map((т) => <li key={т}>✦ <Эм размер={13}>{т}</Эм></li>)}</ul>
+        </div>
+      )}
+      <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1 text-xs">
+        {Array.from({ length: ПРЕСТИЖ_СЛОТА.максУровень }, (_, i) => {
+          const ур = i + 1;
+          const пройден = ур <= п.уровень;
+          const текущий = ур === п.уровень + 1;
+          return (
+            <li key={ур} className={`rounded-xl px-3 py-2 ${текущий ? "bg-fuchsia-400/20 ring-1 ring-fuchsia-300/70" : пройден ? "opacity-40" : "bg-white/5"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold">✦{ур}</span>
+                <span className="text-white/60">{ценаПрестижаСлота(ур)} спинов</span>
+                <span className="inline-flex items-center gap-1 font-bold text-fuchsia-200">
+                  +{Math.round(ур * ПРЕСТИЖ_СЛОТА.бонусХэпэшек * 100)}% <Иконка имя="хэпэшки" размер={14} />
+                </span>
+              </div>
+              <div className="mt-0.5 text-[11px] text-white/55">{ТП.награда(наградаПрестижаСлота(ур).фриспинов)}</div>
+              {перкиУровня(ур).map((т) => <div key={т} className="mt-0.5 text-[11px] font-semibold text-emerald-300">+ <Эм размер={12}>{т}</Эм></div>)}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

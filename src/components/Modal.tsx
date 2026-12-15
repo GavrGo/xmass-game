@@ -13,10 +13,11 @@ export default function Модалка({
   return (
     <div
       className={`${режим === "fixed" ? "fixed z-[55]" : "absolute z-10"} inset-0 flex justify-center overflow-y-auto bg-black/70 p-4 ${
-        снизу ? "items-end" : "items-center"
+        снизу ? "items-end" : hero ? "items-center" : "items-start"
       }`}
     >
-      <div className={`${тон === "calm" ? "modal-calm" : "modal-card"} relative w-full max-w-sm p-5 text-center ${hero ? "mt-12 pt-14" : ""}`}>
+      {/* my-auto, а не items-center: высокое окно не обрезается сверху, а прокручивается */}
+      <div className={`${тон === "calm" ? "modal-calm" : "modal-card"} relative w-full max-w-sm p-5 text-center ${снизу || hero ? "" : "my-auto"} ${hero ? "mt-12 pt-14" : ""}`}>
         {hero && <div className="absolute -top-12 left-1/2 flex -translate-x-1/2 justify-center">{hero}</div>}
         {onClose && (
           <button onClick={onClose} aria-label={Т.общее.закрыть} className={`absolute right-3 top-3 z-10 rounded-full bg-black/30 text-white/80 ${тон === "calm" ? "h-10 w-10 text-xl" : "h-7 w-7 text-sm"}`}>

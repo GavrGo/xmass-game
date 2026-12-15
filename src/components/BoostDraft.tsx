@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { БУСТЫ, ИдБуста } from "../config";
-import { СостояниеБустов, чтоБудет, редкость, спиновОсталось, описание } from "../game/boosts";
+import { СостояниеБустов, чтоБудет, редкость, спиновОсталось, описание, перкиБустов } from "../game/boosts";
 import BoostCard, { ВИД_РЕДКОСТИ } from "./BoostCard";
 import { Т } from "../texts";
 import { звук } from "../lib/sound";
@@ -92,7 +92,7 @@ export default function BoostDraft({
   const тёмный = выбрана ? редкость(выбрана) === "проклятый" : false;
 
   // Длительность карты в спинах на текущей ставке
-  const длительность = (id: ИдБуста) => Math.max(1, Math.round((БУСТЫ[id].спинов * ставкаКарт) / Math.max(1, ставка, ставкаКарт)));
+  const длительность = (id: ИдБуста) => Math.max(1, Math.round((БУСТЫ[id].спинов * перкиБустов().длительность * ставкаКарт) / Math.max(1, ставка, ставкаКарт)));
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center px-4" style={{ touchAction: "manipulation" }}>
