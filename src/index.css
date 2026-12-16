@@ -1717,3 +1717,5 @@ html, body { overflow-x: hidden; }
 .feed-cursed-tag { display: inline-block; margin-left: 2px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #ffb38a; background: rgba(255, 60, 20, .22); vertical-align: 1px; }
 .feed-dice { background: linear-gradient(100deg, rgba(14, 90, 52, .5), rgba(6, 40, 24, .45) 60%, rgba(0, 0, 0, .3)); box-shadow: inset 0 0 0 1px rgba(80, 220, 140, .16); }
 .stat-cursed { background: linear-gradient(160deg, rgba(90, 12, 6, .45), rgba(20, 4, 4, .6)); box-shadow: inset 0 0 0 1px rgba(255, 80, 40, .16); }
+.feed-dice-train { background: linear-gradient(100deg, rgba(14, 90, 52, .22), rgba(0, 0, 0, .25) 60%); box-shadow: inset 0 0 0 1px rgba(80, 220, 140, .08); }
+.feed-train-tag { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #9fe8c0; background: rgba(80, 220, 140, .14); vertical-align: 1px; }

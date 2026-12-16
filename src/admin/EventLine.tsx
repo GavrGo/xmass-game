@@ -24,6 +24,7 @@ export const НАЗВАНИЯ_ИГР: Record<string, string> = {
   "dice-curse": ТЛ.названия.костиТорговца,
   merchant: Т.бой.название,
   кости: ТЛ.фильтры.кости,
+  "кости-тренировка": ТЛ.кости.тренировкаКостей,
 };
 
 /** Эмодзи-метка вида события. */
@@ -57,6 +58,7 @@ const ЦВЕТ_ВИДА: Record<string, string> = {
 };
 /** Особый фон строки — проклятые партии и кости видно в ленте сразу. */
 const ФОН_ВИДА: Record<string, string> = {
+  // тренировка костей — тот же вид, фон бледнее (класс добавляется по title)
   проклятая: "feed-cursed",
   кости: "feed-dice",
 };
@@ -140,13 +142,15 @@ function телоСобытия(з: ЗаписьЛенты) {
 
     case "кости": {
       const ТК = ТЛ.кости;
-      const проклятье = з.game === "dice-curse";
+      const тренировка = з.title === "тренировка";
+      const проклятье = з.game === "dice-curse" && !тренировка;
       const итог = з.result === "win" ? <span className="font-bold text-emerald-300">{проклятье && з.title ? ТК.снял(з.title) : ТК.успех}</span>
         : з.result === "crash" ? <span className="font-bold text-red-400">{проклятье && з.title ? ТК.усилил(з.title) : ТК.крах}</span>
         : <span className="text-white/55">{проклятье && з.title ? ТК.неСнял(з.title) : ТК.провал}</span>;
       return (
         <>
-          {кто} {ТК.выбросил} <Число n={з.score} /> {ТК.из} <Число n={з.bet} /> в <Игра>{наим(з.game)}</Игра> — {итог}
+          {кто} {ТК.выбросил} <Число n={з.score} /> {ТК.из} <Число n={з.bet} /> в <Игра>{наим(з.game)}</Игра>
+          {тренировка && <> <span className="feed-train-tag">{ТК.тренировка}</span></>} — {итог}
         </>
       );
     }
@@ -257,7 +261,7 @@ export function СтрокаСобытия({ запись, компакт = fals
 
   return (
     <div
-      className={`flex items-start gap-2 rounded-xl bg-black/25 ${ФОН_ВИДА[запись.kind] ?? ""} ${компакт ? "px-2 py-1.5" : "px-2.5 py-2"}`}
+      className={`flex items-start gap-2 rounded-xl bg-black/25 ${ФОН_ВИДА[запись.kind] ?? ""} ${запись.kind === "кости" && запись.title === "тренировка" ? "feed-dice-train" : ""} ${компакт ? "px-2 py-1.5" : "px-2.5 py-2"}`}
       style={{ borderLeft: `3px solid ${цвет}` }}
     >
       <span className={`shrink-0 ${компакт ? "text-sm" : "text-base"}`} style={{ lineHeight: 1.4 }}>
