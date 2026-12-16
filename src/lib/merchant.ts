@@ -164,9 +164,12 @@ export function игрДокачано(u: Pick<User, "mastery">): number {
 }
 
 /** Доигранные дуэли игрока (вызвал он или его) после начала события: сколько их и сумма ставок самых крупных. */
+// Задание «Отправить 2 дуэли»: только вызовы самого игрока, и только с итогом — сыграна, отказ или истекла (24 ч без ответа).
+// Отправил — ещё не засчитано, ждём ответа: игрок рискует, что ставку примут.
+export const ИТОГ_ДУЭЛИ = ["finished", "declined", "expired"];
 export async function дуэлиСНачала(id: number, начало: number): Promise<{ штук: number; сумма: number }> {
   const { data, error } = await supabase.from("duels").select("bet")
-    .or(`challenger_id.eq.${id},target_id.eq.${id}`).eq("status", "finished")
+    .eq("challenger_id", id).in("status", ИТОГ_ДУЭЛИ)
     .gte("created_at", new Date(начало).toISOString()).order("bet", { ascending: false }).limit(З.дуэли.штук);
   if (error) throw error;
   const ставки = (data ?? []).map((d: any) => Number(d.bet) || 0);
@@ -361,7 +364,7 @@ const начало = () => РАСПИСАНИЕ.find((и) => и.id === ИВЕН�
 type ДуэльАдмина = { challenger_id: number; target_id: number; bet: number; status: string; created_at: string };
 /** Дуэли игрока для задания (как дуэлиСНачала, но по уже загруженному списку админки). */
 function дуэлиИзСписка(id: number, дуэли: ДуэльАдмина[]) {
-  const ставки = дуэли.filter((д) => д.status === "finished" && (д.challenger_id === id || д.target_id === id) && new Date(д.created_at).getTime() >= начало())
+  const ставки = дуэли.filter((д) => ИТОГ_ДУЭЛИ.includes(д.status) && д.challenger_id === id && new Date(д.created_at).getTime() >= начало())
     .map((д) => д.bet).sort((а, б) => б - а).slice(0, З.дуэли.штук);
   return { штук: ставки.length, сумма: ставки.reduce((а, б) => а + б, 0) };
 }
