@@ -100,7 +100,7 @@ export default function ЗащитаАдмина({ игроки, дуэли }: {
     if (!лента) return [];
     const м = new Map<string, number>();
     for (const з of лента) {
-      if ((з.kind !== "игра" && з.kind !== "блэкджек") || !з.telegram_id) continue;
+      if ((з.kind !== "игра" && з.kind !== "проклятая" && з.kind !== "блэкджек") || !з.telegram_id) continue;
       const час = Math.floor(new Date(з.created_at).getTime() / 3_600_000);
       const к = `${з.telegram_id}|${з.game}|${час}`;
       м.set(к, (м.get(к) ?? 0) + 1);

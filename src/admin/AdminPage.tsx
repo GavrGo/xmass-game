@@ -10,7 +10,7 @@ import { загрузитьСтатистику, загрузитьВсеДуэ�
 import type { СтрокаСтатистики, СтрокаДуэли, СтрокаРекорда } from "../lib/stats";
 import { загрузитьЛенту, слушатьЛенту, сТекущимиИменами } from "../lib/activity";
 import type { ЗаписьЛенты } from "../lib/activity";
-import { ОПЫТ_СЛОТА, МАСТЕРСТВО } from "../config";
+import { ОПЫТ_СЛОТА, МАСТЕРСТВО, РЕЙТИНГИ_АДМИНКИ } from "../config";
 import СтатистикаАдмина from "./AdminStats";
 import РассылкаАдмина from "./AdminBroadcast";
 import ЛентаАдмина from "./AdminFeed";
@@ -44,8 +44,9 @@ export default function AdminPage() {
   const [банId, setБанId] = useState("");
   const [инструменты, setИнструменты] = useState(false);
 
-  const загрузить = async () => {
-    setЗагрузка(true);
+  const [метка, setМетка] = useState(0); // растёт при каждом обновлении — статистика перезагружает то, что берёт из ленты
+  const загрузить = async (тихо = false) => {
+    if (!тихо) setЗагрузка(true);
     setОшибка("");
     try {
       // Всё, что нужно вкладкам «Статистика» и «Лента», тянем одним заходом
@@ -60,7 +61,8 @@ export default function AdminPage() {
       setСтатистика(стат);
       setДуэли(д);
       setРекорды(р);
-      setЛента(л);
+      setЛента((было) => (тихо ? [...л, ...было.filter((x) => !л.some((y) => y.id === x.id))].sort((а, б) => б.id - а.id).slice(0, 300) : л));
+      setМетка((м) => м + 1);
     } catch (e: any) {
       setОшибка(Т.админка.ошибкиЗагрузки(e.message ?? ""));
     }
@@ -70,6 +72,12 @@ export default function AdminPage() {
   // Игроков грузим только когда точно известно, что пользователь — админ
   useEffect(() => {
     if (isAdmin) загрузить();
+  }, [isAdmin]);
+  // Статистика живая: раз в СТАТИСТИКА_АДМИНКИ минут всё перечитывается тихо (без «Загрузка…»), пока вкладка открыта
+  useEffect(() => {
+    if (!isAdmin) return;
+    const т = setInterval(() => { if (document.visibilityState === "visible") загрузить(true); }, РЕЙТИНГИ_АДМИНКИ.обновлятьМинут * 60_000);
+    return () => clearInterval(т);
   }, [isAdmin]);
 
   // Живая лента. Подписка одна на всю админку и только у админа — на игру это не влияет.
@@ -226,7 +234,7 @@ export default function AdminPage() {
             </button>
           ))}
         </div>
-        <button onClick={загрузить} title="Обновить цифры" className={`h-10 w-10 shrink-0 rounded-2xl bg-surface text-lg ring-1 ring-white/10 ${загрузка ? "animate-spin" : ""}`}>↻</button>
+        <button onClick={() => загрузить()} title="Обновить цифры" className={`h-10 w-10 shrink-0 rounded-2xl bg-surface text-lg ring-1 ring-white/10 ${загрузка ? "animate-spin" : ""}`}>↻</button>
       </div>
 
       {вкладка === "игроки" && (
@@ -280,7 +288,7 @@ export default function AdminPage() {
       </>
       )}
       {вкладка === "статистика" && (
-        <СтатистикаАдмина игроки={игроки} статистика={статистика} дуэли={дуэли} рекорды={рекорды} лента={сТекущимиИменами(лента, игроки)} />
+        <СтатистикаАдмина игроки={игроки} статистика={статистика} дуэли={дуэли} рекорды={рекорды} лента={сТекущимиИменами(лента, игроки)} метка={метка} />
       )}
       {вкладка === "лента" && <ЛентаАдмина лента={лента} всего={лента.length} игроки={игроки} />}
       {вкладка === "рассылка" && <РассылкаАдмина игроки={игроки} />}

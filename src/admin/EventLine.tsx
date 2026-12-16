@@ -20,6 +20,10 @@ export const НАЗВАНИЯ_ИГР: Record<string, string> = {
   blackjack: ТЛ.названия.блэкджек,
   duel: ТЛ.названия.дуэль,
   starfall: Т.ивенты.казна.звездопад.название,
+  dice: ТЛ.названия.кости,
+  "dice-curse": ТЛ.названия.костиТорговца,
+  merchant: Т.бой.название,
+  кости: ТЛ.фильтры.кости,
 };
 
 /** Эмодзи-метка вида события. */
@@ -32,6 +36,8 @@ export const ЗНАЧОК_ВИДА: Record<string, string> = {
   обмен: "🔁",
   прокачка: "⬆️",
   рекорд: "🏆",
+  проклятая: "😈",
+  кости: "🎲",
   прочее: "•",
 };
 
@@ -45,7 +51,14 @@ const ЦВЕТ_ВИДА: Record<string, string> = {
   обмен: "#59C3FF",
   прокачка: "#FFA23E",
   рекорд: "#FFD000",
+  проклятая: "#FF3B1F",
+  кости: "#2FBF71",
   прочее: "#8E8E93",
+};
+/** Особый фон строки — проклятые партии и кости видно в ленте сразу. */
+const ФОН_ВИДА: Record<string, string> = {
+  проклятая: "feed-cursed",
+  кости: "feed-dice",
 };
 
 const число = (n: number) => Math.abs(Math.round(n)).toLocaleString("ru-RU");
@@ -102,6 +115,41 @@ function телоСобытия(з: ЗаписьЛенты) {
           {з.chips > 0 && <> и получил <Число n={з.chips} знак="+" />{Вал("фишки")}</>}
         </>
       );
+
+    case "проклятая": {
+      const ТП = ТЛ.проклятая;
+      const метка = <span className="feed-cursed-tag">{ТП.метка}</span>;
+      if (з.game === "merchant") {
+        const текст = з.result === "win" ? ТП.бойПобеда(з.score) : з.title === "сдался" ? ТП.бойСдался(з.score) : ТП.бойПоражение(з.score);
+        return (
+          <>
+            {кто} <span className={з.result === "win" ? "font-bold text-orange-300" : "text-red-300"}>{текст}</span>
+            {з.result === "win" && з.title === "повтор" && <> <span className="text-white/40">{ТП.бойПовтор}</span></>}
+            {з.chips > 0 && <> {ТП.получил} <Число n={з.chips} знак="+" />{Вал("фишки")}</>}
+          </>
+        );
+      }
+      return (
+        <>
+          {кто} {з.score > 0 ? <>{ТП.набрал} <Число n={з.score} /> {ТП.очков}</> : ТП.сыграл} {ТП.в}{" "}
+          <span className="font-semibold text-orange-300">{наим(з.game)}</span> {метка}
+          {з.chips > 0 && <> {ТП.получил} <Число n={з.chips} знак="+" />{Вал("фишки")}</>}
+        </>
+      );
+    }
+
+    case "кости": {
+      const ТК = ТЛ.кости;
+      const проклятье = з.game === "dice-curse";
+      const итог = з.result === "win" ? <span className="font-bold text-emerald-300">{проклятье && з.title ? ТК.снял(з.title) : ТК.успех}</span>
+        : з.result === "crash" ? <span className="font-bold text-red-400">{проклятье && з.title ? ТК.усилил(з.title) : ТК.крах}</span>
+        : <span className="text-white/55">{проклятье && з.title ? ТК.неСнял(з.title) : ТК.провал}</span>;
+      return (
+        <>
+          {кто} {ТК.выбросил} <Число n={з.score} /> {ТК.из} <Число n={з.bet} /> в <Игра>{наим(з.game)}</Игра> — {итог}
+        </>
+      );
+    }
 
     case "колесо": {
       const выиграл = з.result === "win";
@@ -209,7 +257,7 @@ export function СтрокаСобытия({ запись, компакт = fals
 
   return (
     <div
-      className={`flex items-start gap-2 rounded-xl bg-black/25 ${компакт ? "px-2 py-1.5" : "px-2.5 py-2"}`}
+      className={`flex items-start gap-2 rounded-xl bg-black/25 ${ФОН_ВИДА[запись.kind] ?? ""} ${компакт ? "px-2 py-1.5" : "px-2.5 py-2"}`}
       style={{ borderLeft: `3px solid ${цвет}` }}
     >
       <span className={`shrink-0 ${компакт ? "text-sm" : "text-base"}`} style={{ lineHeight: 1.4 }}>

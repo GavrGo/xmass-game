@@ -18,11 +18,12 @@ const ВКЛ = true;
 // иначе в админке появляются «игроки» вида #111111. Включить для отладки: VITE_DEV_WRITE_LOG=1.
 const ЛОКАЛЬНО = import.meta.env.DEV && import.meta.env.VITE_DEV_WRITE_LOG !== "1";
 
-export type ВидСобытия = "игра" | "колесо" | "слот" | "блэкджек" | "обмен" | "прокачка" | "рекорд" | "дуэль" | "прочее";
+export type ВидСобытия = "игра" | "проклятая" | "кости" | "колесо" | "слот" | "блэкджек" | "обмен" | "прокачка" | "рекорд" | "дуэль" | "прочее";
 
 export interface Событие {
   вид: ВидСобытия;
-  /** ключ игры: ksuha | match3 | puzzle | jira | babka | drift | wheel | slot | blackjack | duel */
+  /** ключ игры: ksuha | match3 | puzzle | jira | babka | drift | wheel | slot | blackjack | duel;
+   *  проклятая — те же ключи и merchant (бой с торговцем); кости — dice (бросок удачи) | dice-curse (снять проклятье) */
   игра?: string;
   /** очки / результат заезда */
   очки?: number;
@@ -31,7 +32,7 @@ export interface Событие {
   хэпэшки?: number;
   ставка?: number;
   соперник?: string;
-  результат?: "win" | "lose" | "draw" | "sent" | "";
+  результат?: "win" | "lose" | "draw" | "sent" | "crash" | "";
   /** свободный текст (например, что именно прокачали) */
   текст?: string;
 }
@@ -93,8 +94,8 @@ export function журнал(с: Событие) {
   if (!id) return;
   подписатьсяНаУход();
   // «Максимальный выигрыш» в статистике — выигрыш целой партии мини-игры или спина слота
-  // (колесо присылает его само, без ставки). Миграция 031.
-  if ((с.вид === "игра" || с.вид === "слот") && (с.фишки ?? 0) > 0) статМакс("max_chips_win", Math.round(с.фишки!));
+  // (колесо присылает его само, без ставки). Миграция 031. «Лут казны» (starfall) — не выигрыш партии, а доля казны: не считаем.
+  if ((с.вид === "игра" || с.вид === "проклятая" || с.вид === "слот") && с.игра !== "starfall" && (с.фишки ?? 0) > 0) статМакс("max_chips_win", Math.round(с.фишки!));
 
   очередь.push({
     telegram_id: id,
@@ -221,4 +222,19 @@ export function сТекущимиИменами(
     const u = з.telegram_id == null ? undefined : по.get(з.telegram_id);
     return u && (u.nickname !== з.nickname || u.emoji !== з.emoji) ? { ...з, nickname: u.nickname, emoji: u.emoji } : з;
   });
+}
+
+/** Партии из ленты для статистики админки (кости, проклятые игры, перспективные): только нужные колонки, страницами по 1000. */
+export interface ПартияЛенты { telegram_id: number | null; kind: string; game: string; score: number; chips: number; result: string; created_at: string }
+export async function загрузитьПартии(виды: string[], от: Date, максимум = 50000): Promise<ПартияЛенты[]> {
+  const СТРАНИЦА = 1000;
+  const записи: ПартияЛенты[] = [];
+  for (let с = 0; с < максимум; с += СТРАНИЦА) {
+    const { data, error } = await supabase.from("activity_log").select("telegram_id, kind, game, score, chips, result, created_at")
+      .in("kind", виды).gte("created_at", от.toISOString()).order("id", { ascending: false }).range(с, с + СТРАНИЦА - 1);
+    if (error) throw error;
+    записи.push(...((data ?? []) as ПартияЛенты[]));
+    if (!data || data.length < СТРАНИЦА) break;
+  }
+  return записи;
 }
