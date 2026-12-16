@@ -87,6 +87,8 @@ export default function Dice() {
   // Тренировка: бросок «понарошку» — в базу не пишется, награды нет; доступна всегда (и когда попытка часа потрачена)
   const [тренировка, setТренировкаState] = useState(false);
   const тренировкаRef = useRef(false);
+  // В тренировке цель всегда одна — ИВЕНТЫ.кости.порогТренировки (24, максимум); в зачёт — порог проклятья или ставки удачи
+  const порогБроска = (б: Бросок) => (тренировкаRef.current ? К.порогТренировки : шагБроска(б).порог);
   const setТренировка = (да: boolean) => { тренировкаRef.current = да; setТренировкаState(да); };
   const счётRef = useRef(0);
 
@@ -158,7 +160,7 @@ export default function Dice() {
   useEffect(() => {
     if (!трёхмерно) return;
     const б = бросок.current;
-    стол3D.current?.счёт(б && (фаза === "бросок" || фаза === "итог") ? (фаза === "итог" ? сумма(б.v) : счёт) : null, б ? шагБроска(б).порог : undefined);
+    стол3D.current?.счёт(б && (фаза === "бросок" || фаза === "итог") ? (фаза === "итог" ? сумма(б.v) : счёт) : null, б ? порогБроска(б) : undefined);
   });
 
   useEffect(() => { try { localStorage.setItem(КЛЮЧ_ШАГА, String(s)); } catch {} }, [s]);
@@ -364,7 +366,7 @@ export default function Dice() {
       const доб = добавитьПрогресс(user, "kc", 1);
       if (доб) change({}, доб).catch(() => {});
     }
-    const и = итог(v, шагБроска(нов).порог);
+    const и = итог(v, порогБроска(нов));
     setВспышка({ вид: и, k: Date.now() });
     if (и === "успех") { хаптикУведомление("success"); хаптикСерия(["medium", "heavy", "light"], 120); }
     else if (и === "крах") { трясти(тряска.current, 14, 700); хаптикСерия(["heavy", "heavy", "heavy", "medium"], 110); хаптикУведомление("error"); }
@@ -568,7 +570,7 @@ export default function Dice() {
   const шанс = все4 && фаза === "ставка" ? шансы(кости.current.map((к) => к.м!), ш.порог, ш.бонус) : null;
   const ТР = ТК.торговец;
   const имяВыходки = (вид?: string) => (вид ? Т.ивенты.набеги[вид as keyof typeof Т.ивенты.набеги] : "");
-  const итогБр: Итог | null = б && полный(б) ? итог(б.v, шагБроска(б).порог) : null;
+  const итогБр: Итог | null = б && полный(б) ? итог(б.v, порогБроска(б)) : null;
   const бонусПроц = б ? Math.round(шагБроска(б).бонус * 100) : 0;
   const счётчик = useСчётчик(вспышка?.вид === "успех" ? бонусПроц : 0, { мс: 900, задержка: 200 });
   const ждать = доСледующего(б);
@@ -648,7 +650,7 @@ export default function Dice() {
           <div className={трёхмерно ? "dice-3d-bottom" : ""}>
           <div className="dice-panel mt-6 text-center">
             <div key={вспышка?.k ?? 0} className="dice-pop">
-              <div className="dice-sum">{сумма(б.v)}<span className="ml-1.5 text-xl text-white/35">/ {шагБроска(б).порог}</span></div>
+              <div className="dice-sum">{сумма(б.v)}<span className="ml-1.5 text-xl text-white/35">/ {порогБроска(б)}</span></div>
               {тренировка && <div className="mt-1 text-[12px] font-black uppercase tracking-wider text-sky-200/80">{ТК.тренировкаИтог}</div>}
               {итогБр === "успех" && тренировка && <div className="dice-win-text mt-2 text-xl font-black">{ТК.успех}</div>}
               {итогБр === "успех" && !тренировка && <><div className="dice-win-text mt-2 text-xl font-black">{торговец ? ТР.снята : ТК.успех}</div><div className="mt-1 text-sm font-bold text-amber-100/90">{торговец ? ТР.снятаПодпись(имяВыходки(б.вн)) : ТК.успехПодпись(вспышка?.вид === "успех" ? счётчик : бонусПроц)}</div></>}
@@ -682,7 +684,7 @@ export default function Dice() {
       {/* Счётчик во время броска (в 3D — крупно на сукне) */}
       {броскаИдёт && б && !трёхмерно && (
         <div className="dice-counter" style={{ top: top + 18 }}>
-          <span key={счёт} className={счёт > 0 ? "dice-pop" : ""}>{счёт}</span><span className="dice-counter-of">/ {шагБроска(б).порог}</span>
+          <span key={счёт} className={счёт > 0 ? "dice-pop" : ""}>{счёт}</span><span className="dice-counter-of">/ {порогБроска(б)}</span>
         </div>
       )}
 
