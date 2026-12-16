@@ -94,7 +94,8 @@ function СтрокаЗадания({ з }: { з: Задание & { сдела�
     <div className={`seal-task rounded-xl bg-white/5 p-2.5 ${готово ? "seal-task-done" : ""}`}>
       <div className="flex items-start gap-3 text-[13px] leading-snug">
         <span className="seal-task-text min-w-0 flex-1">{готово ? "✓ " : ""}{текст}</span>
-        <span className="w-[5.5rem] shrink-0 text-right font-bold tabular-nums text-white/70">{ч(з.сделано)}/{ч(з.цель)}</span>
+        {/* числа целиком, без переноса — текст задания уже и переносится на лишнюю строку */}
+        <span className="shrink-0 whitespace-nowrap text-right font-bold tabular-nums text-white/70">{ч(з.сделано)}/{ч(з.цель)}</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/50">
         <div className={`h-full rounded-full ${готово ? "bg-white/30" : "bg-gradient-to-r from-red-500 to-orange-400"}`} style={{ width: `${(з.сделано / з.цель) * 100}%`, transition: "width .6s ease" }} />

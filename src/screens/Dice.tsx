@@ -94,6 +94,16 @@ export default function Dice() {
   /** Можно ли перебросить — по тому же порогу, что на экране (в тренировке 24, а не порог ставки). */
   const можноПереброс = (б: Бросок) => полный(б) && б.r > 0 && итог(б.v, порогБроска(б)) !== "успех";
   const setТренировка = (да: boolean) => { тренировкаRef.current = да; setТренировкаState(да); };
+  // Режим тренировки: включил — до выхода с экрана костей все броски тренировочные (одна кнопка «Бросить кости», цель 24);
+  // зашёл снова — опять выбор: зачётный бросок или тренировка
+  const [режимТрен, setРежимТрен] = useState(false);
+  const userRef = useRef(user); userRef.current = user;
+  // Таймер до следующего броска на кнопке и под ставкой — раз в секунду, пока есть что ждать
+  useEffect(() => {
+    let было = 0;
+    const т = setInterval(() => { const н = доСледующего(бросокИгрока(userRef.current, режим)); if (н > 0 || было > 0) перерисовать(); было = н; }, 1000);
+    return () => clearInterval(т);
+  }, []);
   const счётRef = useRef(0);
 
   // Состояние костей — в ref (60 кадров в секунду без React); React перерисовывается, когда кость меняет место
@@ -267,6 +277,7 @@ export default function Dice() {
 
   const броситьКости = (трен = false) => {
     дописатьRef.current();
+    if (трен) setРежимТрен(true);
     if (фазаRef.current !== "ставка" || !user || режимКостей() !== режим) return;
     if (!трен && доСледующего(бросокИгрока(user, режим)) > 0) return;
     if (!кости.current.every((к) => к.м)) return;
@@ -378,7 +389,7 @@ export default function Dice() {
   const вЛенту = (б: Бросок, и: Итог) => {
     if (вЛенте.current.has(б.t)) return;
     вЛенте.current.add(б.t);
-    журнал({ вид: "кости", игра: торговец ? "dice-curse" : "dice", очки: сумма(б.v), ставка: шагБроска(б).порог,
+    журнал({ вид: "кости", игра: торговец ? "dice-curse" : "dice", очки: сумма(б.v), ставка: порогБроска(б),
       соперник: выбор.current?.t === б.t ? `${выбор.current.старт.join(",")}|${выбор.current.переброс.join(",")}` : `${б.m.join(",")}|`,
       результат: и === "успех" ? "win" : и === "крах" ? "crash" : "lose", текст: тренировкаRef.current ? "тренировка" : торговец ? имяВыходкиЛенты(б.вн) : "" });
   }; // броски тренировки, уже засчитанные в задание залога
@@ -598,7 +609,7 @@ export default function Dice() {
 
   // ---------- Разметка ----------
   const б = бросок.current;
-  const ш = торговец ? { порог: порогПроклятья(набег?.вид), бонус: 1 } : К.шкала[s];
+  const ш = режимТрен ? { порог: К.порогТренировки, бонус: 1 } : торговец ? { порог: порогПроклятья(набег?.вид), бонус: 1 } : К.шкала[s];
   const все4 = кости.current.every((к) => к.м);
   const шанс = все4 && фаза === "ставка" ? шансы(кости.current.map((к) => к.м!), ш.порог, ш.бонус) : null;
   const ТР = ТК.торговец;
@@ -642,7 +653,20 @@ export default function Dice() {
         </div>}
 
         <div ref={окноСтавки} className={трёхмерно && фаза === "ставка" ? "dice-3d-bottom" : ""}>
-        {фаза === "ставка" && торговец && (
+        {фаза === "ставка" && режимТрен && (
+          <div className="dice-panel dice-pop mt-6 text-center">
+            {!трёхмерно && <div className="dice-swap-hint mb-2">{ТК.заменить}</div>}
+            <div className="text-[12px] font-black uppercase tracking-wider text-sky-200/80">{ТК.тренировкаЗаголовок}</div>
+            <div className="mt-1 text-[12px] text-white/50">{ТК.тренировкаПодпись}</div>
+            <div className="mt-4 flex justify-between text-[12px] font-bold">
+              <span className="text-white/60">{ТК.нужно(ш.порог)}</span>
+              {шанс && <span className="text-rose-200/80">{ТК.шанс(Math.round(шанс.успех * 100))}</span>}
+            </div>
+            <button className="dice-throw mt-5 w-full" onClick={() => броситьКости(true)}>{ТК.бросить}</button>
+          </div>
+        )}
+
+        {фаза === "ставка" && !режимТрен && торговец && (
           <div className="dice-panel dice-pop mt-6 text-center">
             {!трёхмерно && <div className="dice-swap-hint mb-2">{ТК.заменить}</div>}
             <div className="text-[12px] font-bold uppercase tracking-wider text-white/45">{ТР.ставка}</div>
@@ -659,7 +683,7 @@ export default function Dice() {
           </div>
         )}
 
-        {фаза === "ставка" && !торговец && (
+        {фаза === "ставка" && !режимТрен && !торговец && (
           <div className="dice-panel dice-pop mt-6 text-center">
             {!трёхмерно && <div className="dice-swap-hint mb-2">{ТК.заменить}</div>}
             <div className="dice-reward">{ТК.награда(Math.round(ш.бонус * 100))}</div>
@@ -697,16 +721,14 @@ export default function Dice() {
                 <button className="dice-ghost" onClick={оставить}>{ТК.забрать}</button>
               </div>
             ) : тренировка ? (
-              <div className="mt-3 flex items-center gap-2 [&>*]:flex-1">
-                <button className="dice-throw" onClick={кСтавке}>{ТК.кСтавке}</button>
-                <button className="dice-ghost" onClick={() => navigate(куда)}>{торговец ? ТР.вОбменник : ТК.кМиниИграм}</button>
-              </div>
+              <button className="dice-throw mt-3 w-full" onClick={кСтавке}>{ТК.кСтавке}</button>
             ) : (
-              <div className={трёхмерно ? "mt-3 flex items-center gap-2 [&>*]:flex-1" : "mt-5 space-y-3"}>
-                {ждать > 0
-                  ? <><div className="text-[12px] text-white/45">{ТК.ждать(мм(ждать))}</div><button className="dice-ghost" onClick={начатьСбор}>{ТК.тренировка}</button></>
-                  : <button className="dice-throw" onClick={начатьСбор}>{ТК.снова}</button>}
-                <button className="dice-ghost" onClick={() => navigate(куда)}>{торговец ? ТР.вОбменник : ТК.кМиниИграм}</button>
+              // зачётный бросок окончен: слева — тренировка, справа — новый бросок (пока не прошёл час — с таймером и не нажимается)
+              <div className="mt-3 flex items-center gap-2">
+                <button className="dice-ghost dice-train" onClick={() => { setРежимТрен(true); кСтавке(); }}>{ТК.тренировка}</button>
+                <button className="dice-throw flex-1" disabled={ждать > 0} onClick={() => { setРежимТрен(false); начатьСбор(); }}>
+                  {ждать > 0 ? ТК.бросокЧерез(мм(ждать)) : ТК.снова}
+                </button>
               </div>
             )}
           </div>
