@@ -186,6 +186,7 @@ export default function Dice() {
   useEffect(() => { if (режимКостей() !== режим) navigate(куда, { replace: true }); });
 
   function начатьСбор() {
+    дописатьRef.current();
     кости.current = [новая(), новая(), новая(), новая()];
     бросок.current = null;
     if (трёхмерно) [0, 1, 2, 3].forEach((i) => стол3D.current?.положить(i, null));
@@ -265,6 +266,7 @@ export default function Dice() {
   }
 
   const броситьКости = (трен = false) => {
+    дописатьRef.current();
     if (фазаRef.current !== "ставка" || !user || режимКостей() !== режим) return;
     if (!трен && доСледующего(бросокИгрока(user, режим)) > 0) return;
     if (!кости.current.every((к) => к.м)) return;
@@ -364,6 +366,15 @@ export default function Dice() {
   const вЛенте = useRef(new Set<number>());
   // Какие кости выбрали на бросок и на перебросы — для статистики админки (пишется в opponent: «старт|перебросы»)
   const выбор = useRef<{ t: number; старт: string[]; переброс: string[] } | null>(null);
+  const ждётЛенты = useRef<{ б: Бросок; и: Итог } | null>(null);
+  const дописатьВЛенту = () => { const ж = ждётЛенты.current; ждётЛенты.current = null; if (ж) вЛенту(ж.б, ж.и); };
+  const дописатьRef = useRef(дописатьВЛенту); дописатьRef.current = дописатьВЛенту;
+  useEffect(() => {
+    // ушли с экрана или свернули игру, не перебросив, — бросок всё равно попадает в ленту
+    const скрыли = () => { if (document.visibilityState === "hidden") дописатьRef.current(); };
+    document.addEventListener("visibilitychange", скрыли);
+    return () => { document.removeEventListener("visibilitychange", скрыли); дописатьRef.current(); };
+  }, []);
   const вЛенту = (б: Бросок, и: Итог) => {
     if (вЛенте.current.has(б.t)) return;
     вЛенте.current.add(б.t);
@@ -384,7 +395,9 @@ export default function Dice() {
       if (доб) change({}, доб).catch(() => {});
     }
     const и = итог(v, порогБроска(нов));
-    if (и === "успех" || нов.r <= 0) вЛенту(нов, и); // бросок окончен: успех или перебросов не осталось
+    // В ленту — когда бросок окончен: успех или перебросов не осталось — сразу; иначе ждём: игрок может перебросить,
+    // а может и не перебрасывать (новый бросок, «К ставке», выход) — тогда пишется последний итог (дописатьВЛенту)
+    if (и === "успех" || нов.r <= 0) { ждётЛенты.current = null; вЛенту(нов, и); } else ждётЛенты.current = { б: нов, и };
     setВспышка({ вид: и, k: Date.now() });
     if (и === "успех") { хаптикУведомление("success"); хаптикСерия(["medium", "heavy", "light"], 120); }
     else if (и === "крах") { трясти(тряска.current, 14, 700); хаптикСерия(["heavy", "heavy", "heavy", "medium"], 110); хаптикУведомление("error"); }
@@ -395,11 +408,12 @@ export default function Dice() {
     const б = бросок.current; if (!б) return;
     const нов = { ...б, r: 0 }; бросок.current = нов;
     if (!тренировкаRef.current) записатьБросок(change, нов, режим).catch(() => {});
-    if (полный(нов)) вЛенту(нов, итог(нов.v, порогБроска(нов)));
+    if (полный(нов)) { ждётЛенты.current = null; вЛенту(нов, итог(нов.v, порогБроска(нов))); }
     перерисовать();
   };
   /** После тренировки — снова к ставке с теми же костями. */
   const кСтавке = () => {
+    дописатьRef.current();
     бросок.current = null; setТренировка(false); setВспышка(null);
     if (трёхмерно) { стол3D.current?.вЛоток([0, 1, 2, 3]); кости.current.forEach((к) => Object.assign(к, { где: "рука", покой: true })); проверить3D(); }
     else кости.current.forEach((к, i) => уронить(i, к.м!));
