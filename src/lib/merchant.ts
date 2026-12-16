@@ -6,11 +6,13 @@
 //   seal-base:angry-merchant:<json> — {lvl, wl, ds}: уровень игры в залоге, цели «колесо» и «дуэли» (фиксируются один раз)
 //   seal-prog:angry-merchant:<json> — {wl, sk, kc}: проиграно фишек на колесе, пропущено карт, бросков на 24 в тренировке костей
 //   seal-free:angry-merchant:<как>  — залог снят: tasks (задания) | debt (платит процент)
+//   seal-done:angry-merchant:<id>   — задание выполнено и уже записано в ленту админки (чтобы не писать дважды)
 import { useEffect, useState } from "react";
 import { ИВЕНТЫ, ИГРЫ_МАСТЕРСТВА } from "../config";
 import { уровеньМастерства } from "../game/mastery";
 import { supabase } from "./supabase";
-import { состояние, useИвенты, type ВидНабега } from "./events";
+import { состояние, useИвенты, РАСПИСАНИЕ, type ВидНабега } from "./events";
+import { журнал } from "./activity";
 import { поСиле, сила, моиДанные, силаГотова, useСила } from "./economy";
 import { дневнойДоход, красиво } from "../game/strength";
 import { послеНалога } from "./treasury";
@@ -25,6 +27,9 @@ const ПРЕФ_ИГРА = `seal:${ИВЕНТ}:`;
 const ПРЕФ_БАЗА = `seal-base:${ИВЕНТ}:`;
 const ПРЕФ_СНЯТ = `seal-free:${ИВЕНТ}:`;
 const ПРЕФ_ПРОГ = `seal-prog:${ИВЕНТ}:`;
+const ПРЕФ_ГОТОВО = `seal-done:${ИВЕНТ}:`;
+// В этой сессии уже записано в ленту (useЗалог открыт в двух местах сразу — список игр и окно залога)
+const записано = new Set<string>();
 
 export type КакСнят = "tasks" | "debt";
 type База = { lvl: number; wl?: number; ds?: number }; // wl — цель «проиграть в колесе», ds — общая ставка дуэлей; фиксируются один раз
@@ -320,18 +325,56 @@ export function useЗалог(user: User | null, change: (d: any, e?: any) => Pr
   }) : [];
   const всеСделаны = задания.length > 0 && дуэли !== null && задания.every((з) => з.сделано >= з.цель);
 
+  // 2б) Лента админки: каждое выполненное задание — один раз (метка seal-done в artifacts)
+  const готовые = задания.filter((з) => з.сделано >= з.цель).map((з) => з.id).join(",");
+  useEffect(() => {
+    if (!идёт || !user || !игра || дуэли === null) return;
+    for (const з of задания) {
+      if (з.сделано < з.цель || user.artifacts?.includes(ПРЕФ_ГОТОВО + з.id) || записано.has(з.id)) continue;
+      записано.add(з.id);
+      change({}, (u: User) => (u.artifacts?.includes(ПРЕФ_ГОТОВО + з.id) ? {} : { artifacts: [...(u.artifacts ?? []), ПРЕФ_ГОТОВО + з.id] }))
+        .then(() => журнал({ вид: "залог", игра, текст: з.id, очки: з.цель }), () => записано.delete(з.id));
+    }
+  }, [идёт, user?.telegram_id, игра, готовые, дуэли === null]);
+
   // 3) Все задания выполнены — залог снят «заданиями» (расписка рвётся)
   useEffect(() => {
-    if (!идёт || !всеСделаны || снят === "tasks" || !user) return;
-    change({}, (u: User) => ({ artifacts: [...(u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_СНЯТ)), ПРЕФ_СНЯТ + "tasks"] })).catch(() => {});
+    if (!идёт || !всеСделаны || снят === "tasks" || !user || записано.has("tasks")) return;
+    записано.add("tasks");
+    change({}, (u: User) => ({ artifacts: [...(u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_СНЯТ)), ПРЕФ_СНЯТ + "tasks"] }))
+      .then(() => журнал({ вид: "залог", игра: игра ?? "", текст: "tasks", результат: "win" }), () => записано.delete("tasks"));
   }, [идёт, всеСделаны, снят]);
 
   return { игра, снят, задания, всеСделаны, загрузка: дуэли === null && !!база, обновить: () => setМетка((м) => м + 1) };
 }
 
 /** «Платить процент»: игра открывается сразу, торговец берёт долю выигрышей до конца события. */
-export function платитьПроцент(change: (d: any, e?: any) => Promise<void>) {
-  return change({}, (u: User) => ({
+export async function платитьПроцент(change: (d: any, e?: any) => Promise<void>, игра?: string | null) {
+  await change({}, (u: User) => ({
     artifacts: [...(u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_СНЯТ)), ПРЕФ_СНЯТ + "debt"],
   }));
+  журнал({ вид: "залог", игра: игра ?? "", текст: "debt", ставка: процентДолга(), результат: "lose" });
+}
+
+// ---------- Статистика админки: сколько игроков выполнили задания, сколько сдались ----------
+const начало = () => РАСПИСАНИЕ.find((и) => и.id === ИВЕНТ)?.начало ?? 0;
+type ДуэльАдмина = { challenger_id: number; target_id: number; bet: number; status: string; created_at: string };
+/** Дуэли игрока для задания (как дуэлиСНачала, но по уже загруженному списку админки). */
+function дуэлиИзСписка(id: number, дуэли: ДуэльАдмина[]) {
+  const ставки = дуэли.filter((д) => д.status === "finished" && (д.challenger_id === id || д.target_id === id) && new Date(д.created_at).getTime() >= начало())
+    .map((д) => д.bet).sort((а, б) => б - а).slice(0, З.дуэли.штук);
+  return { штук: ставки.length, сумма: ставки.reduce((а, б) => а + б, 0) };
+}
+/** Состояние залога игрока для админки: игра, как снят, какие задания выполнены. Без залога — null. */
+export function залогИгрока(u: User, дуэли: ДуэльАдмина[]) {
+  const игра = играВЗалоге(u);
+  if (!игра) return null;
+  const п = прогрессЗалога(u);
+  const д = дуэлиИзСписка(u.telegram_id, дуэли);
+  const выполнены = заданияИгрока(u).filter((з) => {
+    if (u.artifacts?.includes(ПРЕФ_ГОТОВО + з.id)) return true;
+    const сделано = з.id === "wheel" ? п.wl : з.id === "skip" ? п.sk : з.id === "dice" ? п.kc : з.id === "mastery" ? игрДокачано(u) : д.штук >= З.дуэли.штук ? д.сумма : 0;
+    return сделано >= з.цель;
+  }).map((з) => з.id);
+  return { игра, снят: какСнят(u), выполнены };
 }

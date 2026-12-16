@@ -13,6 +13,7 @@ import { уровеньОпытаСлота } from "../game/slotXp";
 import { уровеньМастерства } from "../game/mastery";
 import { СтрокаСобытия, НАЗВАНИЯ_ИГР, времяСобытия } from "./EventLine";
 import { МАТЕРИАЛЫ, ОСОБЫЕ } from "../game/dice";
+import { залогИгрока } from "../lib/merchant";
 import { РостФишек, АктивностьПоЧасам } from "./AdminCharts";
 
 const ТС = Т.админка.статистика;
@@ -193,6 +194,19 @@ export default function СтатистикаАдмина({ игроки, ста�
     return { список, макс };
   }, [строки, изЛенты, неБоты]);
   // Какие кости выбирают: на бросок (4 кости) и на переброс — из записей костей в ленте (opponent: «старт|перебросы»)
+  // Печати «Мести торговца»: по artifacts игроков и дуэлям — видно и тех, кто выполнил задания до записи в ленту
+  const печати = useMemo(() => {
+    const з = игроки.map((u) => залогИгрока(u, дуэли)).filter((x): x is NonNullable<typeof x> => !!x);
+    const поЗаданиям: Record<string, number> = { wheel: 0, skip: 0, duel: 0, dice: 0, mastery: 0 };
+    for (const x of з) for (const id of x.выполнены) поЗаданиям[id] = (поЗаданиям[id] ?? 0) + 1;
+    return {
+      всего: з.length,
+      задания: з.filter((x) => x.снят === "tasks").length,
+      платят: з.filter((x) => x.снят === "debt").length,
+      поЗаданиям,
+    };
+  }, [игроки, дуэли]);
+
   const выборКостей = useMemo(() => {
     const м = new Map<string, { бросок: number; переброс: number; люди: Set<number> }>();
     const добавить = (мат: string, где: "бросок" | "переброс", id: number) => {
@@ -445,6 +459,40 @@ export default function СтатистикаАдмина({ игроки, ста�
       <section>
         <ЗаголовокБлока значок="😈" текст={ТС.популярностьПроклятых} подпись={ТС.популярностьПроклятыхПодпись} />
         <СписокПопулярности список={популярностьПроклятых.список} макс={популярностьПроклятых.макс} проклятые сверху={ТС.побед(ч(популярностьПроклятых.победыБоя))} />
+      </section>
+
+      {/* ================= ПЕЧАТИ ТОРГОВЦА ================= */}
+      <section>
+        <ЗаголовокБлока значок="🔒" текст={ТС.печати.заголовок} подпись={ТС.печати.подпись} />
+        <div className="card flex flex-col gap-3 p-3">
+          {печати.всего === 0 ? <div className="text-xs text-white/45">{ТС.печати.пусто}</div> : <>
+            <div className="grid grid-cols-2 gap-2 text-center">
+              {[
+                { подпись: ТС.печати.вЗалоге, n: печати.всего, цвет: "text-white" },
+                { подпись: ТС.печати.задания, n: печати.задания, цвет: "text-emerald-300" },
+                { подпись: ТС.печати.платят, n: печати.платят, цвет: "text-red-300" },
+                { подпись: ТС.печати.ещё, n: печати.всего - печати.задания - печати.платят, цвет: "text-amber-200" },
+              ].map((к) => (
+                <div key={к.подпись} className="rounded-xl bg-black/25 px-2 py-2">
+                  <div className={`text-xl font-black tabular-nums ${к.цвет}`}>{ч(к.n)}</div>
+                  <div className="text-[11px] leading-tight text-white/50">{к.подпись}</div>
+                </div>
+              ))}
+            </div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-white/40">{ТС.печати.поЗаданиям}</div>
+            {Object.entries(печати.поЗаданиям).map(([id, n]) => (
+              <div key={id}>
+                <div className="mb-0.5 flex items-baseline justify-between gap-2 text-xs">
+                  <span className="font-semibold text-amber-200">{ТС.печати.названия[id] ?? id}</span>
+                  <span className="text-white/45"><b className="font-extrabold tabular-nums text-brand-yellow">{ч(n)}</b> / {ч(печати.всего)}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-2 rounded-full" style={{ width: `${(n / печати.всего) * 100}%`, background: "linear-gradient(90deg,#C9A227,#FFD66B)" }} />
+                </div>
+              </div>
+            ))}
+          </>}
+        </div>
       </section>
 
       {/* ================= КАКИЕ КОСТИ ВЫБИРАЮТ ================= */}

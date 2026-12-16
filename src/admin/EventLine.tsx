@@ -39,6 +39,7 @@ export const ЗНАЧОК_ВИДА: Record<string, string> = {
   рекорд: "🏆",
   проклятая: "😈",
   кости: "🎲",
+  залог: "🔒",
   прочее: "•",
 };
 
@@ -54,6 +55,7 @@ const ЦВЕТ_ВИДА: Record<string, string> = {
   рекорд: "#FFD000",
   проклятая: "#FF3B1F",
   кости: "#2FBF71",
+  залог: "#C9A227",
   прочее: "#8E8E93",
 };
 /** Особый фон строки — проклятые партии и кости видно в ленте сразу. */
@@ -61,6 +63,7 @@ const ФОН_ВИДА: Record<string, string> = {
   // тренировка костей — тот же вид, фон бледнее (класс добавляется по title)
   проклятая: "feed-cursed",
   кости: "feed-dice",
+  залог: "feed-seal",
 };
 
 const число = (n: number) => Math.abs(Math.round(n)).toLocaleString("ru-RU");
@@ -153,6 +156,16 @@ function телоСобытия(з: ЗаписьЛенты) {
           {тренировка && <> <span className="feed-train-tag">{ТК.тренировка}</span></>} — {итог}
         </>
       );
+    }
+
+    case "залог": {
+      // title — id задания или как снята печать: tasks (все задания) / debt (платит процент, bet — процент)
+      const ТЗ = ТЛ.залог;
+      const игра = <span className="font-semibold text-amber-200">{наим(з.game)}</span>;
+      if (з.title === "tasks") return <>{кто} <span className="font-bold text-emerald-300">{ТЗ.сняСЗаданиями}</span> ({игра})</>;
+      if (з.title === "debt") return <>{кто} <span className="font-bold text-red-300">{ТЗ.платит(з.bet)}</span> ({игра})</>;
+      const текст = ТЗ.задание[з.title ?? ""];
+      return <>{кто} {ТЗ.выполнил} <span className="font-semibold text-amber-200">«{текст ? текст(число(з.score)) : з.title}»</span> ({ТЗ.печать} {игра})</>;
     }
 
     case "колесо": {

@@ -127,7 +127,7 @@ export function ОкноЗалога({ onЗакрыть, onСнят }: { onЗа�
     if (занят) return;
     setЗанят(true); setОшибка("");
     try {
-      await платитьПроцент(change);
+      await платитьПроцент(change, з.игра);
       хаптикСерия(["heavy", "medium", "light"], 80);
       setИтог(как);
       onСнят?.(как);
