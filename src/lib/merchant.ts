@@ -3,7 +3,7 @@
 //
 // Состояние игрока хранится в users.artifacts (так оно общее для всех устройств и миграция не нужна):
 //   seal:angry-merchant:<игра>      — какая игра в залоге (выбирается один раз при первом входе в событие)
-//   seal-base:angry-merchant:<json> — {lvl}: уровень мастерства игры в залоге на момент залога
+//   seal-base:angry-merchant:<json> — {lvl, wl, ds}: уровень игры в залоге, цели «колесо» и «дуэли» (фиксируются один раз)
 //   seal-prog:angry-merchant:<json> — {wl, sk}: проиграно фишек на колесе, пропущено карт (с момента залога)
 //   seal-free:angry-merchant:<как>  — залог снят: tasks (задания) | debt (платит процент)
 import { useEffect, useState } from "react";
@@ -27,13 +27,15 @@ const ПРЕФ_СНЯТ = `seal-free:${ИВЕНТ}:`;
 const ПРЕФ_ПРОГ = `seal-prog:${ИВЕНТ}:`;
 
 export type КакСнят = "tasks" | "debt";
-type База = { lvl: number; wl?: number }; // wl — цель «проиграть на колесе», зафиксированная в момент залога
+type База = { lvl: number; wl?: number; ds?: number }; // wl — цель «проиграть в колесе», ds — общая ставка дуэлей; фиксируются один раз
 type Прогресс = { wl: number; sk: number };
 
 export interface Задание {
   id: "wheel" | "skip" | "duel" | "mastery";
   цель: number;
   уровень?: number;       // для «докачать игры»: до какого уровня
+  дуэлей?: number;        // для «дуэли»: сколько сыграно / сколько нужно
+  нужноДуэлей?: number;
 }
 
 // ---------- Что сейчас ----------
@@ -112,7 +114,12 @@ export function цельКолеса(): number {
   const К = З.проигратьВКолесе;
   const д = моиДанные();
   if (!д) return К.безДанных;
-  return Math.max(К.минимум, красиво(дневнойДоход(д) * поСиле(К.днейДохода)));
+  return Math.min(К.максимум, Math.max(К.минимум, красиво(дневнойДоход(д) * поСиле(К.днейДохода))));
+}
+/** Цель задания «дуэли»: общая ставка — доля своих ❤️ (по силе), две значащие цифры. */
+export function цельДуэлей(хэпэшки: number): number {
+  const Д = З.дуэли;
+  return Math.max(Д.минимум, красиво(Math.max(0, хэпэшки) * поСиле(Д.доляХэпэшек)));
 }
 /** % «Платить процент». */
 export const процентДолга = () => Math.round(поСиле(П.процентДолга));
@@ -135,33 +142,29 @@ const делительНабега = () => Math.round(поСиле(П.делит
 const остатокБонуса = () => Math.round((поСиле(П.доляБонусаМастерства) / усилениеНабега()) * 100) / 100;
 const черепаНабега = () => Math.round(поСиле(П.черепаНабегаМножитель) * усилениеНабега() * 100) / 100;
 
-// ---------- Задания (одинаковые для всех, кроме цели по колесу) ----------
-/** Уровень, до которого надо докачать другие игры: уровень игры в залоге на момент залога (не меньше 1). */
-export function уровеньЦели(u: Pick<User, "artifacts" | "mastery"> | null | undefined): number {
-  const игра = играВЗалоге(u);
-  const lvl = базаЗалога(u)?.lvl ?? (игра ? уровеньМастерства(u?.mastery?.[игра]?.xp ?? 0).уровень : 1);
-  return Math.max(1, lvl);
-}
-export function заданияИгрока(u: Pick<User, "artifacts" | "mastery">): Задание[] {
+// ---------- Задания (цели по колесу и дуэлям — личные, по силе) ----------
+export function заданияИгрока(u: Pick<User, "artifacts" | "mastery" | "hearts">): Задание[] {
+  const б = базаЗалога(u);
   return [
-    { id: "wheel", цель: базаЗалога(u)?.wl ?? цельКолеса() },
+    { id: "wheel", цель: Math.min(З.проигратьВКолесе.максимум, б?.wl ?? цельКолеса()) },
     { id: "skip", цель: З.пропуститьКарт },
-    { id: "duel", цель: З.соперниковДуэли },
-    { id: "mastery", цель: З.игрДокачать, уровень: уровеньЦели(u) },
+    { id: "duel", цель: б?.ds ?? цельДуэлей(u.hearts ?? 0), нужноДуэлей: З.дуэли.штук },
+    { id: "mastery", цель: З.игрДокачать, уровень: З.уровеньДокачать },
   ];
 }
-/** Сколько других игр уже на уровне цели или выше. */
-export function игрДокачано(u: Pick<User, "artifacts" | "mastery">): number {
-  const игра = играВЗалоге(u), цель = уровеньЦели(u);
-  return ИГРЫ_МАСТЕРСТВА.filter((g) => g !== игра && уровеньМастерства(u.mastery?.[g]?.xp ?? 0).уровень >= цель).length;
+/** Сколько игр (любых, с игрой в залоге) на нужном уровне мастерства или выше. */
+export function игрДокачано(u: Pick<User, "mastery">): number {
+  return ИГРЫ_МАСТЕРСТВА.filter((g) => уровеньМастерства(u.mastery?.[g]?.xp ?? 0).уровень >= З.уровеньДокачать).length;
 }
 
-/** Сколько разных игроков вызвано на дуэль со ставкой от ставкаДуэли после начала события. */
-export async function соперниковСНачала(id: number, начало: number): Promise<number> {
-  const { data, error } = await supabase.from("duels").select("target_id, bet").eq("challenger_id", id)
-    .gte("created_at", new Date(начало).toISOString()).gte("bet", З.ставкаДуэли);
+/** Доигранные дуэли игрока (вызвал он или его) после начала события: сколько их и сумма ставок самых крупных. */
+export async function дуэлиСНачала(id: number, начало: number): Promise<{ штук: number; сумма: number }> {
+  const { data, error } = await supabase.from("duels").select("bet")
+    .or(`challenger_id.eq.${id},target_id.eq.${id}`).eq("status", "finished")
+    .gte("created_at", new Date(начало).toISOString()).order("bet", { ascending: false }).limit(З.дуэли.штук);
   if (error) throw error;
-  return new Set((data ?? []).map((d: any) => d.target_id)).size;
+  const ставки = (data ?? []).map((d: any) => Number(d.bet) || 0);
+  return { штук: ставки.length, сумма: ставки.reduce((a, b) => a + b, 0) };
 }
 
 /** Считать ли сейчас прогресс заданий (событие идёт, залог есть и не отработан). */
@@ -262,7 +265,7 @@ export function useЗалог(user: User | null, change: (d: any, e?: any) => Pr
   const игра = играВЗалоге(user);
   const снят = какСнят(user);
   const база = базаЗалога(user);
-  const [дуэли, setДуэли] = useState<number | null>(null);
+  const [дуэли, setДуэли] = useState<{ штук: number; сумма: number } | null>(null);
   const [метка, setМетка] = useState(0);
   useСила(); // цель по колесу фиксируется, когда сила и доход игрока уже загружены
   const готово = силаГотова();
@@ -278,16 +281,26 @@ export function useЗалог(user: User | null, change: (d: any, e?: any) => Pr
     change({}, (u: User) => {
       const a = (u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_ИГРА) && !x.startsWith(ПРЕФ_БАЗА) && !x.startsWith(ПРЕФ_ПРОГ));
       const и = играВЗалоге(u) ?? лучшаяИгра(u);
-      const б: База = базаЗалога(u) ?? { lvl: уровеньМастерства(u.mastery?.[и]?.xp ?? 0).уровень, wl: цельКолеса() };
+      const б: База = базаЗалога(u) ?? { lvl: уровеньМастерства(u.mastery?.[и]?.xp ?? 0).уровень, wl: цельКолеса(), ds: цельДуэлей(u.hearts ?? 0) };
       return { artifacts: [...a, ПРЕФ_ИГРА + и, ПРЕФ_БАЗА + JSON.stringify(б), ПРЕФ_ПРОГ + JSON.stringify(прогрессЗалога(u))] };
     }).catch(() => {});
   }, [идёт, user?.telegram_id, !!игра, !!база, активен, готово, забегиЕсть]);
+
+  // 1б) Залог взят до появления цели по дуэлям — зафиксировать её сейчас (по текущим ❤️ и силе)
+  useEffect(() => {
+    if (!идёт || !user || !активен || !база || база.ds != null || !готово) return;
+    change({}, (u: User) => {
+      const б = базаЗалога(u);
+      if (!б || б.ds != null) return {};
+      return { artifacts: [...(u.artifacts ?? []).filter((x) => !x.startsWith(ПРЕФ_БАЗА)), ПРЕФ_БАЗА + JSON.stringify({ ...б, ds: цельДуэлей(u.hearts ?? 0) })] };
+    }).catch(() => {});
+  }, [идёт, user?.telegram_id, !!база, база?.ds, активен, готово]);
 
   // 2) Дуэли считаются по таблице duels (раз в 20 секунд, пока открыто)
   useEffect(() => {
     if (!идёт || !user || !активен || !база || !текущий) return;
     let отменено = false;
-    const загрузить = () => соперниковСНачала(user.telegram_id, текущий.начало).catch(() => 0).then((n) => { if (!отменено) setДуэли(n); });
+    const загрузить = () => дуэлиСНачала(user.telegram_id, текущий.начало).catch(() => ({ штук: 0, сумма: 0 })).then((n) => { if (!отменено) setДуэли(n); });
     загрузить();
     const т = setInterval(загрузить, 20_000);
     return () => { отменено = true; clearInterval(т); };
@@ -295,7 +308,13 @@ export function useЗалог(user: User | null, change: (d: any, e?: any) => Pr
 
   const п = прогрессЗалога(user);
   const задания = user && игра ? заданияИгрока(user).map((з) => {
-    const сделано = з.id === "wheel" ? п.wl : з.id === "skip" ? п.sk : з.id === "duel" ? дуэли ?? 0 : игрДокачано(user);
+    if (з.id === "duel") {
+      // засчитано, только когда сыграно нужное число дуэлей и их общая ставка набрана
+      const д = дуэли ?? { штук: 0, сумма: 0 };
+      const готово = д.штук >= (з.нужноДуэлей ?? 1) && д.сумма >= з.цель;
+      return { ...з, дуэлей: д.штук, сделано: готово ? з.цель : Math.min(з.цель - 1, д.сумма) };
+    }
+    const сделано = з.id === "wheel" ? п.wl : з.id === "skip" ? п.sk : игрДокачано(user);
     return { ...з, сделано: Math.min(з.цель, сделано) };
   }) : [];
   const всеСделаны = задания.length > 0 && дуэли !== null && задания.every((з) => з.сделано >= з.цель);

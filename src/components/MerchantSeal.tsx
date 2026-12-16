@@ -4,14 +4,13 @@ import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { useЗалог, заперта, платитьПроцент, сНаценкой, useНабег, ИВЕНТ, процентДолга, type Задание } from "../lib/merchant";
 import { useИвенты } from "../lib/events";
-import { ИВЕНТЫ, АССЕТЫ } from "../config";
+import { АССЕТЫ } from "../config";
 import { Т } from "../texts";
 import { Иконка, Картинка } from "./Icon";
 import { трясти, хаптикСерия, меньшеДвижения } from "../lib/juice";
 import { хаптик, хаптикУведомление } from "../lib/haptic";
 
 const ТТ = Т.ивенты.торговец;
-const П = ИВЕНТЫ.торговец;
 
 export const названиеИгры = (id: string): string => ({
   babka: Т.игры.бабка.название, drift: Т.игры.дрифтБосс.название, match3: Т.игры.три_в_ряд.название,
@@ -84,8 +83,9 @@ export function Печать({ разбита = false }: { разбита?: bool
 
 function СтрокаЗадания({ з }: { з: Задание & { сделано: number } }) {
   const ч = (n: number) => n.toLocaleString("ru-RU");
-  const текст = з.id === "wheel" ? ТТ.задания.wheel(ч(з.цель))
-    : з.id === "duel" ? <>{ТТ.задания.duel(з.цель)} <span className="whitespace-nowrap">{ТТ.ставкаОт(П.задания.ставкаДуэли)} <Иконка имя="хэпэшки" размер={14} className="inline-block align-[-2px]" />)</span></>
+  const хп = <Иконка имя="хэпэшки" размер={14} className="inline-block align-[-2px]" />;
+  const текст = з.id === "wheel" ? <><span className="font-bold text-red-400">{ТТ.задания.проиграть}</span>{ТТ.задания.wheel(ч(з.цель))}</>
+    : з.id === "duel" ? <>{ТТ.задания.duel(з.нужноДуэлей ?? 1, ч(з.цель))} {хп}<span className="mt-0.5 block text-[11px] text-white/50">{ТТ.задания.дуэлей(Math.min(з.дуэлей ?? 0, з.нужноДуэлей ?? 1), з.нужноДуэлей ?? 1)}</span></>
     : з.id === "mastery" ? ТТ.задания.mastery(з.цель, з.уровень)
     : ТТ.задания[з.id](з.цель);
   const готово = з.сделано >= з.цель;
@@ -108,6 +108,7 @@ export function ОкноЗалога({ onЗакрыть, onСнят }: { onЗа�
   const з = useЗалог(user, change);
   const [ошибка, setОшибка] = useState("");
   const [занят, setЗанят] = useState(false);
+  const [точно, setТочно] = useState(false); // «Платить процент» — сначала подтверждение
   const [итог, setИтог] = useState<string | null>(null);
   const сцена = useRef<HTMLDivElement>(null);
   const реплика = useMemo(() => ТТ.реплики[Math.floor(Math.random() * ТТ.реплики.length)], []);
@@ -173,7 +174,18 @@ export function ОкноЗалога({ onЗакрыть, onСнят }: { onЗа�
                   <div className="rounded-xl bg-white/5 p-3">
                     <div className="text-[15px] font-bold leading-tight">{ТТ.процентЗаголовок}</div>
                     <div className="mt-1 text-[11px] leading-snug text-white/50">{ТТ.процентПодсказка(процентДолга())}</div>
-                    <button disabled={занят} onClick={() => снять("debt")} className="seal-btn seal-btn-debt mt-2 w-full">{ТТ.процент(процентДолга())}</button>
+                    {!точно ? (
+                      <button disabled={занят} onClick={() => setТочно(true)} className="seal-btn seal-btn-debt mt-2 w-full">{ТТ.процент(процентДолга())}</button>
+                    ) : (
+                      <div className="seal-confirm mt-2 rounded-xl border border-red-500/40 bg-red-950/40 p-2.5">
+                        <div className="text-[14px] font-bold text-red-300">{ТТ.процентТочно(процентДолга())}</div>
+                        <div className="mt-1 text-[11px] leading-snug text-white/60">{ТТ.процентТочноТекст(процентДолга())}</div>
+                        <div className="mt-2 flex gap-2">
+                          <button disabled={занят} onClick={() => setТочно(false)} className="flex-1 rounded-xl bg-white/10 py-2 text-sm font-bold">{ТТ.процентНет}</button>
+                          <button disabled={занят} onClick={() => снять("debt")} className="seal-btn seal-btn-debt flex-1">{ТТ.процентДа}</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
