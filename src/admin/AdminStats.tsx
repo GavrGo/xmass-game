@@ -12,6 +12,7 @@ import { Т } from "../texts";
 import { уровеньОпытаСлота } from "../game/slotXp";
 import { уровеньМастерства } from "../game/mastery";
 import { СтрокаСобытия, НАЗВАНИЯ_ИГР, времяСобытия } from "./EventLine";
+import { МАТЕРИАЛЫ, ОСОБЫЕ } from "../game/dice";
 import { РостФишек, АктивностьПоЧасам } from "./AdminCharts";
 
 const ТС = Т.админка.статистика;
@@ -191,6 +192,29 @@ export default function СтатистикаАдмина({ игроки, ста�
     const макс = Math.max(1, ...список.map((и) => и.всего));
     return { список, макс };
   }, [строки, изЛенты, неБоты]);
+  // Какие кости выбирают: на бросок (4 кости) и на переброс — из записей костей в ленте (opponent: «старт|перебросы»)
+  const выборКостей = useMemo(() => {
+    const м = new Map<string, { бросок: number; переброс: number; люди: Set<number> }>();
+    const добавить = (мат: string, где: "бросок" | "переброс", id: number) => {
+      if (!мат) return;
+      const x = м.get(мат) ?? { бросок: 0, переброс: 0, люди: new Set<number>() };
+      x[где]++; x.люди.add(id); м.set(мат, x);
+    };
+    let бросков = 0;
+    for (const з of изЛенты?.особые ?? []) {
+      if (з.kind !== "кости" || !з.opponent || з.telegram_id == null || !неБоты.has(з.telegram_id)) continue;
+      const [старт, переброс] = з.opponent.split("|");
+      бросков++;
+      старт.split(",").forEach((мат) => добавить(мат, "бросок", з.telegram_id!));
+      (переброс ?? "").split(",").forEach((мат) => добавить(мат, "переброс", з.telegram_id!));
+    }
+    const список = [...МАТЕРИАЛЫ, ...ОСОБЫЕ.filter((id) => !МАТЕРИАЛЫ.includes(id))].map((id) => {
+      const x = м.get(id);
+      return { id, особая: ОСОБЫЕ.includes(id), бросок: x?.бросок ?? 0, переброс: x?.переброс ?? 0, людей: x?.люди.size ?? 0 };
+    }).sort((а, б) => б.бросок + б.переброс - (а.бросок + а.переброс));
+    return { список, бросков, макс: Math.max(1, ...список.map((x) => x.бросок + x.переброс)) };
+  }, [изЛенты, неБоты]);
+
   const популярностьПроклятых = useMemo(() => {
     const м = посчитать(изЛенты?.особые ?? [], (з) => (з.kind === "проклятая" ? з.game : null));
     const победыБоя = (изЛенты?.особые ?? []).filter((з) => з.kind === "проклятая" && з.game === "merchant" && з.result === "win" && з.telegram_id != null && неБоты.has(з.telegram_id)).length;
@@ -419,8 +443,30 @@ export default function СтатистикаАдмина({ игроки, ста�
 
       {/* ================= ПОПУЛЯРНОСТЬ ПРОКЛЯТЫХ ИГР ================= */}
       <section>
-        <ЗаголовокБлока значок="😈" текст={ТС.популярностьПроклятых} подпись={ТС.популярностьПроклятыхПодпись(ч(популярностьПроклятых.победыБоя))} />
-        <СписокПопулярности список={популярностьПроклятых.список} макс={популярностьПроклятых.макс} проклятые />
+        <ЗаголовокБлока значок="😈" текст={ТС.популярностьПроклятых} подпись={ТС.популярностьПроклятыхПодпись} />
+        <СписокПопулярности список={популярностьПроклятых.список} макс={популярностьПроклятых.макс} проклятые сверху={ТС.побед(ч(популярностьПроклятых.победыБоя))} />
+      </section>
+
+      {/* ================= КАКИЕ КОСТИ ВЫБИРАЮТ ================= */}
+      <section>
+        <ЗаголовокБлока значок="🎲" текст={ТС.кости.заголовок} подпись={ТС.кости.подпись(ч(выборКостей.бросков))} />
+        <div className="card flex flex-col gap-2.5 p-3">
+          <div className="text-[11px] leading-snug text-white/45">{ТС.кости.пояснение}</div>
+          {выборКостей.список.map((x) => (
+            <div key={x.id}>
+              <div className="mb-0.5 flex items-baseline justify-between gap-2 text-xs">
+                <span className={`truncate font-semibold ${x.особая ? "text-purple-300" : "text-emerald-300"}`}>{Т.кости.материалы[x.id]?.название ?? x.id}</span>
+                <span className="shrink-0 text-white/45">
+                  <b className="font-extrabold tabular-nums text-brand-yellow">{ч(x.бросок)}</b> {ТС.кости.вБросок} · <b className="font-extrabold tabular-nums text-orange-300">{ч(x.переброс)}</b> {ТС.кости.наПереброс} · {ч(x.людей)} {ТС.уникальных}
+                </span>
+              </div>
+              <div className="flex h-2 overflow-hidden rounded-full bg-white/10">
+                <div className="h-2" style={{ width: `${(x.бросок / выборКостей.макс) * 100}%`, background: "linear-gradient(90deg,#0A84FF,#3ED2A0)" }} />
+                <div className="h-2" style={{ width: `${(x.переброс / выборКостей.макс) * 100}%`, background: "linear-gradient(90deg,#FF8A2A,#FFB35C)" }} />
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* ================= ЛУЧШИЕ РЕЗУЛЬТАТЫ ================= */}
@@ -657,11 +703,12 @@ function МиниПлитка({ подпись, значение, значок }
 }
 
 /** Полоски «Популярность игр»: партий и разных игроков по каждой игре. */
-function СписокПопулярности({ список, макс, проклятые = false }: {
-  список: { ключ: string; эмодзи: string; всего: number; людей: number; сЛенты?: boolean }[]; макс: number; проклятые?: boolean;
+function СписокПопулярности({ список, макс, проклятые = false, сверху }: {
+  список: { ключ: string; эмодзи: string; всего: number; людей: number; сЛенты?: boolean }[]; макс: number; проклятые?: boolean; сверху?: string;
 }) {
   return (
     <div className={`card flex flex-col gap-2.5 p-3 ${проклятые ? "stat-cursed" : ""}`}>
+      {сверху && <div className="text-[11px] font-semibold text-orange-200/70">{сверху}</div>}
       {список.map((и) => (
         <div key={и.ключ} className="flex items-center gap-2">
           <Картинка
