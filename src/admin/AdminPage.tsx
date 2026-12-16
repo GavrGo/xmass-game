@@ -3,7 +3,9 @@ import { Link, Navigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { listUsers, updateUser, deleteUser } from "../api/users";
 import { supabase } from "../lib/supabase";
-import { КЛЮЧ_ТЕСТЕРА } from "../lib/curses";
+import { КЛЮЧ_ТЕСТЕРА, КАТЕГОРИИ, ключОчков } from "../lib/curses";
+import { ПРЕФ_БОЯ } from "../lib/fight";
+import type { ПравкаРогалика } from "./AdminRogue";
 import type { User } from "../types";
 import { Т } from "../texts";
 import { загрузитьСтатистику, загрузитьВсеДуэли, загрузитьВсеРекорды } from "../lib/stats";
@@ -145,6 +147,28 @@ export default function AdminPage() {
     setСохраняется(null);
   };
 
+  // Рогалик (бой с торговцем): очки проклятий в mastery и состояние mfight: в artifacts — пишутся поверх свежих из базы,
+  // остальное в mastery/artifacts не трогаем
+  const сохранитьРогалик = async (u: User, п: ПравкаРогалика) => {
+    setСохраняется(u.telegram_id);
+    setОшибка("");
+    try {
+      const { data, error } = await supabase.from("users").select("mastery, artifacts").eq("telegram_id", u.telegram_id).single();
+      if (error) throw error;
+      const м = { ...((data?.mastery ?? {}) as Record<string, { xp: number }>) };
+      for (const к of КАТЕГОРИИ) м[ключОчков(к)] = { xp: Math.max(0, Math.floor(п.очки[к] || 0)) };
+      const а = ((data?.artifacts ?? []) as string[]).filter((x) => !x.startsWith(ПРЕФ_БОЯ));
+      if (п.бой) а.push(ПРЕФ_БОЯ + JSON.stringify(п.бой));
+      const сохранён = await updateUser(u.telegram_id, { mastery: м, artifacts: а });
+      // в карточке остаются несохранённые правки других полей
+      setИгроки((л) => л.map((x) => (x.telegram_id === u.telegram_id ? { ...x, mastery: сохранён.mastery, artifacts: сохранён.artifacts } : x)));
+      setСообщение(Т.админка.рогалик.сохранён(u.nickname));
+    } catch (e: any) {
+      setОшибка(Т.админка.ошибкаСохранения(e.message ?? ""));
+    }
+    setСохраняется(null);
+  };
+
   const удалить = async (u: User) => {
     if (!confirm(Т.админка.подтверждениеУдаления(u.nickname))) return;
     try {
@@ -279,6 +303,7 @@ export default function AdminPage() {
             onУчастник={(да) => pereklyuchitUchastnika(u, да)}
             onБот={(да) => переключитьБота(u, да)}
             onТестер={(да) => переключитьТестера(u, да)}
+            onРогалик={(п) => сохранитьРогалик(u, п)}
             onБан={(да) => переключитьБан(u, да)}
             onУдалить={() => удалить(u)}
           />

@@ -11,6 +11,9 @@ import ПолеЧисла from "../components/NumberInput";
 import { Иконка } from "../components/Icon";
 import ЗначокУчастника from "../components/VerifiedBadge";
 import { НАЗВАНИЯ_ИГР } from "./EventLine";
+import РогаликИгрока, { type ПравкаРогалика } from "./AdminRogue";
+import { очкиПроклятий } from "../lib/curses";
+import { состояниеБоя } from "../lib/fight";
 
 const ТА = Т.админка;
 
@@ -38,7 +41,7 @@ function Раздел({ заголовок, итог, children, открыт: о
 const стильПоля = "mt-1 h-10 w-full rounded-xl bg-black/30 px-3 text-base font-semibold text-white outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-blue";
 
 export default function КарточкаИгрока({
-  u, изменён, сохраняется, onПоле, onМастерство, onСохранить, onУчастник, onБот, onТестер, onБан, onУдалить,
+  u, изменён, сохраняется, onПоле, onМастерство, onСохранить, onУчастник, onБот, onТестер, onРогалик, onБан, onУдалить,
 }: {
   u: User;
   изменён: boolean;
@@ -49,6 +52,7 @@ export default function КарточкаИгрока({
   onУчастник: (да: boolean) => void;
   onБот: (да: boolean) => void;
   onТестер: (да: boolean) => void;
+  onРогалик: (п: ПравкаРогалика) => void;
   onБан: (да: boolean) => void;
   onУдалить: () => void;
 }) {
@@ -121,6 +125,15 @@ export default function КарточкаИгрока({
               </div>
             </Раздел>
           )}
+
+          {u.mastery !== undefined && (() => {
+            const о = очкиПроклятий(u), с = состояниеБоя(u);
+            return (
+              <Раздел заголовок={ТА.разделы.рогалик} итог={`⚔️${о.rage} 🛡${о.shadow} 💚${о.life} · ${ТА.рогалик.стадия.toLowerCase()} ${с.s}`}>
+                <РогаликИгрока u={u} сохраняется={сохраняется} onСохранить={onРогалик} />
+              </Раздел>
+            );
+          })()}
 
           <Раздел заголовок={ТА.разделы.управление}>
             <label className="flex items-center gap-2.5 rounded-xl bg-black/20 px-3 py-2.5">
