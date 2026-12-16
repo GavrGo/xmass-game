@@ -16,6 +16,7 @@ import ОбучениеКостей, { обучениеПройдено } from "
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { ИВЕНТЫ } from "../config";
+import { добавитьПрогресс } from "../lib/merchant";
 import { Т } from "../texts";
 import { getSafeTop } from "../lib/telegram";
 import { useИвенты, сейчас, состояние } from "../lib/events";
@@ -78,6 +79,9 @@ export default function Dice() {
   const [вспышка, setВспышка] = useState<{ вид: Итог; k: number } | null>(null);
   const [правила, setПравила] = useState(false);
   const [обучение, setОбучение] = useState(() => !обучениеПройдено()); // первый вход — обучение, потом по «Как играть?»
+  // 3D-кадры костей для обучения не отрисовались (слабый WebGL) — через 3 с показать обучение с плоскими костями
+  const [безКадров, setБезКадров] = useState(false);
+  useEffect(() => { const т = setTimeout(() => setБезКадров(true), 3000); return () => clearTimeout(т); }, []);
   const [подсказка, setПодсказка] = useState(true);
   const [счёт, setСчёт] = useState(0); // сумма легших костей во время броска
   // Тренировка: бросок «понарошку» — в базу не пишется, награды нет; доступна всегда (и когда попытка часа потрачена)
@@ -347,12 +351,19 @@ export default function Dice() {
 
   // ---------- Итог ----------
   const итогRef = useRef<() => void>(() => {});
+  const засчитано = useRef(new Set<number>()); // броски тренировки, уже засчитанные в задание залога
   итогRef.current = () => {
     const б = бросок.current; if (!б) return;
     const v = кости.current.map((к) => к.знач);
     const нов: Бросок = { ...б, v, m: кости.current.map((к) => к.м!) };
     бросок.current = нов;
     if (!тренировкаRef.current) записатьБросок(change, нов, режим).catch(() => {});
+    // Задание залога «Месть торговца»: выбросить 24 в тренировке (один бросок засчитывается один раз, и с перебросами)
+    if (тренировкаRef.current && сумма(v) >= ИВЕНТЫ.торговец.задания.кости.сумма && !засчитано.current.has(б.t)) {
+      засчитано.current.add(б.t);
+      const доб = добавитьПрогресс(user, "kc", 1);
+      if (доб) change({}, доб).catch(() => {});
+    }
     const и = итог(v, шагБроска(нов).порог);
     setВспышка({ вид: и, k: Date.now() });
     if (и === "успех") { хаптикУведомление("success"); хаптикСерия(["medium", "heavy", "light"], 120); }
@@ -702,7 +713,7 @@ export default function Dice() {
           onОтмена={драфт.причина === "сбор" ? undefined : () => setДрафт(null)} />
       )}
 
-      {обучение && (!трёхмерно || спрайты?.plastic) && <ОбучениеКостей спокойно={!торговец} спрайты={трёхмерно ? спрайты : null} onГотово={() => setОбучение(false)} onПравила={() => { setОбучение(false); setПравила(true); }} />}
+      {обучение && (!трёхмерно || спрайты?.plastic || безКадров) && <ОбучениеКостей спокойно={!торговец} спрайты={трёхмерно ? спрайты : null} onГотово={() => setОбучение(false)} onПравила={() => { setОбучение(false); setПравила(true); }} />}
 
       {правила && (
         <Модалка onClose={() => setПравила(false)}>

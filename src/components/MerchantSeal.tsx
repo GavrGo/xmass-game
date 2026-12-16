@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useUser } from "../store/UserContext";
 import { useЗалог, заперта, платитьПроцент, сНаценкой, useНабег, ИВЕНТ, процентДолга, type Задание } from "../lib/merchant";
 import { useИвенты } from "../lib/events";
-import { АССЕТЫ } from "../config";
+import { ИВЕНТЫ, АССЕТЫ } from "../config";
 import { Т } from "../texts";
 import { Иконка, Картинка } from "./Icon";
 import { трясти, хаптикСерия, меньшеДвижения } from "../lib/juice";
@@ -86,6 +86,7 @@ function СтрокаЗадания({ з }: { з: Задание & { сдела�
   const хп = <Иконка имя="хэпэшки" размер={14} className="inline-block align-[-2px]" />;
   const текст = з.id === "wheel" ? <><span className="font-bold text-red-400">{ТТ.задания.проиграть}</span>{ТТ.задания.wheel(ч(з.цель))}</>
     : з.id === "duel" ? <>{ТТ.задания.duel(з.нужноДуэлей ?? 1, ч(з.цель))} {хп}<span className="mt-0.5 block text-[11px] text-white/50">{ТТ.задания.дуэлей(Math.min(з.дуэлей ?? 0, з.нужноДуэлей ?? 1), з.нужноДуэлей ?? 1)}</span></>
+    : з.id === "dice" ? ТТ.задания.dice(з.цель, ИВЕНТЫ.торговец.задания.кости.сумма)
     : з.id === "mastery" ? ТТ.задания.mastery(з.цель, з.уровень)
     : ТТ.задания[з.id](з.цель);
   const готово = з.сделано >= з.цель;

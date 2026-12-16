@@ -143,7 +143,9 @@ export default function ЧёрныйРынок() {
               const т = Т.кости.материалы[id];
               return (
                 <div key={id} className={`relative flex items-center gap-3 rounded-2xl border bg-black/40 p-3 ${новыйКубик === id ? "bm-bought border-amber-300/60" : "border-purple-400/20"}`}>
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-purple-900/30 text-3xl ring-1 ring-purple-300/20">{ТЧ.кости[id]?.значок ?? "🎲"}</div>
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-purple-900/30 text-3xl ring-1 ring-purple-300/20">
+                    <Картинка путь={`${АССЕТЫ.папки.кости}special-${id}.webp`} fallback={<span>{ТЧ.кости[id]?.значок ?? "🎲"}</span>} className="bm-die h-[3.4rem] w-[3.4rem] object-contain" />
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-bold leading-tight">{т.название}</div>
                     <p className="mt-0.5 text-[11px] leading-snug text-purple-100/60">{т.описание}</p>

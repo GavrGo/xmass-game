@@ -4,7 +4,7 @@
 // Состояние игрока хранится в users.artifacts (так оно общее для всех устройств и миграция не нужна):
 //   seal:angry-merchant:<игра>      — какая игра в залоге (выбирается один раз при первом входе в событие)
 //   seal-base:angry-merchant:<json> — {lvl, wl, ds}: уровень игры в залоге, цели «колесо» и «дуэли» (фиксируются один раз)
-//   seal-prog:angry-merchant:<json> — {wl, sk}: проиграно фишек на колесе, пропущено карт (с момента залога)
+//   seal-prog:angry-merchant:<json> — {wl, sk, kc}: проиграно фишек на колесе, пропущено карт, бросков на 24 в тренировке костей
 //   seal-free:angry-merchant:<как>  — залог снят: tasks (задания) | debt (платит процент)
 import { useEffect, useState } from "react";
 import { ИВЕНТЫ, ИГРЫ_МАСТЕРСТВА } from "../config";
@@ -28,10 +28,10 @@ const ПРЕФ_ПРОГ = `seal-prog:${ИВЕНТ}:`;
 
 export type КакСнят = "tasks" | "debt";
 type База = { lvl: number; wl?: number; ds?: number }; // wl — цель «проиграть в колесе», ds — общая ставка дуэлей; фиксируются один раз
-type Прогресс = { wl: number; sk: number };
+type Прогресс = { wl: number; sk: number; kc: number };
 
 export interface Задание {
-  id: "wheel" | "skip" | "duel" | "mastery";
+  id: "wheel" | "skip" | "duel" | "dice" | "mastery";
   цель: number;
   уровень?: number;       // для «докачать игры»: до какого уровня
   дуэлей?: number;        // для «дуэли»: сколько сыграно / сколько нужно
@@ -66,7 +66,7 @@ function читатьJson<T>(u: Pick<User, "artifacts"> | null | undefined, пр
   try { return JSON.parse(s); } catch { return null; }
 }
 export const базаЗалога = (u: Pick<User, "artifacts"> | null | undefined) => читатьJson<База>(u, ПРЕФ_БАЗА);
-export const прогрессЗалога = (u: Pick<User, "artifacts"> | null | undefined): Прогресс => ({ wl: 0, sk: 0, ...читатьJson<Прогресс>(u, ПРЕФ_ПРОГ) });
+export const прогрессЗалога = (u: Pick<User, "artifacts"> | null | undefined): Прогресс => ({ wl: 0, sk: 0, kc: 0, ...читатьJson<Прогресс>(u, ПРЕФ_ПРОГ) });
 
 // Забеги по играм (user_stats.plays_*) — грузятся один раз перед выбором залога
 let мойЗабеги: Record<string, number> | null = null;
@@ -149,6 +149,7 @@ export function заданияИгрока(u: Pick<User, "artifacts" | "mastery"
     { id: "wheel", цель: Math.min(З.проигратьВКолесе.максимум, б?.wl ?? цельКолеса()) },
     { id: "skip", цель: З.пропуститьКарт },
     { id: "duel", цель: б?.ds ?? цельДуэлей(u.hearts ?? 0), нужноДуэлей: З.дуэли.штук },
+    { id: "dice", цель: З.кости.раз },
     { id: "mastery", цель: З.игрДокачать, уровень: З.уровеньДокачать },
   ];
 }
@@ -314,7 +315,7 @@ export function useЗалог(user: User | null, change: (d: any, e?: any) => Pr
       const готово = д.штук >= (з.нужноДуэлей ?? 1) && д.сумма >= з.цель;
       return { ...з, дуэлей: д.штук, сделано: готово ? з.цель : Math.min(з.цель - 1, д.сумма) };
     }
-    const сделано = з.id === "wheel" ? п.wl : з.id === "skip" ? п.sk : игрДокачано(user);
+    const сделано = з.id === "wheel" ? п.wl : з.id === "skip" ? п.sk : з.id === "dice" ? п.kc : игрДокачано(user);
     return { ...з, сделано: Math.min(з.цель, сделано) };
   }) : [];
   const всеСделаны = задания.length > 0 && дуэли !== null && задания.every((з) => з.сделано >= з.цель);

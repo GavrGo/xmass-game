@@ -1708,3 +1708,6 @@ html, body { overflow-x: hidden; }
 .fight-entry img.boss-bust { left: -71px; top: -3px; bottom: auto; width: 230px; height: auto; filter: drop-shadow(0 0 10px rgba(255,40,20,.55)); }
 .fight-boss-card img.boss-bust { left: -86px; top: -3px; bottom: auto; width: 284px; height: auto; filter: drop-shadow(0 0 12px rgba(255,40,20,.55)); }
 .fpopup-reset.fpopup-reset-top { margin: 10px 0 2px; }
+
+/* Чёрный рынок: особые кости — кадр 3D-кости вместо эмодзи */
+.bm-die { filter: drop-shadow(0 3px 5px rgba(0,0,0,.55)); }
