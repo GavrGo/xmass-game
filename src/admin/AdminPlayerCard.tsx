@@ -4,9 +4,9 @@ import { тестерПроклятых } from "../lib/curses";
 import { useState, type ReactNode } from "react";
 import type { User } from "../types";
 import { Т } from "../texts";
-import { ИГРЫ_МАСТЕРСТВА, МАСТЕРСТВО } from "../config";
-import { уровеньМастерства, допустимыеУровни } from "../game/mastery";
-import { уровеньОпытаСлота } from "../game/slotXp";
+import { ИГРЫ_МАСТЕРСТВА, МАСТЕРСТВО, ПРЕСТИЖ, ПРЕСТИЖ_СЛОТА } from "../config";
+import { уровеньМастерства, допустимыеУровни, уровеньПрестижа, ключПрестижа } from "../game/mastery";
+import { уровеньОпытаСлота, уровеньПрестижаСлота, КЛЮЧ_ПРЕСТИЖА_СЛОТА } from "../game/slotXp";
 import ПолеЧисла from "../components/NumberInput";
 import { Иконка } from "../components/Icon";
 import ЗначокУчастника from "../components/VerifiedBadge";
@@ -18,10 +18,12 @@ import { состояниеБоя } from "../lib/fight";
 const ТА = Т.админка;
 
 // Какие поля в каком разделе (подписи — Т.админка.поля)
-export const РАЗДЕЛЫ: { ключ: "баланс" | "прокачка" | "рекорды"; поля: (keyof User)[] }[] = [
+export const РАЗДЕЛЫ: { ключ: "баланс" | "прокачка" | "рекорды" | "рекордыПроклятых"; поля: (keyof User)[] }[] = [
   { ключ: "баланс", поля: ["hearts", "chips", "tickets"] },
   { ключ: "прокачка", поля: ["slot_spins", "free_spin_level", "salary_level", "exchange_fee", "time_level", "trash_level"] },
   { ключ: "рекорды", поля: ["best_ksuha_run", "puzzles_solved", "best_match3", "best_jira_level", "best_babka_crash", "best_drift_boss"] },
+  // свои рекорды проклятых игр (миграция 034); без колонок раздел пустой
+  { ключ: "рекордыПроклятых", поля: ["best_cursed_ksuha", "best_cursed_puzzle", "best_cursed_match3", "best_cursed_jira", "best_cursed_babka", "best_cursed_drift"] },
 ];
 
 function Раздел({ заголовок, итог, children, открыт: открытИзначально = false }: { заголовок: string; итог?: string; children: ReactNode; открыт?: boolean }) {
@@ -41,13 +43,15 @@ function Раздел({ заголовок, итог, children, открыт: о
 const стильПоля = "mt-1 h-10 w-full rounded-xl bg-black/30 px-3 text-base font-semibold text-white outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-blue";
 
 export default function КарточкаИгрока({
-  u, изменён, сохраняется, onПоле, onМастерство, onСохранить, onУчастник, onБот, onТестер, onРогалик, onБан, onУдалить,
+  u, изменён, сохраняется, onПоле, onМастерство, onПрестиж, onСохранить, onУчастник, onБот, onТестер, onРогалик, onБан, onУдалить,
 }: {
   u: User;
   изменён: boolean;
   сохраняется: boolean;
   onПоле: (ключ: keyof User, значение: number) => void;
   onМастерство: (игра: string, уровень: number) => void;
+  /** Уровень престижа: игра (или "slot") → уровень; опыт пишется как начало уровня */
+  onПрестиж: (игра: string, уровень: number) => void;
   onСохранить: () => void;
   onУчастник: (да: boolean) => void;
   onБот: (да: boolean) => void;
@@ -96,7 +100,7 @@ export default function КарточкаИгрока({
 
       {открыта && (
         <div className="flex flex-col gap-2 border-t border-white/[.06] p-3">
-          {РАЗДЕЛЫ.map((р, i) => (
+          {РАЗДЕЛЫ.filter((р) => р.поля.some((п) => u[п] !== undefined)).map((р, i) => (
             <Раздел key={р.ключ} заголовок={ТА.разделы[р.ключ]} открыт={i === 0}
               итог={р.ключ === "баланс" ? `${u.hearts} ❤️ · ${u.chips} фишек · ${u.tickets} билетов` : undefined}>
               <div className="grid grid-cols-2 gap-2">{р.поля.map(поле)}</div>
@@ -106,6 +110,9 @@ export default function КарточкаИгрока({
           {u.mastery !== undefined && (
             <Раздел заголовок={ТА.разделы.мастерство} итог={ИГРЫ_МАСТЕРСТВА.map((и) => уровни[и]).join(" · ")}>
               <p className="mb-2 text-[11px] leading-snug text-white/40">{ТА.мастерствоПодсказка(МАСТЕРСТВО.отрывУровней)}</p>
+              <div className="mb-1 flex items-center gap-2 text-[10px] text-white/40">
+                <span className="flex-1" /><span className="w-16 text-center">{ТА.колМастерство}</span><span className="w-16 text-center">{ТА.колПрестиж(ПРЕСТИЖ.максУровень)}</span>
+              </div>
               <div className="flex flex-col gap-1.5">
                 {ИГРЫ_МАСТЕРСТВА.map((игра) => {
                   const записан = уровеньМастерства(u.mastery?.[игра]?.xp ?? 0).уровень;
@@ -119,9 +126,24 @@ export default function КарточкаИгрока({
                         onChange={(n) => onМастерство(игра, Number(n))}
                         className="h-9 w-16 rounded-xl bg-black/30 text-center text-base font-bold text-white outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-brand-blue"
                       />
+                      <ПолеЧисла
+                        значение={уровеньПрестижа(игра, u.mastery?.[ключПрестижа(игра)]?.xp ?? 0).уровень} мин={0} макс={ПРЕСТИЖ.максУровень}
+                        onChange={(n) => onПрестиж(игра, Number(n))}
+                        className="h-9 w-16 rounded-xl bg-fuchsia-950/40 text-center text-base font-bold text-fuchsia-200 outline-none ring-1 ring-fuchsia-400/30 focus:ring-2 focus:ring-fuchsia-400"
+                      />
                     </div>
                   );
                 })}
+                {/* престиж слота: опыт — спины после 11-го уровня слота */}
+                <div className="mt-1 flex items-center gap-2 border-t border-white/10 pt-2">
+                  <span className="min-w-0 flex-1 truncate text-sm">{ТА.престижСлота}</span>
+                  <span className="w-16" />
+                  <ПолеЧисла
+                    значение={уровеньПрестижаСлота(u.mastery?.[КЛЮЧ_ПРЕСТИЖА_СЛОТА]?.xp ?? 0).уровень} мин={0} макс={ПРЕСТИЖ_СЛОТА.максУровень}
+                    onChange={(n) => onПрестиж("slot", Number(n))}
+                    className="h-9 w-16 rounded-xl bg-fuchsia-950/40 text-center text-base font-bold text-fuchsia-200 outline-none ring-1 ring-fuchsia-400/30 focus:ring-2 focus:ring-fuchsia-400"
+                  />
+                </div>
               </div>
             </Раздел>
           )}

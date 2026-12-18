@@ -670,19 +670,19 @@ export default function MerchantFight() {
     if (занято) return;
     if (с.k.length >= ПРОКЛЯТЫЕ.бой.максКупленных || !хватает(очки, id)) { хаптик("light"); return; }
     setЗанято(true); хаптик("medium");
-    try { await купитьКарту(change, с, id); } finally { setЗанято(false); }
+    try { await купитьКарту(change, с, id); вЛенту({ вид: "прочее", игра: "merchant-shop", текст: `card:${id}`, очки: с.s }); } finally { setЗанято(false); }
   };
   const зелье = async (з: Зелье) => {
     if (занято) return;
     if (!хватаетНа(очки, ценаЗелья(с, з))) { хаптик("light"); return; }
     setЗанято(true); хаптик("medium");
-    try { await купитьЗелье(change, с, з); } finally { setЗанято(false); }
+    try { await купитьЗелье(change, с, з); вЛенту({ вид: "прочее", игра: "merchant-shop", текст: `potion:${з}`, очки: с.s }); } finally { setЗанято(false); }
   };
   const прокачать = async (id: string) => {
     if (занято) return;
     if (!хватаетНа(очки, ценаПрокачки(с, id))) { хаптик("light"); return; }
     setЗанято(true); хаптик("medium");
-    try { await прокачатьКарту(change, с, id); } finally { setЗанято(false); }
+    try { await прокачатьКарту(change, с, id); вЛенту({ вид: "прочее", игра: "merchant-shop", текст: `up:${id}:${уровеньКартыИгрока(с, id) + 1}`, очки: с.s }); } finally { setЗанято(false); }
   };
   const изгнать = async (что: { база: string } | { купленная: number }) => {
     if (занято) return;
@@ -700,6 +700,8 @@ export default function MerchantFight() {
         return;
       }
       await откупиться(change, с, чем); setСбежал(true); хаптикУведомление("success");
+      // статистика рогалика в админке: откуп (чем) на этой стадии
+      вЛенту({ вид: "прочее", игра: "merchant-buyout", текст: чем === "оберег" ? "amulet" : "hearts", очки: с.s, хэпэшки: чем === "оберег" ? 0 : -ценаОткупа(с.s) });
     } finally { setЗанято(false); }
     setБой(null); setИтог(null);
   };

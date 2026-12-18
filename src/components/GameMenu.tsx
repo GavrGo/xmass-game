@@ -92,6 +92,10 @@ function НавыкиПанель({ навыки, мастерство }: { на
   );
 }
 
+// плашки бонусов в меню игры: одинаковый размер и наклон
+const КЛАСС_ПЛАШКИ = "relative rounded-full px-2.5 py-0.5 text-sm font-black";
+const НАКЛОН = { transform: "rotate(-6deg)" };
+
 export default function GameMenu({
   название, колонка, форматРекорда, мастерство, навыки, сложности, заголовокВыбора = "Сложность", выбрана, onВыбор, готово = true, onСтарт, onНазад, сверху,
 }: Props) {
@@ -145,18 +149,16 @@ export default function GameMenu({
           )}
         </div>
 
+        {/* бонусы к доходу: бой, удача/крах, событие, рекорд — ряд справа над блоком рекорда, наезжает на его край;
+            не помещаются в строку — переносятся (раньше стояли в одну строку и уезжали за левый край экрана) */}
+        <div className="bonus-plates relative z-10 -mb-3 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 pl-6 pr-1">
+          <ПлашкаБоя className={КЛАСС_ПЛАШКИ} style={НАКЛОН} />
+          <ПлашкаУдачи className={КЛАСС_ПЛАШКИ} style={НАКЛОН} />
+          <ПлашкаЗолота className={КЛАСС_ПЛАШКИ} style={НАКЛОН} />
+          {держатель && <ПлашкаРекорда className={КЛАСС_ПЛАШКИ} style={НАКЛОН}>{Т.бой.плашкаРекорда(Math.round(МАСТЕРСТВО.рекордБонус * 100))}</ПлашкаРекорда>}
+        </div>
         <div className={`relative flex items-center gap-3 rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 ${рекордыСняты ? "record-dead" : ""}`}>
           {рекордыСняты && <Цепи />}
-          <div className="absolute -right-3 -top-3 z-10 flex items-center gap-2">
-            <ПлашкаБоя className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }} />
-            <ПлашкаУдачи className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }} />
-            <ПлашкаЗолота className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }} />
-            {держатель && (
-              <ПлашкаРекорда className="relative rounded-full px-3 py-1 text-base font-black" style={{ transform: "rotate(-8deg)" }}>
-                +{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%
-              </ПлашкаРекорда>
-            )}
-          </div>
           <Иконка имя="лидерборд" размер={36} />
           <div className="min-w-0 flex-1">
             <div className="text-[11px] uppercase tracking-wider text-white/50">Глобальный рекорд</div>

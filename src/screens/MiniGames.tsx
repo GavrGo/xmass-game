@@ -119,7 +119,7 @@ export default function MiniGames() {
                 </div>
               )}
               <div className="absolute right-1.5 top-1.5 flex flex-col items-end gap-1">
-                {держатели.has(и.id) && <ПлашкаРекорда className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">+{Math.round(МАСТЕРСТВО.рекордБонус * 100)}%</ПлашкаРекорда>}
+                {держатели.has(и.id) && <ПлашкаРекорда className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold ring-1 ring-amber-100/80">{Т.бой.плашкаРекорда(Math.round(МАСТЕРСТВО.рекордБонус * 100))}</ПлашкаРекорда>}
                 <ПлашкаЗолота className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
                 <ПлашкаУдачи className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />
                 <ПлашкаБоя className="relative rounded-full px-2 py-0.5 text-[11px] font-extrabold" />

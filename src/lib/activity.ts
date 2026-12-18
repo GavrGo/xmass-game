@@ -225,12 +225,12 @@ export function сТекущимиИменами(
 }
 
 /** Партии из ленты для статистики админки (кости, проклятые игры, перспективные): только нужные колонки, страницами по 1000. */
-export interface ПартияЛенты { telegram_id: number | null; kind: string; game: string; title: string; opponent: string; score: number; chips: number; result: string; created_at: string }
+export interface ПартияЛенты { telegram_id: number | null; kind: string; game: string; title: string; opponent: string; score: number; chips: number; bet: number; result: string; created_at: string }
 export async function загрузитьПартии(виды: string[], от: Date, максимум = 50000): Promise<ПартияЛенты[]> {
   const СТРАНИЦА = 1000;
   const записи: ПартияЛенты[] = [];
   for (let с = 0; с < максимум; с += СТРАНИЦА) {
-    const { data, error } = await supabase.from("activity_log").select("telegram_id, kind, game, title, opponent, score, chips, result, created_at")
+    const { data, error } = await supabase.from("activity_log").select("telegram_id, kind, game, title, opponent, score, chips, bet, result, created_at")
       .in("kind", виды).gte("created_at", от.toISOString()).order("id", { ascending: false }).range(с, с + СТРАНИЦА - 1);
     if (error) throw error;
     записи.push(...((data ?? []) as ПартияЛенты[]));

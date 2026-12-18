@@ -1835,3 +1835,6 @@ button.ftrophy:disabled { filter: grayscale(.7) brightness(.7); }
   100% { filter: brightness(.25) sepia(1); -webkit-mask-position: 0 100%; mask-position: 0 100%; } }
 @keyframes fburn-fire { 0% { opacity: 0; } 20% { opacity: 1; } 90% { opacity: .8; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fend-title, .ftrophy, .fburn { animation: none; opacity: 1; } .ftrophy::after, .fburn::after, .low-hp .flow-vignette, .low-hp .fbar.me .fbar-fill { animation: none; } }
+
+/* плашки бонусов в меню игры (GameMenu): нет бонусов — ряда нет, блок рекорда не съезжает */
+.bonus-plates:empty { display: none; }

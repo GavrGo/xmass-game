@@ -253,6 +253,17 @@ function телоСобытия(з: ЗаписьЛенты) {
         </>
       );
 
+    case "прочее":
+      // бой с торговцем: покупки в лавке и откуп (MerchantFight → журнал)
+      if (з.game === "merchant-shop" || з.game === "merchant-buyout") {
+        const ТЛв = ТЛ.лавка;
+        const [что, id, ур] = з.title.split(":");
+        const текст = з.game === "merchant-buyout" ? ТЛв.откуп(з.title === "amulet", з.score)
+          : что === "card" ? ТЛв.карта(Т.бой.карты[id] ?? id) : что === "up" ? ТЛв.прокачка(Т.бой.карты[id] ?? id, Number(ур) || 0) : ТЛв.зелье(id ?? "");
+        return <>{кто} <span className="text-orange-200">{текст}</span></>;
+      }
+      return <>{кто} {з.title || "что-то сделал"}</>;
+
     default:
       return (
         <>
