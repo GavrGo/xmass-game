@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { РАСПИСАНИЕ, тестИвента, задатьТест, сейчас, ВИДЫ_НАБЕГОВ, type IdИвента, type ВидНабега, type Ивент } from "../lib/events";
-import { порогПроклятья, задатьРежимТеста, всеОсобыеОткрыты, задатьВсеОсобыеОткрыты } from "../lib/dice";
+import { порогПроклятья, задатьРежимТеста, всеОсобыеОткрыты, задатьВсеОсобыеОткрыты, тестУдачи, задатьТестУдачи } from "../lib/dice";
 import { Т } from "../texts";
 import { useUser } from "../store/UserContext";
 import КазнаАдмина from "./AdminTreasury";
@@ -17,6 +17,7 @@ const ЦВЕТ = { прошло: "bg-white/10 text-white/45", идёт: "bg-emer
 
 export default function ТестИвентов() {
   const [всеОсобые, setВсеОсобые] = useState(всеОсобыеОткрыты);
+  const [удача, setУдача] = useState(тестУдачи);
   const navigate = useNavigate();
   const { change } = useUser();
   // Залог хранится в профиле (artifacts): сбросить, чтобы снова увидеть печать и окно «Залог»
@@ -46,6 +47,19 @@ export default function ТестИвентов() {
         <button onClick={() => { задатьРежимТеста("торговец"); navigate("/games/dice"); }} className="flex-1 rounded-xl bg-red-500/20 p-2.5 text-xs font-bold text-red-200">{Т.стендКубика.торговец}</button>
         <button onClick={() => { задатьВсеОсобыеОткрыты(!всеОсобые); setВсеОсобые(!всеОсобые); }}
           className={`flex-1 rounded-xl p-2.5 text-xs font-bold ${всеОсобые ? "bg-purple-500/30 text-purple-200" : "bg-white/10 text-white/70"}`}>{Т.стендКубика.всеОсобые(всеОсобые)}</button>
+      </div>
+      {/* бросок удачи — включить бонус на этом устройстве, чтобы посмотреть плашки и доход без броска */}
+      <div className="mb-3 rounded-xl bg-emerald-500/10 p-2.5">
+        <div className="mb-1.5 text-xs font-bold text-emerald-200">{Т.стендКубика.тестУдачи}</div>
+        <div className="flex gap-1.5">
+          {[null, 0.3, 0.6, -0.2].map((п) => (
+            <button key={String(п)} onClick={() => { задатьТестУдачи(п); setУдача(п); }}
+              className={`flex-1 rounded-lg p-2 text-xs font-bold ${удача === п ? "bg-emerald-500/40 text-white" : "bg-white/10 text-white/70"}`}>
+              {п === null ? Т.стендКубика.тестУдачиВыкл : Т.стендКубика.тестУдачиЗнач(Math.round(п * 100))}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[10.5px] text-white/45">{Т.стендКубика.тестУдачиПодсказка}</p>
       </div>
       <p className="mb-3 px-1 text-[11px] text-white/45">{ТТ.подсказка}</p>
 

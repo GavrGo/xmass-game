@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useИвенты } from "../lib/events";
 import { useUser } from "../store/UserContext";
 import { Т } from "../texts";
-import { бросокИгрока, бонусКостей, доСледующего, осталосьДействия, идётБросокУдачи } from "../lib/dice";
+import { бросокИгрока, бонусКостей, доСледующего, осталосьДействия, идётБросокУдачи, тестУдачи } from "../lib/dice";
 
 export function ПлашкаКостей() {
   const { user } = useUser();
@@ -12,7 +12,7 @@ export function ПлашкаКостей() {
   const б = бросокИгрока(user);
   const бонус = Math.round(бонусКостей(user) * 100);
   const ждать = доСледующего(б);
-  const подпись = бонус !== 0 ? Т.кости.плашкаБонус(бонус, Math.ceil(осталосьДействия(б) / 60000))
+  const подпись = бонус !== 0 ? Т.кости.плашкаБонус(бонус, тестУдачи() !== null ? 60 : Math.ceil(осталосьДействия(б) / 60000))
     : ждать > 0 ? Т.кости.плашкаЖдать(Math.ceil(ждать / 60000))
     : Т.кости.плашкаПодпись;
   return (
@@ -37,7 +37,27 @@ export function ПлашкаУдачи({ className = "", style }: { className?: 
   useИвенты(1000); // час действия кончается налету
   const п = Math.round(бонусКостей(user) * 100);
   if (п === 0) return null;
-  return <span className={`dice-plate ${п < 0 ? "dice-plate-bad" : ""} ${className}`} style={style}>{п > 0 ? Т.кости.плашкаИгры(п) : Т.кости.плашкаКраха(п)}</span>;
+  if (п < 0) return <span className={`dice-plate dice-plate-bad ${className}`} style={style}>{Т.кости.плашкаКраха(п)}</span>;
+  // удача: зелёная блестящая плашка, из неё понемногу выпадают клеверы
+  return (
+    <span className="luck-wrap" style={style}>
+      <span className={`dice-plate luck-plate ${className}`}><Клевер className="luck-plate-ico" />{Т.кости.плашкаИгры(п)}</span>
+      <span className="luck-clovers" aria-hidden>{[0, 1, 2].map((i) => <Клевер key={i} className={`luck-clover luck-clover-${i}`} />)}</span>
+    </span>
+  );
+}
+
+/** Четырёхлистный клевер (вектор) — значок удачи. */
+export function Клевер({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} aria-hidden>
+      <g fill="currentColor">
+        {/* четыре круглых листа с просветом между ними */}
+        <circle cx="6.6" cy="4.8" r="3.2" /><circle cx="13.4" cy="4.8" r="3.2" /><circle cx="6.6" cy="11.6" r="3.2" /><circle cx="13.4" cy="11.6" r="3.2" />
+      </g>
+      <path d="M10 8.2 Q11.5 15 14 19.2" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 /** Строка «Бросок удачи: +N% к фишкам сверху» для окна мастерства. Без бонуса — ничего. */

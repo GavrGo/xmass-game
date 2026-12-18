@@ -77,7 +77,6 @@ export default function MiniGames() {
           <button className={проклято ? "on cursed" : ""} onClick={() => { хаптик("medium"); setПроклято(true); }}><Эм>{Т.проклятые.проклятый}</Эм></button>
         </div>
         {проклято && <>
-          <p className="mb-3 text-[11px] leading-snug text-white/50">{Т.проклятые.подсказка}</p>
           <Link to="/games/merchant" className="fight-entry mb-3">
             <img src={ПРОКЛЯТЫЕ.бой.артТорговца} alt="" draggable={false} className="boss-bust" />
             <span className="relative">
@@ -87,6 +86,7 @@ export default function MiniGames() {
           </Link>
         </>}
       </>}
+      {/* плашка броска удачи — той же высоты, что вход в бой с торговцем: при переключении режимов список не прыгает */}
       {!проклято && <ПлашкаКостей />}
       <div className="grid grid-cols-2 gap-3">
         {игры.map((и) => { const инф = инфоМастерства(и.id, user.mastery); const скоро = проклято && !естьПроклятая(и.id); return (
