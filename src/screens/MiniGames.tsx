@@ -70,7 +70,7 @@ export default function MiniGames() {
     <div className={`px-4 ${проклято ? "cursed-list" : ""}`}>
       {проклято && <div className="cursed-embers" aria-hidden />}
       <h2 className="text-2xl font-bold">{Т.списокИгр.заголовок}</h2>
-      <p className="mb-4 text-sm text-muted">{проклято ? Т.списокИгр.подзаголовокПроклятых : Т.списокИгр.подзаголовок}</p>
+      <p className="mb-4 truncate text-sm text-muted">{проклято ? Т.списокИгр.подзаголовокПроклятых : Т.списокИгр.подзаголовок}</p>
       {проклятыеЕсть && <>
         <div className="cursed-switch mb-2">
           <button className={!проклято ? "on" : ""} onClick={() => { хаптик("light"); setПроклято(false); }}>{Т.проклятые.обычный}</button>

@@ -149,6 +149,26 @@ function Цена({ id, очки, цена }: { id?: string; очки: Очки;
   );
 }
 
+/** Карточка награды в окне победы: арт public/assets/fight/item-<арт>.webp (нет файла — крупный значок на свечении),
+ *  название и число; вылетает по очереди (--i — номер), тон рамки — по виду награды. */
+export type Трофей = { ключ: string; арт: string; тон: string; значок: React.ReactNode; название: string; число?: string; подпись?: string };
+export function Трофеи({ список }: { список: Трофей[] }) {
+  return (
+    <div className="ftrophies">
+      {список.map((т, i) => (
+        <div key={т.ключ} className={`ftrophy ft-${т.тон}`} style={{ ["--i" as string]: i }}>
+          <span className="ftrophy-art">
+            <Картинка путь={`${АССЕТЫ.папки.бой}item-${т.арт}.webp`} fallback={<span className="ftrophy-ico">{т.значок}</span>} />
+            {т.число && <span className="ftrophy-num">{т.число}</span>}
+          </span>
+          <b className="ftrophy-name">{т.название}</b>
+          {т.подпись && <small className="ftrophy-sub">{т.подпись}</small>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Полоса({ hp, max, броня, класс }: { hp: number; max: number; броня: number; класс: string }) {
   return (
     <div className={`fbar ${класс}`}>
@@ -339,7 +359,7 @@ export default function MerchantFight() {
   const [бой, setБой] = useState<Бой | null>(null);
   const [итог, setИтог] = useState<null | {
     победа: boolean; стадия: number; награда?: ReturnType<typeof наградаСтадии>;
-    hp?: number; выпало?: { свиток: number; оберег: number }; откуп?: boolean;
+    hp?: number; выпало?: { свиток: number; оберег: number }; откуп?: boolean; сгорело?: string[];
   }>(null);
   const [сбежал, setСбежал] = useState(false);
   const [вкладка, setВкладка] = useState<Вкладка>("rage");
@@ -406,7 +426,7 @@ export default function MerchantFight() {
       вЛенту({ вид: "проклятая", игра: "merchant", очки: бой.стадия, результат: "lose" });
       // здоровье кончилось — можно откупиться (колода цела, 1 HP); пока не выбрал — ничего не пишем (ушёл — поражение, флаг b)
       setTimeout(() => setИтог({ победа, стадия: бой.стадия, откуп: true }), 700);
-    } else { записатьПоражение(change, с); вЛенту({ вид: "проклятая", игра: "merchant", очки: бой.стадия, результат: "lose", текст: "сдался" }); } // сдался
+    } else { setИтог({ победа, стадия: бой.стадия, сгорело: [...с.k] }); записатьПоражение(change, с); вЛенту({ вид: "проклятая", игра: "merchant", очки: бой.стадия, результат: "lose", текст: "сдался" }); } // сдался
   }, [бой?.итог]);
 
   if (!user) return null;
@@ -673,8 +693,13 @@ export default function MerchantFight() {
     if (занято) return;
     setЗанято(true);
     try {
-      if (чем === "нет") await записатьПоражение(change, с);
-      else { await откупиться(change, с, чем); setСбежал(true); хаптикУведомление("success"); }
+      if (чем === "нет") {
+        const сгорело = [...с.k];
+        await записатьПоражение(change, с);
+        setИтог((и) => (и ? { ...и, откуп: false, сгорело } : и));
+        return;
+      }
+      await откупиться(change, с, чем); setСбежал(true); хаптикУведомление("success");
     } finally { setЗанято(false); }
     setБой(null); setИтог(null);
   };
@@ -690,7 +715,9 @@ export default function MerchantFight() {
     const вид = бой.намерение.вид;
     const заряд = вид === "замах" || вид === "тяжёлая";
     return (
-      <div className="fight-root farena">
+      <div className={`fight-root farena ${и.hp > 0 && и.hp <= и.max * ПРОКЛЯТЫЕ.бой.малоHP ? "low-hp" : ""}`}>
+        {/* мало здоровья — красная пульсирующая виньетка (стили .flow-vignette) */}
+        <div className="flow-vignette" aria-hidden />
         <ПодробноКарты />
         {/* фон: бесконечная пустота — пол уходит в темноту, кольца-порталы, туман, угли */}
         <div className="fvoid" aria-hidden>
@@ -701,7 +728,8 @@ export default function MerchantFight() {
         </div>
         <div ref={больRef} className="fhurt" aria-hidden />
         <div ref={аренаRef} className="relative z-10 flex h-full flex-col" style={{ paddingTop: safeTop + 6 }}>
-          <div className="flex items-center justify-between px-3">
+          {/* над торговцем: его арт заходит под кнопку и перехватывал нажатия */}
+          <div className="relative z-20 flex items-center justify-between px-3">
             <button className="fight-give" onClick={() => { if (!сдаться) { setСдаться(true); setTimeout(() => setСдаться(false), 2500); return; } записано.current = false; setБой((б) => (б ? { ...б, итог: "поражение" } : б)); }}>
               {сдаться ? "Точно? Колода сгорит" : "Сдаться"}
             </button>
@@ -801,49 +829,68 @@ export default function MerchantFight() {
         <div ref={сценаRef} className="fhand-stage" aria-hidden />
 
         {итог?.откуп && (() => {
-          const цена = ценаОткупа(итог.стадия), хватит = (user.hearts ?? 0) >= цена, ТО = ТБ.откуп;
+          // откуп: две карточки — хэпэшками (цена по силе игрока) и оберегом; ниже — принять поражение
+          const цена = ценаОткупа(итог.стадия), хватит = (user.hearts ?? 0) >= цена, ТО = ТБ.откуп, оберегов = с.ob ?? 0;
           return (
-            <div className="fight-over">
-              <div className="fight-over-card lose">
-                <div className="text-2xl font-black">{ТО.заголовок}</div>
-                <p className="mt-1 text-sm text-white/70">{ТО.текст}</p>
-                <button className="fight-end mt-4 w-full" disabled={занято || !хватит} onClick={() => откуп("хэпэшки")}>
-                  <Эм>{хватит ? ТО.хэпэшки(цена) : ТО.мало(цена)}</Эм>
+            <div className="fend lose">
+              <h2 className="fend-title">{ТО.заголовок}</h2>
+              <p className="fend-sub">{ТО.текст}</p>
+              <div className="ftrophies fransom">
+                <button className="ftrophy ft-red" style={{ ["--i" as string]: 0 }} disabled={занято || !хватит} onClick={() => откуп("хэпэшки")}>
+                  <span className="ftrophy-art"><Картинка путь={`${АССЕТЫ.папки.бой}item-ransom.webp`} fallback={<span className="ftrophy-ico"><ИконкаБоя вид="hp" размер="100%" /></span>} /></span>
+                  <b className="ftrophy-name">{ТО.откупитьсяНазв}</b>
+                  <span className="ftrophy-price"><Эм размер={13}>{хватит ? ТО.цена(цена) : ТО.мало(цена)}</Эм></span>
                 </button>
-                {(с.ob ?? 0) > 0 && (
-                  <button className="fight-end fight-amulet mt-2 w-full" disabled={занято} onClick={() => откуп("оберег")}>
-                    <ИконкаБоя вид="оберег" размер={18} /> {ТО.оберег(с.ob ?? 0)}
+                {оберегов > 0 && (
+                  <button className="ftrophy ft-teal" style={{ ["--i" as string]: 1 }} disabled={занято} onClick={() => откуп("оберег")}>
+                    <span className="ftrophy-art"><Картинка путь={`${АССЕТЫ.папки.бой}item-amulet.webp`} fallback={<span className="ftrophy-ico"><ИконкаБоя вид="оберег" размер="100%" /></span>} /></span>
+                    <b className="ftrophy-name">{ТБ.предметы.оберег}</b>
+                    <span className="ftrophy-price">{ТО.оберегЕсть(оберегов)}</span>
                   </button>
                 )}
-                <button className="mt-3 w-full text-[13px] font-bold text-white/55 underline" disabled={занято} onClick={() => откуп("нет")}>{ТО.нет}</button>
               </div>
+              <button className="fend-skip" disabled={занято} onClick={() => откуп("нет")}>{ТО.нет}</button>
             </div>
           );
         })()}
-        {итог && !итог.откуп && (
-          <div className="fight-over">
-            <div className={`fight-over-card ${итог.победа ? "win" : "lose"}`}>
-              <div className="text-2xl font-black">{итог.победа ? ТБ.победа : ТБ.поражение}</div>
-              <p className="mt-1 text-sm text-white/70">{итог.победа ? ТБ.победаПодпись : ТБ.поражениеПодпись}</p>
-              {итог.награда && (
-                // строки наград: значок в своей колонке фиксированной ширины, текст слева — ничего не «плывёт»
-                <ul className="fwin-list">
-                  {итог.награда.повтор
-                    ? <li className="text-white/60"><i><ИконкаБоя вид="путь" размер={18} /></i><span>{ТБ.повтор}</span></li>
-                    : <li className="text-amber-200"><i><Иконка имя="фишки" размер={18} /></i><span>{итог.награда.бонус
-                      ? ТБ.наградаПятая(формат(итог.награда.фишки), Math.round(итог.награда.бонус * 100), итог.награда.минут / 60)
-                      : ТБ.награда(формат(итог.награда.фишки))}</span></li>}
-                  {итог.награда.жетон && (жетонОшибка
-                    ? <li className="text-orange-300"><i><ИконкаБоя вид="оберег" размер={18} /></i><span>{ТБ.жетонНеВыдан(жетонОшибка)}</span></li>
-                    : <li className="text-red-200"><i><ИконкаБоя вид="урон" размер={18} /></i><span><Эм размер={14}>{ТБ.жетон[итог.награда.жетон]}</Эм></span></li>)}
-                  {(["свиток", "оберег"] as const).filter((п) => итог.выпало?.[п]).map((п) => (
-                    <li key={п} className="text-violet-200"><i><ИконкаБоя вид={п} размер={18} /></i><span>{ТБ.выпал(ТБ.предметы[п])}</span></li>
-                  ))}
-                  {итог.hp !== undefined && <li className="text-rose-200"><i><ИконкаБоя вид="hp" размер={18} /></i><span>{ТБ.восстановлено(итог.hp, бой.игрок.max)}</span></li>}
-                </ul>
-              )}
-              <button className="fight-end mt-4 w-full" onClick={() => { setБой(null); setИтог(null); }}>{ТБ.кЛавке}</button>
+        {итог && !итог.откуп && итог.победа && (() => {
+          // победа: крупный заголовок и карточки наград с артом (Трофеи)
+          const н = итог.награда, ТР = ТБ.трофеи, список: Трофей[] = [];
+          if (н?.повтор) список.push({ ключ: "повтор", арт: "repeat", тон: "grey", значок: <ИконкаБоя вид="путь" размер="100%" />, название: ТР.повтор, подпись: ТР.повторПодпись });
+          else if (н) {
+            список.push({ ключ: "фишки", арт: "chips", тон: "gold", значок: <Иконка имя="фишки" размер={48} />, название: ТР.фишки, число: `+${формат(н.фишки)}` });
+            if (н.бонус) список.push({ ключ: "бонус", арт: "bonus", тон: "amber", значок: <ИконкаБоя вид="mix" размер="100%" />, название: ТР.бонус, подпись: ТР.бонусПодпись(Math.round(н.бонус * 100), н.минут / 60) }); // процент нарисован на арте (item-bonus.webp)
+          }
+          if (н?.жетон) список.push({ ключ: "жетон", арт: `token-${н.жетон}`, тон: жетонОшибка ? "grey" : "red", значок: <ИконкаБоя вид={н.жетон === "safe" ? "shadow" : "цепь"} размер="100%" />, название: ТР.жетон[н.жетон], подпись: жетонОшибка ? ТР.жетонНет : ТР.жетонПодпись });
+          for (const п of ["свиток", "оберег"] as const) if (итог.выпало?.[п])
+            список.push({ ключ: п, арт: п === "свиток" ? "scroll" : "amulet", тон: п === "свиток" ? "violet" : "teal", значок: <ИконкаБоя вид={п} размер="100%" />, название: ТБ.предметы[п], подпись: ТР.предметПодпись[п] });
+          if (итог.hp !== undefined) список.push({ ключ: "hp", арт: "heal", тон: "rose", значок: <ИконкаБоя вид="hp" размер="100%" />, название: ТР.здоровье, число: `${итог.hp}/${бой.игрок.max}`, подпись: ТР.здоровьеПодпись });
+          return (
+            <div className="fend win">
+              <h2 className="fend-title">{ТБ.победаКрупно}</h2>
+              <p className="fend-sub">{ТБ.стадияПройдена(итог.стадия)}</p>
+              <Трофеи список={список} />
+              {жетонОшибка && <p className="mt-2 text-center text-[11px] text-orange-300">{ТБ.жетонНеВыдан(жетонОшибка)}</p>}
+              <button className="fight-end fend-btn" onClick={() => { setБой(null); setИтог(null); }}>{ТБ.кЛавке}</button>
             </div>
+          );
+        })()}
+        {итог && !итог.откуп && !итог.победа && (
+          // поражение: купленные карты сгорают у игрока на глазах (снизу вверх, с огнём по кромке)
+          <div className="fend lose">
+            <h2 className="fend-title">{ТБ.поражениеКрупно}</h2>
+            <p className="fend-sub">{итог.сгорело?.length ? ТБ.сгорелоКарт(итог.сгорело.length) : ТБ.сгорелоНет}</p>
+            {!!итог.сгорело?.length && (
+              <div className="fburn-row">
+                {итог.сгорело.slice(0, 8).map((id, i) => (
+                  <div key={i} className="fburn" style={{ ["--i" as string]: i, ["--n" as string]: Math.min(8, итог.сгорело!.length) }}>
+                    <Карта id={id} w={64} />
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="fend-note">{ТБ.поражениеОсталось}</p>
+            <button className="fight-end fend-btn" onClick={() => { setБой(null); setИтог(null); }}>{ТБ.кЛавке}</button>
           </div>
         )}
       </div>
