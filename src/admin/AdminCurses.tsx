@@ -12,7 +12,7 @@ import { выдатьЖетон, type ВидЖетона } from "../api/duels";
 
 const ТА = Т.проклятые.админ;
 
-export default function ПроклятыеАдмина() {
+export default function ПроклятыеАдмина({ onИзменение }: { onИзменение?: () => void } = {}) {
   const { user, change, telegramId } = useUser();
   const navigate = useNavigate();
   const [вкл, setВкл] = useState(() => тестПрестижа());
@@ -24,9 +24,10 @@ export default function ПроклятыеАдмина() {
     задатьТестПрестижа(true);
     задатьПроклятыйРежим(true);
     setВкл(true);
+    onИзменение?.();
     navigate("/games");
   };
-  const выключить = () => { задатьПроклятыйРежим(false); задатьТестПрестижа(false); setВкл(false); };
+  const выключить = () => { задатьПроклятыйРежим(false); задатьТестПрестижа(false); setВкл(false); onИзменение?.(); };
   const сделать = async (ф: () => Promise<void>) => {
     if (занято) return;
     setЗанято(true);
@@ -40,7 +41,7 @@ export default function ПроклятыеАдмина() {
   };
 
   return (
-    <div className="mt-2 rounded-lg bg-black/20 p-2">
+    <div className="rounded-lg bg-black/20 p-2">
       <div className="text-[11px] font-bold text-white/80">😈 {ТА.заголовок}</div>
       <p className="mt-0.5 text-[11px] text-white/45">{ТА.подсказка}</p>
       <button onClick={вкл ? выключить : включить} className={`mt-1.5 w-full rounded-lg py-1.5 text-[11px] font-bold ${вкл ? "bg-red-500/80" : "bg-red-700 text-white"}`}>

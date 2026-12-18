@@ -1,14 +1,18 @@
-// Админка, вкладка «События»: все события по расписанию в одном списке — статус, даты, тест для себя
-// (только это устройство) и то, что относится к событию: казна у налога и розыгрыша, проклятья и престиж у «Мести торговца».
+// Админка, вкладка «События». Порядок: 1) что включено на этом устройстве (одной строкой, с выключением);
+// 2) что открывается после «Мести торговца» — бросок удачи, престиж, проклятые игры и бой (тест для себя);
+// 3) кости — 3D-стенд, кости торговца, особые кости; 4) события по расписанию — тест анонс/идёт/итог,
+// казна у налога и розыгрыша, проклятья торговца и залог у «Мести». Ниже (AdminPage) — сила игроков.
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { РАСПИСАНИЕ, тестИвента, задатьТест, сейчас, ВИДЫ_НАБЕГОВ, type IdИвента, type ВидНабега, type Ивент } from "../lib/events";
+import { РАСПИСАНИЕ, тестИвента, задатьТест, сейчас, ВИДЫ_НАБЕГОВ, тестПрестижа, задатьТестПрестижа, type IdИвента, type ВидНабега, type Ивент } from "../lib/events";
 import { порогПроклятья, задатьРежимТеста, всеОсобыеОткрыты, задатьВсеОсобыеОткрыты, тестУдачи, задатьТестУдачи } from "../lib/dice";
 import { Т } from "../texts";
 import { useUser } from "../store/UserContext";
 import КазнаАдмина from "./AdminTreasury";
 import ПрестижАдмина from "./AdminPrestige";
 import ПроклятыеАдмина from "./AdminCurses";
+import { ПРЕСТИЖ } from "../config";
+import { задатьПроклятыйРежим } from "../lib/curses";
 
 const ТТ = Т.ивенты.тест;
 const дата = (мс: number) => new Date(мс).toLocaleString("ru-RU", { timeZone: "Europe/Moscow", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -17,7 +21,8 @@ const ЦВЕТ = { прошло: "bg-white/10 text-white/45", идёт: "bg-emer
 
 export default function ТестИвентов() {
   const [всеОсобые, setВсеОсобые] = useState(всеОсобыеОткрыты);
-  const [удача, setУдача] = useState(тестУдачи);
+  const [, обновить] = useState(0);
+  const перерисовать = () => обновить((x) => x + 1);
   const navigate = useNavigate();
   const { change } = useUser();
   // Залог хранится в профиле (artifacts): сбросить, чтобы снова увидеть печать и окно «Залог»
@@ -25,44 +30,74 @@ export default function ТестИвентов() {
   const [тест, setТест] = useState(тестИвента());
   const задать = (id: IdИвента | null, режим?: "анонс" | "идёт" | "итог", набег?: ВидНабега) => { задатьТест(id, режим, набег); setТест(тестИвента()); };
   const т = сейчас();
+  const удача = тестУдачи();
+  const конецМести = РАСПИСАНИЕ.find((x) => x.id === ПРЕСТИЖ.открытиеПосле)?.конец;
+  // что из тестов «для себя» сейчас включено (кроме события — оно отдельной строкой)
+  const включено = [
+    удача && { к: "удача", выкл: () => задатьТестУдачи(false) },
+    тестПрестижа() && { к: "престиж", выкл: () => { задатьТестПрестижа(false); задатьПроклятыйРежим(false); } },
+  ].filter(Boolean) as { к: string; выкл: () => void }[];
+  const Раздел = ({ заголовок, children }: { заголовок: string; children: React.ReactNode }) => (
+    <section className="mb-5">
+      <h3 className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-white/45">{заголовок}</h3>
+      {children}
+    </section>
+  );
 
   return (
     <div className="mt-4">
-      {/* что включено на этом устройстве — всегда сверху */}
-      <div className={`mb-3 flex items-center gap-2 rounded-xl p-2.5 text-xs ${тест ? "bg-brand-blue/30" : "bg-white/5"}`}>
-        <div className="min-w-0 flex-1">
-          {тест
-            ? <span className="font-bold">{ТТ.тестСейчас(`${Т.ивенты.значки[тест.id]} ${Т.ивенты.названия[тест.id]}`, ТТ[тест.режим], тест.набег ? Т.ивенты.набеги[тест.набег] : "")}</span>
-            : <span className="text-white/55">{ТТ.тестНет}</span>}
+      <Раздел заголовок={ТТ.разделУстройство}>
+        <div className={`flex items-center gap-2 rounded-xl p-2.5 text-xs ${тест ? "bg-brand-blue/30" : "bg-white/5"}`}>
+          <div className="min-w-0 flex-1">
+            {тест
+              ? <span className="font-bold">{ТТ.тестСейчас(`${Т.ивенты.значки[тест.id]} ${Т.ивенты.названия[тест.id]}`, ТТ[тест.режим], тест.набег ? Т.ивенты.набеги[тест.набег] : "")}</span>
+              : <span className="text-white/55">{ТТ.тестНет}</span>}
+          </div>
+          {тест && <button onClick={() => задать(null)} className="shrink-0 rounded-lg bg-red-500/80 px-3 py-1.5 font-bold">{ТТ.выкл}</button>}
+          <Link to="/" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 font-bold">{ТТ.вИгру}</Link>
         </div>
-        {тест && <button onClick={() => задать(null)} className="shrink-0 rounded-lg bg-red-500/80 px-3 py-1.5 font-bold">{ТТ.выкл}</button>}
-        <Link to="/" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 font-bold">{ТТ.вИгру}</Link>
-      </div>
-      <div className="mb-3 flex gap-2">
-        <Link to="/lab/dice3d" className="block flex-1 rounded-xl bg-amber-500/20 p-2.5 text-center text-xs font-bold text-amber-200">🎲 {Т.стендКубика.кнопка}</Link>
-      </div>
-      {/* кости — открыть нужный вид прямо сейчас (до перезапуска приложения), не трогая события */}
-      <div className="mb-3 flex gap-2">
-        <button onClick={() => { задатьРежимТеста("удача"); navigate("/games/dice"); }} className="flex-1 rounded-xl bg-emerald-500/20 p-2.5 text-xs font-bold text-emerald-200">{Т.стендКубика.удача}</button>
-        <button onClick={() => { задатьРежимТеста("торговец"); navigate("/games/dice"); }} className="flex-1 rounded-xl bg-red-500/20 p-2.5 text-xs font-bold text-red-200">{Т.стендКубика.торговец}</button>
-        <button onClick={() => { задатьВсеОсобыеОткрыты(!всеОсобые); setВсеОсобые(!всеОсобые); }}
-          className={`flex-1 rounded-xl p-2.5 text-xs font-bold ${всеОсобые ? "bg-purple-500/30 text-purple-200" : "bg-white/10 text-white/70"}`}>{Т.стендКубика.всеОсобые(всеОсобые)}</button>
-      </div>
-      {/* бросок удачи — включить бонус на этом устройстве, чтобы посмотреть плашки и доход без броска */}
-      <div className="mb-3 rounded-xl bg-emerald-500/10 p-2.5">
-        <div className="mb-1.5 text-xs font-bold text-emerald-200">{Т.стендКубика.тестУдачи}</div>
-        <div className="flex gap-1.5">
-          {[null, 0.3, 0.6, -0.2].map((п) => (
-            <button key={String(п)} onClick={() => { задатьТестУдачи(п); setУдача(п); }}
-              className={`flex-1 rounded-lg p-2 text-xs font-bold ${удача === п ? "bg-emerald-500/40 text-white" : "bg-white/10 text-white/70"}`}>
-              {п === null ? Т.стендКубика.тестУдачиВыкл : Т.стендКубика.тестУдачиЗнач(Math.round(п * 100))}
-            </button>
-          ))}
-        </div>
-        <p className="mt-1.5 text-[10.5px] text-white/45">{Т.стендКубика.тестУдачиПодсказка}</p>
-      </div>
-      <p className="mb-3 px-1 text-[11px] text-white/45">{ТТ.подсказка}</p>
+        {включено.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {включено.map((в) => (
+              <button key={в.к} onClick={() => { в.выкл(); перерисовать(); }} className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-200">
+                {ТТ.включено[в.к]} <span className="text-red-300">✕</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Раздел>
 
+      <Раздел заголовок={ТТ.разделПосле}>
+        {конецМести && <p className="-mt-1 mb-2 px-1 text-[11px] text-white/45">{ТТ.послеПодсказка(дата(конецМести))}</p>}
+        <div className="card space-y-2 p-3">
+          {/* бросок удачи: открыть на устройстве — плашка над мини-играми и броски без ожидания; бонус — по честному броску */}
+          <div className="rounded-lg bg-black/20 p-2">
+            <div className="text-[11px] font-bold text-white/80">🎲 {Т.стендКубика.удачаЗаголовок}</div>
+            <p className="mt-0.5 text-[11px] text-white/45">{Т.стендКубика.удачаПодсказка}</p>
+            <div className="mt-1.5 flex gap-1.5">
+              <button onClick={() => { задатьТестУдачи(!удача); перерисовать(); }}
+                className={`flex-1 rounded-lg py-1.5 text-[11px] font-bold ${удача ? "bg-red-500/80" : "bg-emerald-600/80 text-white"}`}>
+                {удача ? Т.стендКубика.удачаВыкл : Т.стендКубика.удачаВкл}
+              </button>
+              {удача && <button onClick={() => { задатьРежимТеста("удача"); navigate("/games/dice"); }} className="rounded-lg bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white/80">{Т.стендКубика.удачаКости}</button>}
+            </div>
+          </div>
+          <ПрестижАдмина onИзменение={перерисовать} />
+          <ПроклятыеАдмина onИзменение={перерисовать} />
+        </div>
+      </Раздел>
+
+      <Раздел заголовок={ТТ.разделКости}>
+        <div className="grid grid-cols-3 gap-2">
+          <Link to="/lab/dice3d" className="rounded-xl bg-amber-500/20 p-2.5 text-center text-xs font-bold text-amber-200">🎲 {Т.стендКубика.кнопка}</Link>
+          <button onClick={() => { задатьРежимТеста("торговец"); navigate("/games/dice"); }} className="rounded-xl bg-red-500/20 p-2.5 text-xs font-bold text-red-200">{Т.стендКубика.торговец}</button>
+          <button onClick={() => { задатьВсеОсобыеОткрыты(!всеОсобые); setВсеОсобые(!всеОсобые); }}
+            className={`rounded-xl p-2.5 text-xs font-bold ${всеОсобые ? "bg-purple-500/30 text-purple-200" : "bg-white/10 text-white/70"}`}>{Т.стендКубика.всеОсобые(всеОсобые)}</button>
+        </div>
+      </Раздел>
+
+      <Раздел заголовок={ТТ.разделРасписание}>
+      <p className="-mt-1 mb-2 px-1 text-[11px] text-white/45">{ТТ.подсказка}</p>
       <div className="space-y-2.5">
         {РАСПИСАНИЕ.map((и) => {
           const ст = статус(и, т);
@@ -108,14 +143,13 @@ export default function ТестИвентов() {
               {и.id === "angry-merchant" && (
                 <>
                   <button onClick={сброситьЗалог} className="mt-2 w-full rounded-lg bg-white/10 py-1.5 text-[11px] font-bold text-white/70">{ТТ.сброситьЗалог}</button>
-                  <ПрестижАдмина />
-                  <ПроклятыеАдмина />
                 </>
               )}
             </div>
           );
         })}
       </div>
+      </Раздел>
     </div>
   );
 }

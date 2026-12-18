@@ -28,19 +28,18 @@ const тестМести = () => тестИвента()?.id === МЕСТЬ ? т�
 export const идутКостиТорговца = () => состояние().текущий?.id === МЕСТЬ;
 /** «Бросок удачи» открыт: после конца «Мести торговца» насовсем (в тесте «Мести» из админки — в режиме «итог»). */
 export function идётБросокУдачи(): boolean {
-  if (тестУдачи() !== null) return true;
+  if (тестУдачи()) return true;
   const т = тестМести();
   if (т) return т.режим === "итог";
   return сейчас() >= КОНЕЦ_МЕСТИ;
 }
 /** Какой вид костей сейчас открыт (null — никакой). */
 export const режимКостей = (): РежимКостей | null => режимТеста() ?? (идутКостиТорговца() ? "торговец" : идётБросокУдачи() ? "удача" : null);
-// Тест из админки: включить бонус броска удачи на этом устройстве (плашки на играх, плашка над списком, доход) — без броска
-const КЛЮЧ_УДАЧИ = "100hp_luck_test";
-export function тестУдачи(): number | null {
-  try { const v = localStorage.getItem(КЛЮЧ_УДАЧИ); return v === null || !Number.isFinite(Number(v)) ? null : Number(v); } catch { return null; }
-}
-export const задатьТестУдачи = (п: number | null) => { try { if (п === null) localStorage.removeItem(КЛЮЧ_УДАЧИ); else localStorage.setItem(КЛЮЧ_УДАЧИ, String(п)); } catch { /* нет */ } };
+// Тест из админки: открыть «Бросок удачи» на этом устройстве (плашка над мини-играми, броски без ожидания часа) —
+// бонус потом только честный, по броску
+const КЛЮЧ_УДАЧИ = "100hp_luck_open_test";
+export function тестУдачи(): boolean { try { return localStorage.getItem(КЛЮЧ_УДАЧИ) === "1"; } catch { return false; } }
+export const задатьТестУдачи = (вкл: boolean) => { try { if (вкл) localStorage.setItem(КЛЮЧ_УДАЧИ, "1"); else localStorage.removeItem(КЛЮЧ_УДАЧИ); } catch { /* нет */ } };
 // Тест из админки: открыть нужный вид костей прямо сейчас (до перезапуска приложения)
 const КЛЮЧ_РЕЖИМА = "100hp_dice_mode_test";
 function режимТеста(): РежимКостей | null { try { const р = sessionStorage.getItem(КЛЮЧ_РЕЖИМА); return р === "удача" || р === "торговец" ? р : null; } catch { return null; } }
@@ -93,14 +92,12 @@ export function осталосьДействия(б: Бросок | null): numbe
 }
 /** Через сколько можно бросить снова, мс (0 — уже можно). В тесте «Мести» из админки — без ожидания. */
 export function доСледующего(б: Бросок | null): number {
-  if (!б || тестМести()) return 0;
+  if (!б || тестМести() || тестУдачи()) return 0;
   return Math.max(0, б.t + К.минутМеждуБросками * МИН - сейчас());
 }
 
 /** Бонус к фишкам мини-игр от броска удачи (0.3 = +30%, −0.2 — штраф краха). По текущему времени: кончился час — кончился бонус. */
 export function бонусКостей(u: Pick<User, "artifacts"> | null | undefined): number {
-  const т = тестУдачи();
-  if (т !== null) return т;
   const б = бросокИгрока(u, "удача");
   if (!б || !идётБросокУдачи() || осталосьДействия(б) <= 0) return 0;
   const и = итогБроска(б);

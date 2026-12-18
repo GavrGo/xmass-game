@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useИвенты } from "../lib/events";
 import { useUser } from "../store/UserContext";
 import { Т } from "../texts";
-import { бросокИгрока, бонусКостей, доСледующего, осталосьДействия, идётБросокУдачи, тестУдачи } from "../lib/dice";
+import { бросокИгрока, бонусКостей, доСледующего, осталосьДействия, идётБросокУдачи } from "../lib/dice";
 
 export function ПлашкаКостей() {
   const { user } = useUser();
@@ -12,7 +12,7 @@ export function ПлашкаКостей() {
   const б = бросокИгрока(user);
   const бонус = Math.round(бонусКостей(user) * 100);
   const ждать = доСледующего(б);
-  const подпись = бонус !== 0 ? Т.кости.плашкаБонус(бонус, тестУдачи() !== null ? 60 : Math.ceil(осталосьДействия(б) / 60000))
+  const подпись = бонус !== 0 ? Т.кости.плашкаБонус(бонус, Math.ceil(осталосьДействия(б) / 60000))
     : ждать > 0 ? Т.кости.плашкаЖдать(Math.ceil(ждать / 60000))
     : Т.кости.плашкаПодпись;
   return (
