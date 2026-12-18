@@ -17,6 +17,7 @@ import {
   состояниеБоя, колодаИгрока, купитьКарту, вернутьКарту, боемНачат, записатьПоражение, записатьПобеду, наградаСтадии, type СостояниеБоя,
   базовыеИгрока, максHP, текущееHP, энергияИгрока, входВБой, ЗЕЛЬЯ, ценаЗелья, хватаетНа, купитьЗелье, выпалоПредметов, изгнатьКарту,
   ценаОткупа, откупиться, type Зелье, критИгрока, начатьПутьЗаново, повторСтадии,
+  ценаПрокачки, прокачатьКарту, картыДляПрокачки, уровеньКартыИгрока, путьПройден,
 } from "../lib/fight";
 import CardDust from "../components/CardDust";
 import { Иконка } from "../components/Icon";
@@ -24,13 +25,13 @@ import { ИконкаБоя, type ВидИконки } from "../components/Fight
 import Эм from "../components/Emoji";
 import {
   карта, категорииКарты, базовые, вЛавке, ценаКарты, хватает, начатьБой, сыграть, конецХода, можноСыграть, торговецСтадии,
-  уронТорговца, уронКарты, ПОРЧА, шансКрита, type Бой, type Намерение, type Очки,
+  уронТорговца, уронКарты, ПОРЧА, шансКрита, type Бой, type Намерение, type Очки, задатьУровниКарт, уровеньКарты, картаНаУровне,
 } from "../game/merchantFight";
 
 const ТБ = Т.бой;
 const формат = (n: number) => n.toLocaleString("ru-RU");
-const ВКЛАДКИ = ["rage", "shadow", "life", "mix", "potions"] as const;
-const ИКОНКА_ВКЛАДКИ: Record<string, ВидИконки> = { rage: "rage", shadow: "shadow", life: "life", mix: "mix", potions: "зелье" };
+const ВКЛАДКИ = ["rage", "shadow", "life", "mix", "upgrade", "potions"] as const;
+const ИКОНКА_ВКЛАДКИ: Record<string, ВидИконки> = { rage: "rage", shadow: "shadow", life: "life", mix: "mix", upgrade: "сила", potions: "зелье" };
 const ИКОНКА_ЗЕЛЬЯ: Record<Зелье, ВидИконки> = { лечение: "зелье", ярость: "сила", закалка: "броня", здоровье: "макс", глаз: "крит", ход: "энергия" };
 const ЦВЕТ_КАТ: Record<string, string> = { rage: "#ff6a3d", shadow: "#6aa8ff", life: "#5fdc8a", base: "#9a8a80", mix: "#ffd34d" };
 type Вкладка = (typeof ВКЛАДКИ)[number];
@@ -65,7 +66,10 @@ function описание(id: string, б?: Бой): string[] {
 /** Эффекты карты значками с числом — коротко, для руки и лавки (полный текст — по долгому тапу). Иконки — FightIcons.tsx. */
 function значки(id: string, б?: Бой): { в: ВидИконки; т: string }[] {
   if (id === ПОРЧА) return [{ в: "порча", т: "" }];
-  const к = карта(id), р: { в: ВидИконки; т: string }[] = [];
+  return значкиИз(карта(id), б);
+}
+function значкиИз(к: ReturnType<typeof карта>, б?: Бой): { в: ВидИконки; т: string }[] {
+  const р: { в: ВидИконки; т: string }[] = [];
   if (к.урон) р.push({ в: (к.ударов ?? 1) > 1 ? "серия" : "урон", т: `${б ? уронКарты(б, к.урон) : к.урон}${(к.ударов ?? 1) > 1 ? `×${к.ударов}` : ""}` });
   if (к.яд) р.push({ в: "яд", т: `${к.яд}` });
   if (к.броня) р.push({ в: "броня", т: `${к.броня}` });
@@ -103,6 +107,7 @@ function Карта({ id, б, w = 108, тусклая, onClick, низ }: { id: 
       onContextMenu={(e) => e.preventDefault()}
       className={`fcard ${цветКарты(id)} ${тусклая ? "dim" : ""}`} style={{ ["--w" as string]: `${w}px`, width: w }}>
       <span className="fcard-en">{к.эн}</span>
+      {id !== ПОРЧА && уровеньКарты(id) > 0 && <span className="fcard-lvl">+{уровеньКарты(id)}</span>}
       <span className="fcard-art">
         <Картинка путь={`${АССЕТЫ.папки.бой}card-${id}.webp`} fallback={<span className="fcard-art-alt">{кат.length ? кат.map((к) => <ИконкаБоя key={к} вид={к} размер="34%" />) : <ИконкаБоя вид="порча" размер="40%" />}</span>} className="h-full w-full object-cover" />
         {кат.length > 0 && <span className="fcard-cat">{кат.map((к) => <i key={к}><ИконкаБоя вид={к} размер="100%" /></i>)}</span>}
@@ -325,6 +330,7 @@ export default function MerchantFight() {
   const navigate = useNavigate();
   const [safeTop] = useState(getSafeTop());
   const с = состояниеБоя(user);
+  задатьУровниКарт(с.up); // прокачка карт: карта(id) везде (бой, рука, лавка) — с уровнем игрока
   const очки = очкиПроклятий(user) as Очки;
   const [бой, setБой] = useState<Бой | null>(null);
   const [итог, setИтог] = useState<null | {
@@ -628,7 +634,7 @@ export default function MerchantFight() {
     }, послеСброса);
   };
   const вБой = async () => {
-    if (занято) return;
+    if (занято || путьПройден(с)) return;
     setЗанято(true);
     try { await боемНачат(change, с); } finally { setЗанято(false); }
     записано.current = false; setИтог(null); setСдаться(false); setЖетонОшибка(null);
@@ -647,6 +653,12 @@ export default function MerchantFight() {
     if (!хватаетНа(очки, ценаЗелья(с, з))) { хаптик("light"); return; }
     setЗанято(true); хаптик("medium");
     try { await купитьЗелье(change, с, з); } finally { setЗанято(false); }
+  };
+  const прокачать = async (id: string) => {
+    if (занято) return;
+    if (!хватаетНа(очки, ценаПрокачки(с, id))) { хаптик("light"); return; }
+    setЗанято(true); хаптик("medium");
+    try { await прокачатьКарту(change, с, id); } finally { setЗанято(false); }
   };
   const изгнать = async (что: { база: string } | { купленная: number }) => {
     if (занято) return;
@@ -838,7 +850,7 @@ export default function MerchantFight() {
   const т = торговецСтадии(с.s);
   const повтор = повторСтадии(с);
   const н = наградаСтадии(с.s, повтор);
-  const товары = вкладка === "potions" ? [] : вЛавке().filter((id) => {
+  const товары = вкладка === "potions" || вкладка === "upgrade" ? [] : вЛавке().filter((id) => {
     const к = категорииКарты(карта(id));
     return вкладка === "mix" ? к.length > 1 : к.length === 1 && к[0] === вкладка;
   }).sort((a, b) => карта(a).цена - карта(b).цена);
@@ -875,7 +887,7 @@ export default function MerchantFight() {
       <div className="relative z-10 px-4 pb-28" style={{ paddingTop: safeTop + 8 }}>
         <div className="flex items-center justify-between">
           <button className="btn btn-secondary !px-3 !py-2 text-sm" onClick={() => navigate("/games")}>{Т.общее.назад}</button>
-          <button className="fight-stage" onClick={() => setОкно("впереди")}>{ТБ.стадия(с.s)} ›</button>
+          <button className="fight-stage" onClick={() => setОкно("впереди")}>{путьПройден(с) ? ТБ.путьПройден : ТБ.стадия(с.s)} ›</button>
         </div>
         {ушёл && <p className="mt-3 rounded-xl bg-red-900/50 px-3 py-2 text-xs text-red-100">{ТБ.ушёл}</p>}
         {сбежал && <p className="mt-3 rounded-xl bg-amber-900/50 px-3 py-2 text-xs text-amber-100">{ТБ.откуп.сбежал}</p>}
@@ -886,9 +898,10 @@ export default function MerchantFight() {
             <div className="text-lg font-black">{ТБ.название}</div>
             <div className="flex items-center gap-1 text-sm text-white/70"><ИконкаБоя вид="hp" размер={14} /> {т.hp} · <ИконкаБоя вид="урон" размер={14} /> {Math.round(т.урон)}</div>
             <div className="mt-1 text-[12px] font-bold text-amber-200">
-              {н.повтор ? <span className="text-white/55">{Н2.пройдена}</span>
+              {путьПройден(с) ? <span className="text-emerald-300">{ТБ.путьПройденТекст(ПРОКЛЯТЫЕ.бой.максСтадия)}</span>
+                : н.повтор ? <span className="text-white/55">{Н2.пройдена}</span>
                 : н.бонус ? ТБ.наградаПятая(формат(н.фишки), Math.round(н.бонус * 100), н.минут / 60) : ТБ.награда(формат(н.фишки))}
-              {н.жетон && <span className="block text-red-200"><Эм размер={13}>{ТБ.жетон[н.жетон]}</Эм></span>}
+              {н.жетон && !путьПройден(с) && <span className="block text-red-200"><Эм размер={13}>{ТБ.жетон[н.жетон]}</Эм></span>}
             </div>
             <div className="mt-0.5 text-[11px] text-white/45">{ТБ.лучшая(с.best)}</div>
           </div>
@@ -928,6 +941,31 @@ export default function MerchantFight() {
         <div className="fight-tabs">
           {ВКЛАДКИ.map((в) => <button key={в} className={вкладка === в ? "on" : ""} onClick={() => setВкладка(в)}><ИконкаБоя вид={ИКОНКА_ВКЛАДКИ[в]} размер={15} /><span>{ТБ.вкладки[в]}</span></button>)}
         </div>
+        {вкладка === "upgrade" && (
+          <div className="flex flex-col gap-2">
+            <p className="text-[11px] text-white/45">{ТБ.прокачка.подсказка}</p>
+            {картыДляПрокачки(с).map((id) => {
+              const L = уровеньКартыИгрока(с, id), ц = ценаПрокачки(с, id), можно = хватаетНа(очки, ц), макс = ПРОКЛЯТЫЕ.бой.улучшение.макс;
+              const было = значкиИз(картаНаУровне(id, L)), станет = ц ? значкиИз(картаНаУровне(id, L + 1)) : [];
+              const разница = станет.map((з, i) => ({ в: з.в, было: было[i]?.т, т: з.т })).filter((x) => x.было !== x.т);
+              return (
+                <div key={id} role="button" className={`fpotion fupgrade ${можно ? "" : "dim"}`} onClick={() => { if (ц && !занято) прокачать(id); }}>
+                  <Карта id={id} w={64} />
+                  <span className="min-w-0 flex-1 text-left">
+                    <b>{ТБ.карты[id] ?? id}</b>
+                    <small className="fupgrade-lvl">{ТБ.прокачка.уровень(L, макс)}<i style={{ width: `${(L / макс) * 100}%` }} /></small>
+                    {ц && (
+                      <small className="fupgrade-diff">
+                        {разница.length ? разница.map((x, i) => <span key={i}><ИконкаБоя вид={x.в} размер={12} />{x.было}→<b>{x.т}</b></span>) : ТБ.прокачка.ничего}
+                      </small>
+                    )}
+                  </span>
+                  {ц ? <Цена очки={очки} цена={ц} /> : <span className="fpotion-done">{ТБ.прокачка.максимум}</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
         {вкладка === "potions" && (
           <div className="flex flex-col gap-2">
             <p className="text-[11px] text-white/45">{ТБ.зельяПодсказка}</p>
@@ -986,7 +1024,9 @@ export default function MerchantFight() {
         </div>
       </div>
       <div className="fight-start">
-        <button className="fight-end w-full" disabled={занято} onClick={вБой}><Эм>{`⚔️ ${ТБ.вБой} · ${ТБ.стадия(с.s)}`}</Эм></button>
+        {путьПройден(с)
+          ? <button className="fight-end w-full" onClick={() => setОкно("заново")}><Эм>{`🏆 ${ТБ.путьПройден}`}</Эм></button>
+          : <button className="fight-end w-full" disabled={занято} onClick={вБой}><Эм>{`⚔️ ${ТБ.вБой} · ${ТБ.стадия(с.s)}`}</Эм></button>}
       </div>
 
       {/* окно «Путь к торговцу»: что ждёт на следующих стадиях; путь заново */}
@@ -1000,7 +1040,7 @@ export default function MerchantFight() {
               <button className="fpopup-reset fpopup-reset-top" onClick={() => setОкно("заново")}><ИконкаБоя вид="путь" размер={16} /> {Н2.заново}</button>
             )}
             <ul className="fahead">
-              {Array.from({ length: 10 }, (_, k) => с.s + k).map((s) => {
+              {Array.from({ length: 10 }, (_, k) => с.s + k).filter((s) => s <= ПРОКЛЯТЫЕ.бой.максСтадия).map((s) => {
                 const нс = наградаСтадии(s, повторСтадии(с, s));
                 const приёмы = Object.entries(ПРОКЛЯТЫЕ.бой.приёмы).filter(([, ст]) => ст === s).map(([п]) => Н2.приёмы[п] ?? п);
                 const оба = s % ПРОКЛЯТЫЕ.бой.предметы.обаКаждая === 0;

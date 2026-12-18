@@ -21,6 +21,7 @@ export default function РогаликИгрока({ u, сохраняется, 
   const [очки, setОчки] = useState(() => очкиПроклятий(u));
   const [с, setС] = useState<СостояниеБоя>(() => состояниеБоя(u));
   const [новая, setНовая] = useState(вЛавке()[0] ?? "");
+  const [прокачка, setПрокачка] = useState(базовые()[0] ?? "");
   const [изменён, setИзменён] = useState(false);
   // рогалик игрока поменялся в базе (после сохранения) — черновик заново; правки других полей карточки его не трогают
   const изБазы = JSON.stringify([состояниеБоя(u), очкиПроклятий(u)]);
@@ -101,6 +102,26 @@ export default function РогаликИгрока({ u, сохраняется, 
           </button>
         )}
         {с.b && <div className="mt-2 text-[11px] text-amber-300">{ТР.идётБой}</div>}
+      </div>
+
+      <div>
+        <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-white/40">{ТР.прокачкаКарт}</div>
+        {!Object.keys(с.up ?? {}).length && <div className="text-xs text-white/40">{ТР.нетПрокачки}</div>}
+        <div className="flex flex-wrap gap-1.5">
+          {Object.entries(с.up ?? {}).map(([id, n]) => (
+            <button key={id} onClick={() => { const up = { ...(с.up ?? {}) }; if (n > 1) up[id] = n - 1; else delete up[id]; задать({ up: Object.keys(up).length ? up : undefined }); }}
+              className="rounded-lg bg-white/[.07] px-2 py-1 text-xs font-semibold active:bg-red-500/20" title={ТР.минусУровень}>
+              {имяКарты(id)} <span className="text-amber-300">+{n}</span> <span className="text-red-300">−</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 flex gap-2">
+          <select value={прокачка} onChange={(e) => setПрокачка(e.target.value)} className="h-9 min-w-0 flex-1 rounded-xl bg-black/30 px-2 text-sm text-white ring-1 ring-white/10">
+            {[...new Set(базовые()), ...вЛавке()].map((id) => <option key={id} value={id}>{имяКарты(id)}</option>)}
+          </select>
+          <button onClick={() => прокачка && задать({ up: { ...(с.up ?? {}), [прокачка]: Math.min(ПРОКЛЯТЫЕ.бой.улучшение.макс, (с.up?.[прокачка] ?? 0) + 1) } })}
+            className="rounded-xl bg-emerald-500/15 px-3 text-sm font-bold text-emerald-300">{ТР.плюсУровень}</button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">

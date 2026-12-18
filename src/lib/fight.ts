@@ -11,7 +11,7 @@ import type { User } from "../types";
 import { сейчас } from "./events";
 import { поСиле } from "./economy";
 import { ключОчков } from "./curses";
-import { ценаКарты, базовые, type ВходИгрока, type Очки } from "../game/merchantFight";
+import { ценаКарты, базовые, карта, категорииКарты, type ВходИгрока, type Очки } from "../game/merchantFight";
 import { выдатьЖетон, type ВидЖетона } from "../api/duels";
 
 export const ПРЕФ_БОЯ = "mfight:";
@@ -20,6 +20,7 @@ export type СостояниеБоя = {
   s: number; k: string[]; b?: 1; v?: 1; best: number;
   hp?: number; mh?: number; en?: number; ba?: 1; bd?: 1; sv?: number; ob?: number; rb?: Record<string, number>;
   кр?: number; // сколько раз куплен «Глаз-алмаз» (+шанс крита навсегда)
+  up?: Record<string, number>; // уровни прокачки карт {id: уровень} — навсегда, на все копии (и базовые)
 };
 
 function прочитать<T>(u: Pick<User, "artifacts"> | null | undefined, преф: string): T | null {
@@ -81,6 +82,31 @@ export function купитьЗелье(change: Change, с: СостояниеБ�
   if (з === "глаз") н.кр = (с.кр ?? 0) + 1;
   return change({}, сЗаписью(н), списать(ц));
 }
+// ---------- Прокачка карт ----------
+export const уровеньКартыИгрока = (с: СостояниеБоя, id: string) => с.up?.[id] ?? 0;
+/** Цена следующего уровня карты (по категориям карты; у базовых — своя категория); null — уже максимум. */
+export function ценаПрокачки(с: СостояниеБоя, id: string): Partial<Очки> | null {
+  const У = Б().улучшение, L = уровеньКартыИгрока(с, id);
+  if (L >= У.макс) return null;
+  const к = карта(id);
+  const кат = к.кат === "base" ? [У.категорияБазовых[id] ?? "rage"] : категорииКарты(к).filter((x) => x !== "base");
+  const n = Math.round((к.кат === "base" ? У.ценаБазовой : к.цена) * (1 + L) * У.множитель);
+  return Object.fromEntries(кат.map((x) => [x, n])) as Partial<Очки>;
+}
+/** Прокачать карту на уровень: очки списываются, уровень остаётся навсегда (поражение и путь заново его не сбрасывают). */
+export function прокачатьКарту(change: Change, с: СостояниеБоя, id: string) {
+  const ц = ценаПрокачки(с, id);
+  if (!ц) return Promise.resolve();
+  return change({}, сЗаписью({ ...с, up: { ...(с.up ?? {}), [id]: уровеньКартыИгрока(с, id) + 1 } }), списать(ц));
+}
+/** Какие карты можно прокачать: все виды из колоды и уже прокачанные (даже если копии сгорели). */
+export function картыДляПрокачки(с: СостояниеБоя): string[] {
+  const р = [...new Set([...колодаИгрока(с), ...базовые(), ...Object.keys(с.up ?? {})])];
+  return р.filter((id) => карта(id));
+}
+/** Путь пройден: все стадии до последней. */
+export const путьПройден = (с: СостояниеБоя) => с.s > Б().максСтадия;
+
 /** Бусты — на один бой: после боя (любого исхода) сгорают. */
 const безБустов = (с: СостояниеБоя): СостояниеБоя => ({ ...с, ba: undefined, bd: undefined, b: undefined, v: undefined });
 
