@@ -1772,10 +1772,16 @@ html, body { overflow-x: hidden; }
   background: radial-gradient(ellipse at 50% 40%, rgba(90,60,8,.9), rgba(6,4,2,.97) 72%);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .fend.lose { background: radial-gradient(ellipse at 50% 40%, rgba(95,8,8,.9), rgba(6,2,2,.97) 72%); }
-.fend-title { margin: 0; font-size: clamp(40px, 13vw, 56px); font-weight: 900; line-height: 1; letter-spacing: -.02em; text-transform: uppercase;
-  background: linear-gradient(180deg, #fff6c8 10%, #ffcf4a 55%, #c07a10); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 18px rgba(255,190,60,.55)) drop-shadow(0 3px 0 #4a2a00); animation: fend-slam .55s cubic-bezier(.2,1.6,.4,1) both; }
-.fend.lose .fend-title { background-image: linear-gradient(180deg, #ffd0c0 10%, #ff4a3a 55%, #8a0a0a); filter: drop-shadow(0 0 18px rgba(255,40,40,.55)) drop-shadow(0 3px 0 #300); }
+.fend-title { position: relative; margin: 0; font-size: clamp(40px, 13vw, 56px); font-weight: 900; line-height: 1; letter-spacing: -.02em; text-transform: uppercase;
+  animation: fend-slam .55s cubic-bezier(.2,1.6,.4,1) both; }
+/* текст — градиент (span), свечение — копия текста позади (::before с text-shadow). Не filter: drop-shadow —
+   тот во время анимации масштаба растеризуется грубо, и у свечения видны жёсткие края, пока анимация не кончится */
+.fend-title > span { position: relative; color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(180deg, #fff6c8 10%, #ffcf4a 55%, #c07a10); }
+.fend-title::before { content: attr(data-t); position: absolute; inset: 0; color: transparent; pointer-events: none;
+  text-shadow: 0 0 22px rgba(255,190,60,.6), 0 0 6px rgba(255,210,90,.5), 0 3px 0 #4a2a00; }
+.fend.lose .fend-title > span { background-image: linear-gradient(180deg, #ffd0c0 10%, #ff4a3a 55%, #8a0a0a); }
+.fend.lose .fend-title::before { text-shadow: 0 0 22px rgba(255,40,40,.6), 0 0 6px rgba(255,90,70,.5), 0 3px 0 #300; }
 .fend-sub { margin-top: 8px; font-size: 14px; font-weight: 800; color: rgba(255,255,255,.75); animation: fover .4s .25s both; }
 .fend-note { margin-top: 14px; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.5); }
 .fend-btn { margin-top: 20px; width: 100%; max-width: 300px; }

@@ -833,7 +833,7 @@ export default function MerchantFight() {
           const цена = ценаОткупа(итог.стадия), хватит = (user.hearts ?? 0) >= цена, ТО = ТБ.откуп, оберегов = с.ob ?? 0;
           return (
             <div className="fend lose">
-              <h2 className="fend-title">{ТО.заголовок}</h2>
+              <h2 className="fend-title" data-t={ТО.заголовок}><span>{ТО.заголовок}</span></h2>
               <p className="fend-sub">{ТО.текст}</p>
               <div className="ftrophies fransom">
                 <button className="ftrophy ft-red" style={{ ["--i" as string]: 0 }} disabled={занято || !хватит} onClick={() => откуп("хэпэшки")}>
@@ -867,7 +867,7 @@ export default function MerchantFight() {
           if (итог.hp !== undefined) список.push({ ключ: "hp", арт: "heal", тон: "rose", значок: <ИконкаБоя вид="hp" размер="100%" />, название: ТР.здоровье, число: `${итог.hp}/${бой.игрок.max}`, подпись: ТР.здоровьеПодпись });
           return (
             <div className="fend win">
-              <h2 className="fend-title">{ТБ.победаКрупно}</h2>
+              <h2 className="fend-title" data-t={ТБ.победаКрупно}><span>{ТБ.победаКрупно}</span></h2>
               <p className="fend-sub">{ТБ.стадияПройдена(итог.стадия)}</p>
               <Трофеи список={список} />
               {жетонОшибка && <p className="mt-2 text-center text-[11px] text-orange-300">{ТБ.жетонНеВыдан(жетонОшибка)}</p>}
@@ -878,7 +878,7 @@ export default function MerchantFight() {
         {итог && !итог.откуп && !итог.победа && (
           // поражение: купленные карты сгорают у игрока на глазах (снизу вверх, с огнём по кромке)
           <div className="fend lose">
-            <h2 className="fend-title">{ТБ.поражениеКрупно}</h2>
+            <h2 className="fend-title" data-t={ТБ.поражениеКрупно}><span>{ТБ.поражениеКрупно}</span></h2>
             <p className="fend-sub">{итог.сгорело?.length ? ТБ.сгорелоКарт(итог.сгорело.length) : ТБ.сгорелоНет}</p>
             {!!итог.сгорело?.length && (
               <div className="fburn-row">
