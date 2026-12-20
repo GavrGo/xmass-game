@@ -3,14 +3,18 @@
 // Как это устроено и почему не тормозит:
 //   • события не уходят в базу по одному — они копятся в очереди и отправляются
 //     одной пачкой раз в 1,2 секунды (а также при сворачивании вкладки);
-//   • если сеть недоступна или запрос не удался — событие просто теряется,
-//     игра никогда не ждёт ответа и не показывает ошибок;
+//   • пачка до подтверждения лежит в памяти телефона и уходит запросом с keepalive — он переживает
+//     закрытие Mini App (раньше Telegram обрывал запрос, и партия пропадала из ленты, хотя рекорд и фишки
+//     уже были записаны); не дошла — досылается при следующем входе. Игра никогда не ждёт ответа;
+//   • пошаговые игры (3 в ряд, Jira) платят за каждый этап — недоигранная партия (закрыл приложение)
+//     помнится в телефоне и попадает в ленту при следующем входе (title «не доиграна»), см. партияИдёт;
 //   • дуэли и побитые рекорды пишет сама база (триггеры в migrations/019), здесь их нет.
 //
 // Хочешь выключить ленту совсем — поставь ВКЛ = false (игра продолжит работать как раньше).
 
 import { supabase } from "./supabase";
 import { getTelegramId } from "./telegram";
+import { токенСессии } from "./session";
 import { статМакс } from "./stats";
 
 const ВКЛ = true;
@@ -59,6 +63,7 @@ const я = { ник: "", эмодзи: "" };
 export function запомнитьИгрока(ник?: string, эмодзи?: string) {
   if (ник) я.ник = ник;
   if (эмодзи) я.эмодзи = эмодзи;
+  if (ник) дослатьПрошлое(); // игрок известен — досылаем то, что не дошло в прошлый раз
 }
 
 const ОКНО_МС = 1200; // как часто отправляем пачку
@@ -69,35 +74,88 @@ let таймер: ReturnType<typeof setTimeout> | null = null;
 let слушатели = false;
 
 /** Отправить накопленное одной пачкой. Никогда не бросает ошибок наружу. */
-function отправить() {
+// Неподтверждённые пачки: { [номер]: строки } в localStorage — досылаются при следующем входе.
+const КЛЮЧ_ПАЧЕК = "100hp_feed_pending";
+const КЛЮЧ_ПАРТИИ = "100hp_feed_open";
+const URL_БАЗЫ = import.meta.env.VITE_SUPABASE_URL as string;
+const КЛЮЧ_БАЗЫ = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+let токен: string | null = null;
+токенСессии().then((т) => { токен = т; }, () => {});
+
+function пачки(): Record<string, СтрокаЛога[]> {
+  try { return JSON.parse(localStorage.getItem(КЛЮЧ_ПАЧЕК) ?? "{}") ?? {}; } catch { return {}; }
+}
+function сохранитьПачки(п: Record<string, СтрокаЛога[]>) {
+  try { Object.keys(п).length ? localStorage.setItem(КЛЮЧ_ПАЧЕК, JSON.stringify(п)) : localStorage.removeItem(КЛЮЧ_ПАЧЕК); } catch { /* нет места */ }
+}
+
+/** Отправить пачку. наВыходе — при закрытии/сворачивании: keepalive-запрос не обрывается, когда Telegram закрывает Mini App.
+ *  Ответ ok — пачка забыта; нет — дошлём при следующем входе. */
+function послать(номер: string, пачка: СтрокаЛога[], наВыходе = false) {
+  const headers: Record<string, string> = {
+    apikey: КЛЮЧ_БАЗЫ, Authorization: `Bearer ${КЛЮЧ_БАЗЫ}`, "Content-Type": "application/json", Prefer: "return=minimal",
+  };
+  if (токен) headers["x-session"] = токен;
+  const тело = JSON.stringify(пачка);
+  const готово = (ok: boolean) => {
+    if (!ok) return; // не дошла — остаётся в памяти, дошлём при следующем входе
+    const п = пачки(); delete п[номер]; сохранитьПачки(п);
+  };
+  // keepalive ограничен 64 КБ на запрос; больше — обычным запросом
+  if (наВыходе && тело.length < 60_000 && URL_БАЗЫ) {
+    fetch(`${URL_БАЗЫ}/rest/v1/activity_log`, { method: "POST", headers, body: тело, keepalive: true })
+      .then((r) => готово(r.ok), () => готово(false));
+  } else {
+    supabase.from("activity_log").insert(пачка).then(({ error }) => готово(!error), () => готово(false));
+  }
+}
+
+function отправить(наВыходе = false) {
   if (таймер) { clearTimeout(таймер); таймер = null; }
   if (!очередь.length) return;
   const пачка = очередь;
   очередь = [];
-  supabase.from("activity_log").insert(пачка).then(
-    () => {},
-    () => {},
-  );
+  const номер = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const п = пачки(); п[номер] = пачка; сохранитьПачки(п);
+  послать(номер, пачка, наВыходе);
 }
 
-function подписатьсяНаУход() {
-  if (слушатели || typeof window === "undefined") return;
-  слушатели = true;
-  window.addEventListener("pagehide", отправить);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") отправить(); });
+let дослано = false;
+/** При входе: недоигранная партия — строкой в ленту, недошедшие пачки — заново. */
+function дослатьПрошлое() {
+  if (дослано || !ВКЛ || ЛОКАЛЬНО) return;
+  дослано = true;
+  try {
+    const открытая = JSON.parse(localStorage.getItem(КЛЮЧ_ПАРТИИ) ?? "null") as { с: Событие; id: number; t: string } | null;
+    localStorage.removeItem(КЛЮЧ_ПАРТИИ);
+    if (открытая && открытая.id === getTelegramId()) {
+      очередь.push(строка(открытая.с, открытая.id, открытая.t));
+    }
+  } catch { /* нет */ }
+  const п = пачки();
+  // старше 3 дней лента всё равно не хранит
+  for (const [номер, пачка] of Object.entries(п)) {
+    if (Date.now() - Number(номер.split("-")[0]) > 3 * 86_400_000) { delete п[номер]; continue; }
+    послать(номер, пачка);
+  }
+  сохранитьПачки(п);
+  if (очередь.length && !таймер) таймер = setTimeout(() => отправить(), ОКНО_МС);
 }
 
-/** Записать событие игрока в живую ленту админки. */
-export function журнал(с: Событие) {
+/** Пошаговая партия (3 в ряд, Jira) идёт и уже принесла фишки: запомнить её на случай, если игрок закроет приложение.
+ *  Закончил партию как обычно — партияКончилась(). */
+export function партияИдёт(с: Событие) {
   if (!ВКЛ || ЛОКАЛЬНО) return;
   const id = getTelegramId();
   if (!id) return;
-  подписатьсяНаУход();
-  // «Максимальный выигрыш» в статистике — выигрыш целой партии мини-игры или спина слота
-  // (колесо присылает его само, без ставки). Миграция 031. «Лут казны» (starfall) — не выигрыш партии, а доля казны: не считаем.
-  if ((с.вид === "игра" || с.вид === "проклятая" || с.вид === "слот") && с.игра !== "starfall" && (с.фишки ?? 0) > 0) статМакс("max_chips_win", Math.round(с.фишки!));
+  try { localStorage.setItem(КЛЮЧ_ПАРТИИ, JSON.stringify({ с: { ...с, текст: "не доиграна" }, id, t: new Date().toISOString() })); } catch { /* нет */ }
+}
+export function партияКончилась() {
+  try { localStorage.removeItem(КЛЮЧ_ПАРТИИ); } catch { /* нет */ }
+}
 
-  очередь.push({
+function строка(с: Событие, id: number, когда = new Date().toISOString()): СтрокаЛога {
+  return {
     telegram_id: id,
     nickname: я.ник,
     emoji: я.эмодзи,
@@ -111,11 +169,31 @@ export function журнал(с: Событие) {
     bet: Math.round(с.ставка ?? 0),
     opponent: с.соперник ?? "",
     result: с.результат ?? "",
-    created_at: new Date().toISOString(),
-  });
+    created_at: когда,
+  };
+}
+
+function подписатьсяНаУход() {
+  if (слушатели || typeof window === "undefined") return;
+  слушатели = true;
+  window.addEventListener("pagehide", () => отправить(true));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") отправить(true); });
+}
+
+/** Записать событие игрока в живую ленту админки. */
+export function журнал(с: Событие) {
+  if (!ВКЛ || ЛОКАЛЬНО) return;
+  const id = getTelegramId();
+  if (!id) return;
+  подписатьсяНаУход();
+  // «Максимальный выигрыш» в статистике — выигрыш целой партии мини-игры или спина слота
+  // (колесо присылает его само, без ставки). Миграция 031. «Лут казны» (starfall) — не выигрыш партии, а доля казны: не считаем.
+  if ((с.вид === "игра" || с.вид === "проклятая" || с.вид === "слот") && с.игра !== "starfall" && (с.фишки ?? 0) > 0) статМакс("max_chips_win", Math.round(с.фишки!));
+
+  очередь.push(строка(с, id));
 
   if (очередь.length >= МАКС_В_ПАЧКЕ) отправить();
-  else if (!таймер) таймер = setTimeout(отправить, ОКНО_МС);
+  else if (!таймер) таймер = setTimeout(() => отправить(), ОКНО_МС);
 }
 
 // =====================================================================
