@@ -6,6 +6,7 @@ import { useКазна } from "../lib/treasury";
 import { сокращённо } from "../lib/format";
 import { ЗВЕЗДОПАД } from "../config";
 import { Иконка } from "./Icon";
+import { Гирлянда } from "./Fair";
 
 const ТИ = Т.ивенты;
 
@@ -79,6 +80,7 @@ export default function ПлашкаИвента({ onОткрыть }: { onОт�
           {(текущий.id === "tax" || текущий.id === "treasury") && казна.банк !== null && <b className="ml-1.5 inline-flex items-center gap-0.5 align-[-3px] tabular-nums">· {сокращённо(казна.банк)} <Иконка имя="фишки" размер={15} /></b>}
         </span>
         <span className="tabular-nums opacity-80">{ТИ.ещё} {времяДо(текущий.конец - сейчас)}</span>
+        {текущий.id === "fair" && <Гирлянда />}
       </button>
     );
   }

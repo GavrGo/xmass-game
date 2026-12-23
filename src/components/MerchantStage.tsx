@@ -18,13 +18,14 @@ function маскаЗатухания(сверху: number, снизу: number):
 
 /**
  * Сцена торговца: большой процент комиссии сзади, мерцающий красный «огонь», красные искры и сам торговец поверх.
+ * ярмарка — Рождественская ярмарка: зелёный процент, тёплый зелёный свет и снег вместо красного огня.
  * высота — высота сцены в px; выступ — на сколько px торговец «вылезает» за нижнюю границу (поверх стола).
  */
 export default function MerchantStage({
-  процент, высота, выступ = 0, диск = false, картинка = "обмен", дельта, children,
+  процент, высота, выступ = 0, диск = false, картинка = "обмен", дельта, ярмарка = false, children,
 }: {
   процент: number; высота: number; выступ?: number; диск?: boolean; картинка?: "обмен" | "обменБлэкджек";
-  дельта?: { id: number; v: number } | null; children?: ReactNode;
+  дельта?: { id: number; v: number } | null; ярмарка?: boolean; children?: ReactNode;
 }) {
   const раскладка = РАСКЛАДКА_ТОРГОВЦА[картинка === "обмен" ? "магазин" : "блэкджек"];
   const маска = маскаЗатухания(раскладка.затуханиеСверху, раскладка.затуханиеСнизу);
@@ -72,7 +73,7 @@ export default function MerchantStage({
         <div key={процент} className="pointer-events-none absolute left-1/2 select-none font-black"
           style={{ top: -16, transform: "translateX(-50%)", lineHeight: 0.9, whiteSpace: "nowrap" }}>
           <span className="bj-pct inline-block"
-            style={{ fontSize: "52vw", background: "linear-gradient(to bottom, rgba(255,96,80,.75) 0%, rgba(120,12,22,.35) 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+            style={{ fontSize: "52vw", background: ярмарка ? "linear-gradient(to bottom, rgba(150,255,195,.9) 0%, rgba(20,120,70,.4) 100%)" : "linear-gradient(to bottom, rgba(255,96,80,.75) 0%, rgba(120,12,22,.35) 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent" }}>
             {процент}%
           </span>
         </div>
@@ -88,14 +89,14 @@ export default function MerchantStage({
           </div>
         ))}
         <div className="absolute inset-0" style={{ maskImage: маска, WebkitMaskImage: маска }}>
-        <div className="bj-flame absolute inset-0" style={{ background: "radial-gradient(ellipse 75% 85% at 50% 75%, rgba(214,32,40,.55), rgba(120,10,20,.25) 55%, transparent 80%)" }} />
-        <div className="bj-flame bj-flame-b absolute inset-0" style={{ background: "radial-gradient(ellipse 45% 60% at 30% 90%, rgba(255,70,40,.35), transparent 70%), radial-gradient(ellipse 45% 60% at 72% 95%, rgba(230,40,60,.3), transparent 70%)" }} />
+        <div className="bj-flame absolute inset-0" style={{ background: ярмарка ? "radial-gradient(ellipse 75% 85% at 50% 75%, rgba(36,150,86,.5), rgba(12,70,40,.25) 55%, transparent 80%)" : "radial-gradient(ellipse 75% 85% at 50% 75%, rgba(214,32,40,.55), rgba(120,10,20,.25) 55%, transparent 80%)" }} />
+        <div className="bj-flame bj-flame-b absolute inset-0" style={{ background: ярмарка ? "radial-gradient(ellipse 45% 60% at 30% 90%, rgba(255,205,90,.3), transparent 70%), radial-gradient(ellipse 45% 60% at 72% 95%, rgba(220,50,50,.25), transparent 70%)" : "radial-gradient(ellipse 45% 60% at 30% 90%, rgba(255,70,40,.35), transparent 70%), radial-gradient(ellipse 45% 60% at 72% 95%, rgba(230,40,60,.3), transparent 70%)" }} />
         {диск && (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ width: высота * 0.95, height: высота * 0.95, background: "radial-gradient(circle, rgba(200,28,40,.5) 0%, rgba(110,10,20,.35) 60%, transparent 72%)" }} />
+            style={{ width: высота * 0.95, height: высота * 0.95, background: ярмарка ? "radial-gradient(circle, rgba(40,160,95,.45) 0%, rgba(14,80,46,.35) 60%, transparent 72%)" : "radial-gradient(circle, rgba(200,28,40,.5) 0%, rgba(110,10,20,.35) 60%, transparent 72%)" }} />
         )}
         </div>
-        {искры.map((и, i) => (
+        {!ярмарка && искры.map((и, i) => (
           <span key={i} className="bj-spark" style={{
             left: `${и.left}%`, width: и.размер, height: и.размер,
             ["--delay" as any]: `${и.задержка}s`, ["--dur" as any]: `${и.длит}s`, ["--drift" as any]: `${и.дрейф}px`, ["--rise" as any]: `${и.подъём}px`,

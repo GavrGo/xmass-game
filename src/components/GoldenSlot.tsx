@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { useИвенты, бонусЗолотаМиниИгр } from "../lib/events";
+import { useИвенты, бонусСобытияМиниИгр, событиеСБонусом } from "../lib/events";
 import { Т } from "../texts";
 
 // Эффекты ивента «Золотой слот».
@@ -33,20 +33,22 @@ export function ЗолотойВзрыв({ сила, размер }: { сила:
 }
 
 /**
- * Плашка «✨ +N%» Золотого слота в мини-играх: как плашка рекорда, но ярче — сияет и переливается.
+ * Плашка надбавки события в мини-играх: «✨ +N%» Золотого слота или «🎄 +N%» Ярмарки: как плашка рекорда, но ярче — сияет и переливается.
  * Сама прячется вне события. className — положение и шрифт.
  */
 export function ПлашкаЗолота({ className = "", style }: { className?: string; style?: CSSProperties }) {
   useИвенты(1000); // золото включается и гаснет налету, в ту же секунду
-  const б = бонусЗолотаМиниИгр();
-  if (!(б > 0)) return null;
-  return <span className={`golden-plate ${className}`} style={style}>{Т.ивенты.золото.плашка(Math.round(б * 100))}</span>;
+  const б = бонусСобытияМиниИгр();
+  const id = событиеСБонусом();
+  if (!id || !(б > 0)) return null;
+  return <span className={`${id === "fair" ? "fair-plate" : "golden-plate"} ${className}`} style={style}>{Т.ивенты.бонусИгр[id].плашка(Math.round(б * 100))}</span>;
 }
 
-/** Строка «Золотой слот: +N% к фишкам сверху» для окна мастерства. Вне события — ничего. */
+/** Строка «Золотой слот: +N% к фишкам сверху» (или Ярмарка) для окна мастерства. Вне события — ничего. */
 export function СтрокаЗолота({ className = "" }: { className?: string }) {
   useИвенты(1000); // золото включается и гаснет налету, в ту же секунду
-  const б = бонусЗолотаМиниИгр();
-  if (!(б > 0)) return null;
-  return <p className={`golden-line ${className}`}>✨ {Т.ивенты.золото.меню(Math.round(б * 100))}</p>;
+  const б = бонусСобытияМиниИгр();
+  const id = событиеСБонусом();
+  if (!id || !(б > 0)) return null;
+  return <p className={`${id === "fair" ? "fair-line" : "golden-line"} ${className}`}>{Т.ивенты.бонусИгр[id].меню(Math.round(б * 100))}</p>;
 }

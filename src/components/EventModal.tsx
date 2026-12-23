@@ -10,6 +10,7 @@ import { АССЕТЫ, ИВЕНТЫ } from "../config";
 import { отданоТорговцу, набегСнят, усилениеНабега, пощажён } from "../lib/merchant";
 import { поСиле } from "../lib/economy";
 import { useКазна, ставкаНалога } from "../lib/treasury";
+import { БонусыЯрмарки } from "./Fair";
 import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
 import { времяДо } from "./EventBar";
@@ -87,7 +88,6 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
   const личное = итог ? null
     : ивент.id === "golden-slot" ? ТИ.дляВас[ивент.id](Math.round(поСиле(ИВЕНТЫ.золотойСлот.множительВыплат) * 100) / 100, Math.round(поСиле(ИВЕНТЫ.золотойСлот.бонусМиниИгр) * 100))
     : ивент.id === "tax" ? ТИ.дляВас[ивент.id](ставкаНалога())
-    : ивент.id === "fair" ? ТИ.дляВас[ивент.id](Math.round(поСиле(ИВЕНТЫ.ярмарка.скидкаПрокачкиПроц)))
     : null;
   // Рождественская казна: сумма, мой налог и выигрыш
   const казнаСобытие = ивент.id === "tax" || ивент.id === "treasury";
@@ -139,7 +139,7 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                 )}
                 {строкиВыгоды.length > 0 && (
                   <div className="mt-3">
-                    <div className="text-xs text-white/60">{ТИ.принёсСверху}</div>
+                    <div className="text-xs text-white/60">{ивент.id === "fair" ? ТИ.ярмарка.принесла : ТИ.принёсСверху}</div>
                     <div className="mt-1 flex items-center justify-center gap-4">
                       {строкиВыгоды.map(([к, иконка]) => (
                         <span key={к} className="event-gain flex items-center gap-1 text-2xl font-black">+{в![к].toLocaleString("ru-RU")}<Иконка имя={иконка} размер={24} /></span>
@@ -169,6 +169,7 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
                     {ивент.id !== "tax" && <p className="mt-0.5 text-[11px] leading-snug text-white/45">{ивент.id === "golden-slot" ? ТИ.силаПодсказкаЗолото : ТИ.силаПодсказка}</p>}
                   </>
                 )}
+                {ивент.id === "fair" && <БонусыЯрмарки />}
                 {/* «Месть торговца»: какое проклятье действует сейчас */}
                 {ивент.id === "angry-merchant" && набег && (
                   <div className="mt-3 rounded-2xl border border-red-500/30 bg-red-950/40 p-2.5">

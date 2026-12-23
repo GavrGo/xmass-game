@@ -597,6 +597,7 @@ html, body { overflow-x: hidden; }
 .price-old::after { content: ""; position: absolute; left: -2px; right: -2px; top: 15%; bottom: 5%; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2040%2010%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M1%207.2%20C7%206.1%2011%205.2%2017%204.9%20S29%203.6%2039%202.4%22%20fill%3D%22none%22%20stroke%3D%22%23ff4d4d%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M3%207.9%20C12%206.4%2024%204.6%2037.5%203.3%22%20fill%3D%22none%22%20stroke%3D%22%23ff4d4d%22%20stroke-width%3D%22.7%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.7%22/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .price-up { margin-top: 1px; }
+.price-down { margin-top: 1px; color: #B9FFD6; text-shadow: 0 0 8px rgba(60,220,130,.6); }
 /* Перечёркнутый бонус за рекорд в выходку «Рекорды не платят» */
 /* «Рекорды не платят»: плашка +20% сломана пополам и не блестит, блок рекорда погас и в цепях */
 .record-broken { background: none !important; border-color: transparent !important; box-shadow: none !important; }
@@ -661,6 +662,19 @@ html, body { overflow-x: hidden; }
 .event-dust { position: absolute; top: -10px; border-radius: 50%; background: #FFE08A; box-shadow: 0 0 6px 1px rgba(255,200,60,.8); opacity: 0; animation: event-dust var(--dur) linear var(--delay) infinite; will-change: transform; }
 .event-atmo-angry-merchant .event-dust, .event-atmo-bounty .event-dust { background: #ff7a50; box-shadow: 0 0 6px 1px rgba(255,60,20,.8); }
 .event-atmo-fair .event-dust { background: #fff; box-shadow: 0 0 5px 1px rgba(255,255,255,.7); }
+/* ---------- РОЖДЕСТВЕНСКАЯ ЯРМАРКА (src/components/Fair.tsx) ---------- */
+.fair-plate { overflow: hidden; white-space: nowrap; color: #fff; text-shadow: 0 1px 2px rgba(0,40,20,.7);
+  background: linear-gradient(110deg, #0f7a43 0%, #2fd27a 45%, #0f7a43 100%); border: 1px solid #b9ffd6;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 3px 0 #0a4a28, 0 0 10px rgba(60,220,130,.45); }
+.fair-line { color: #d9ffe8; background: rgba(30,140,80,.28); box-shadow: inset 0 0 0 1px rgba(124,255,178,.5); }
+.fair-ribbon { border-radius: 12px; padding: 7px 12px; text-align: center; font-size: 13px; font-weight: 800; color: #fff;
+  background: repeating-linear-gradient(120deg, #b3202a 0 16px, #9a1822 16px 32px); border: 1px solid rgba(255,220,200,.35); text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.fair-tile { border-radius: 14px; padding: 8px 4px; color: #A8FFCC; background: rgba(40,160,95,.16); border: 1px solid rgba(124,255,178,.28); }
+.fair-garland { position: absolute; left: 10px; right: 10px; bottom: 1px; display: flex; justify-content: space-between; pointer-events: none; }
+.fair-lamp { width: 4px; height: 4px; border-radius: 50%; background: var(--l); box-shadow: 0 0 5px 1px var(--l); animation: fair-lamp 1.8s ease-in-out infinite; }
+.fair-lamp-0 { --l: #ff5a4a; } .fair-lamp-1 { --l: #ffd54a; animation-delay: -.45s; } .fair-lamp-2 { --l: #5affa0; animation-delay: -.9s; } .fair-lamp-3 { --l: #6ab8ff; animation-delay: -1.35s; }
+@keyframes fair-lamp { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .fair-lamp { animation: none; } }
 @keyframes event-dust { 0% { opacity: 0; transform: translate(0, 0); } 10% { opacity: .9; } 90% { opacity: .7; } 100% { opacity: 0; transform: translate(var(--sway), 105vh); } }
 /* Злые ивенты: пылинки летят вверх, как угли */
 .event-atmo-angry-merchant .event-dust, .event-atmo-bounty .event-dust { top: auto; bottom: -10px; animation-name: event-ember; }

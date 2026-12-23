@@ -1,6 +1,6 @@
 // Админка, вкладка «Рассылка»: сила игроков в экономике и их личные числа событий + тест «как будто моя сила такая».
 import { useEffect, useState } from "react";
-import { загрузитьЭкономику, рассчитатьСилу, поСиле, тестСилы, задатьТестСилы, type ДанныеЭкономики } from "../lib/economy";
+import { загрузитьЭкономику, рассчитатьСилу, поСиле, поСилеЯрмарки, тестСилы, задатьТестСилы, type ДанныеЭкономики } from "../lib/economy";
 import { ИВЕНТЫ } from "../config";
 import { дневнойДоход, красиво, играет } from "../game/strength";
 import { коротко } from "../lib/format";
@@ -50,7 +50,7 @@ export default function СилаИгроков() {
             <tr>
               <th className="py-1 text-left font-semibold">{ТС.колонки.игрок}</th>
               <th className="text-right font-semibold">{ТС.колонки.сила}</th>
-              <th className="text-right font-semibold">{ТС.колонки.золото}</th>
+              <th className="text-right font-semibold">{ТС.колонки.ярмарка}</th>
               <th className="text-right font-semibold">{ТС.колонки.процент}</th>
               <th className="text-right font-semibold">{ТС.колонки.комиссия}</th>
               <th className="text-right font-semibold">{ТС.колонки.колесо}</th>
@@ -61,7 +61,7 @@ export default function СилаИгроков() {
               <tr key={д.telegram_id} className={`border-t border-white/5 ${иг ? "" : "opacity-40"}`}>
                 <td className="max-w-[110px] truncate py-1">{д.nickname || `#${д.telegram_id}`}</td>
                 <td className="text-right font-bold">{!иг ? <span title={ТС.неиграет}>💤 </span> : s * 100 < П.пощадаСлабееПроц && <span title={ТС.пощада}>🛡 </span>}{Math.round(s * 100)}%</td>
-                <td className="text-right text-yellow-300">×{Math.round(поСиле(ИВЕНТЫ.золотойСлот.множительВыплат, s) * 100) / 100}</td>
+                <td className="text-right text-emerald-300">+{Math.round(поСилеЯрмарки(ИВЕНТЫ.ярмарка.бонусМиниИгр, s) * 100)}% / −{Math.round(поСилеЯрмарки(ИВЕНТЫ.ярмарка.скидкаПроц, s))}%</td>
                 <td className="text-right text-red-300">{Math.round(поСиле(П.процентДолга, s))}%</td>
                 <td className="text-right text-red-300">{Math.round(поСиле(П.комиссияНабега, s))}%</td>
                 <td className="text-right text-red-300">{коротко(Math.max(П.задания.проигратьВКолесе.минимум, красиво(дневнойДоход(д) * поСиле(П.задания.проигратьВКолесе.днейДохода, s))))}</td>

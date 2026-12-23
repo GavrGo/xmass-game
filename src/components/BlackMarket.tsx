@@ -12,6 +12,8 @@ import { Иконка, Картинка } from "./Icon";
 import Искры from "./Sparks";
 import { сНаценкой, useНабег } from "../lib/merchant";
 import { ЦенаСНаценкой } from "./MerchantSeal";
+import { ЛентаЯрмарки } from "./Fair";
+import { добавитьВыгоду, скидкаЯрмарки } from "../lib/events";
 import { ОСОБЫЕ } from "../game/dice";
 import { костиВ3D, купленныеКости, ценаКости, ПРЕФИКС_КОСТИ } from "../lib/dice";
 
@@ -29,13 +31,18 @@ export default function ЧёрныйРынок() {
   const [новыйКубик, setНовыйКубик] = useState<string | null>(null);
   if (!user) return null;
 
+  /** Скидка Ярмарки — в её итоги. */
+  const запомнитьСкидку = (обычная: number, цена: number) => { if (цена < обычная) добавитьВыгоду("fair", { hearts: обычная - цена }); };
+
   const купить = async (ключ: КлючАртефакта) => {
-    const цена = сНаценкой(ЧЁРНЫЙ_РЫНОК.артефакты[ключ].цена);
+    const обычная = ЧЁРНЫЙ_РЫНОК.артефакты[ключ].цена;
+    const цена = сНаценкой(обычная);
     if (занят || естьАртефакт(user, ключ) || user.hearts < цена) return;
     setЗанят(true);
     setОшибка("");
     try {
       await change({ hearts: -цена }, { artifacts: [...(user.artifacts ?? []), ключ] });
+      запомнитьСкидку(обычная, цена);
       setНовый(ключ);
       звук.sfx("прокачка"); // ← куплен товар с чёрного рынка
       хаптик("medium");
@@ -49,12 +56,14 @@ export default function ЧёрныйРынок() {
   // Особые кости — только для 3D-стола (пока он включается в админке), цена — доля хэпэшек игрока
   const костиКуплены = купленныеКости(user.artifacts);
   const купитьКость = async (id: string) => {
+    const обычная = ценаКости(id, user.hearts);
     const цена = ценаКости(id, user.hearts, сНаценкой);
     if (занят || костиКуплены.includes(id) || user.hearts < цена) return;
     setЗанят(true);
     setОшибка("");
     try {
       await change({ hearts: -цена }, { artifacts: [...(user.artifacts ?? []), ПРЕФИКС_КОСТИ + id] });
+      запомнитьСкидку(обычная, цена);
       setНовыйКубик(id);
       звук.sfx("прокачка");
       хаптик("medium");
@@ -68,12 +77,14 @@ export default function ЧёрныйРынок() {
   const картыРынка = Object.keys(ЧЁРНЫЙ_РЫНОК.карты) as ИдБуста[];
   const куплены = купленныеКарты(user.artifacts);
   const купитьКарту = async (id: ИдБуста) => {
-    const цена = сНаценкой(ЧЁРНЫЙ_РЫНОК.карты[id]?.цена ?? Infinity);
+    const обычная = ЧЁРНЫЙ_РЫНОК.карты[id]?.цена ?? Infinity;
+    const цена = сНаценкой(обычная);
     if (занят || куплены.includes(id) || user.hearts < цена) return;
     setЗанят(true);
     setОшибка("");
     try {
       await change({ hearts: -цена }, { artifacts: [...(user.artifacts ?? []), ПРЕФИКС_КАРТЫ + id] });
+      запомнитьСкидку(обычная, цена);
       setНоваяКарта(id);
       звук.sfx("прокачка");
       хаптик("medium");
@@ -98,11 +109,13 @@ export default function ЧёрныйРынок() {
           <div className="bm-title text-base font-extrabold tracking-wide">{ТЧ.заголовок}</div>
           <div className="text-[11px] leading-snug text-purple-200/60">{ТЧ.подзаголовок}</div>
         </div>
-        <span className="ml-auto text-purple-200/70 transition-transform duration-300" style={{ transform: открыт ? "rotate(180deg)" : "none" }}>▾</span>
+        {скидкаЯрмарки() > 0 && <span className="fair-plate ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold">🎄 −{скидкаЯрмарки()}%</span>}
+        <span className={`${скидкаЯрмарки() > 0 ? "" : "ml-auto"} text-purple-200/70 transition-transform duration-300`} style={{ transform: открыт ? "rotate(180deg)" : "none" }}>▾</span>
       </button>
 
       {открыт && (
         <div className="bm-open relative flex flex-col gap-2 px-3 pb-3">
+          <ЛентаЯрмарки />
           {КЛЮЧИ_АРТЕФАКТОВ.map((ключ) => {
             const т = ТЧ.артефакты[ключ];
             const цена = ЧЁРНЫЙ_РЫНОК.артефакты[ключ].цена;
@@ -156,7 +169,7 @@ export default function ЧёрныйРынок() {
                     <button onClick={() => купитьКость(id)} disabled={занят || user.hearts < цена}
                       className="btn bm-buy flex shrink-0 items-center gap-1.5 !rounded-xl !px-3 !py-2 text-sm disabled:opacity-35 disabled:saturate-0 disabled:shadow-none">
                       <Иконка имя="хэпэшки" размер={16} />
-                      {цена}
+                      <ЦенаСНаценкой цена={ценаКости(id, user.hearts)} новая={цена} />
                     </button>
                   )}
                 </div>

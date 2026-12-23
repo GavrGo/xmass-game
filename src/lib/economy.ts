@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { ботыЕсть } from "../api/users";
-import { СИЛА_ИГРОКА, type ПоСиле } from "../config";
+import { СИЛА_ИГРОКА, ИВЕНТЫ, type ПоСиле } from "../config";
 import { значениеПоСиле, рассчитатьСилу, type ДанныеЭкономики } from "../game/strength";
 export { рассчитатьСилу, type ДанныеЭкономики } from "../game/strength";
 
@@ -48,13 +48,24 @@ export function сила(): number { return тестСилы() ?? моя ?? 0.5;
 /** Значение «по силе»: слабому при 0, сильному при 1, между — плавно. */
 export function поСиле(д: ПоСиле, s = сила()): number { return значениеПоСиле(д, s); }
 
+/**
+ * Значение «по силе» для Рождественской ярмарки: отстающим — всё, лидерам (сильнее ИВЕНТЫ.ярмарка.лидерыОтПроц) — почти ничего.
+ * Пока сила не загружена — как лидеру: иначе лидер успел бы купить со скидкой сразу после входа.
+ */
+export function поСилеЯрмарки(д: ПоСиле, s = силаГотова() ? сила() : 1): number {
+  const { отстающиеДоПроц: от, лидерыОтПроц: до } = ИВЕНТЫ.ярмарка;
+  return значениеПоСиле(д, Math.min(1, Math.max(0, (s * 100 - от) / (до - от))));
+}
+
 let запущено: number | null = null;
 /** Считать силу игрока при входе и раз в СИЛА_ИГРОКА.обновлятьМинут. */
 export function запуститьСилу(telegramId: number) {
   if (запущено === telegramId) return;
   запущено = telegramId;
   const обновить = () => загрузитьЭкономику()
-    .then((список) => {
+    .then((все) => {
+      // Игра открыта — значит, играет: иначе лидер после пары дней отдыха считался бы самым слабым (сила 0) и получал максимум бонусов
+      const список = все.map((д) => (д.telegram_id === telegramId ? { ...д, updated_at: new Date().toISOString() } : д));
       const s = рассчитатьСилу(список).get(telegramId);
       мои = список.find((д) => д.telegram_id === telegramId) ?? null;
       if (s !== undefined) моя = s;

@@ -9,6 +9,8 @@ import { Т } from "../texts";
 import { журнал } from "../lib/activity";
 import { сНаценкой, useНабег } from "../lib/merchant";
 import { ЦенаСНаценкой } from "../components/MerchantSeal";
+import { ЛентаЯрмарки } from "../components/Fair";
+import { добавитьВыгоду } from "../lib/events";
 
 export default function Upgrades() {
   const { user, change } = useUser();
@@ -20,13 +22,15 @@ export default function Upgrades() {
   const купить = async (ключ: КлючПрокачки) => {
     const колонка = КОЛОНКА_УРОВНЯ[ключ];
     const уровень = user[колонка];
-    const цена = сНаценкой(ценаСледующегоУровня(ключ, уровень));
+    const обычная = ценаСледующегоУровня(ключ, уровень);
+    const цена = сНаценкой(обычная);
     if (занят || уровень >= ПРОКАЧКИ[ключ].максУровень || user.chips < цена) return;
     setЗанят(true);
     setОшибка("");
     try {
       // Списываем фишки и повышаем уровень одним действием, сразу сохраняя в базу
       await change({ chips: -цена, [колонка]: 1 });
+      if (цена < обычная) добавитьВыгоду("fair", { chips: обычная - цена }); // скидка Ярмарки — в её итоги
       журнал({ вид: "прокачка", фишки: -цена, текст: `прокачал «${Т.прокачка.карточки[ключ].название}»` });
       звук.sfx("прокачка"); // ← звук покупки прокачки
     } catch (e: any) {
@@ -47,6 +51,7 @@ export default function Upgrades() {
       </div>
 
       <h2 className="mb-3 text-xl font-bold">{ТП.заголовок}</h2>
+      <ЛентаЯрмарки className="mb-3" />
       {ошибка && <p className="mb-2 text-sm text-red-400">{ошибка}</p>}
 
       <div className="flex flex-col gap-2.5">
