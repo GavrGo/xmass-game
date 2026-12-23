@@ -1502,20 +1502,15 @@ html, body { overflow-x: hidden; }
 @keyframes fover { from { opacity: 0; } }
 
 /* ===== ПРОКЛЯТЫЙ 3 В РЯД: черепа ===== */
-/* 3 в ряд: собранная фишка испепеляется — вспыхивает, темнеет и сгорает снизу вверх тлеющей кромкой (длительность — --m3t) */
-@property --m3b { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+/* 3 в ряд: собранная фишка сгорает на canvas (BurnCanvas), здесь только гаснет её клетка (длительность — --m3t).
+   Без filter и mask: их анимация на десятках клеток вешала телефоны и роняла Mini App. */
 .m3-burn { animation: m3-burn var(--m3t, 400ms) ease-in forwards; pointer-events: none; }
-.m3-burn > div {
-  animation: m3-burn-mask var(--m3t, 400ms) ease-in forwards;
-  -webkit-mask-image: linear-gradient(to top, transparent calc(var(--m3b) - 4%), #000 calc(var(--m3b) + 14%));
-  mask-image: linear-gradient(to top, transparent calc(var(--m3b) - 4%), #000 calc(var(--m3b) + 14%));
-}
-@keyframes m3-burn { 0% { filter: none; transform: scale(1); } 25% { filter: brightness(1.8) sepia(1) saturate(4) hue-rotate(-25deg) drop-shadow(0 0 6px #ff7a1a); transform: scale(1.08); } 70% { filter: brightness(0.6) sepia(1) saturate(3) hue-rotate(-30deg) drop-shadow(0 0 5px #ff4a10); } 100% { filter: brightness(0.2) sepia(1) drop-shadow(0 0 3px #ff4a10); transform: scale(0.94) translateY(-6%); opacity: 0.2; } }
-@keyframes m3-burn-mask { 0% { --m3b: -20%; } 30% { --m3b: -10%; } 100% { --m3b: 110%; } }
+.m3-burn-canvas [data-sym] { visibility: hidden; }
+@keyframes m3-burn { 25% { transform: scale(1.08); opacity: 0.8; } 100% { transform: scale(0.94); opacity: 0; } }
 .m3-cursed { background: radial-gradient(120% 90% at 50% 40%, rgba(60, 8, 8, 0.75), rgba(10, 2, 4, 0.92)); box-shadow: 0 0 0 2px rgba(220, 50, 30, 0.65), 0 0 26px rgba(200, 30, 10, 0.35), inset 0 0 40px rgba(255, 60, 20, 0.12); }
 .m3-skull-cell { background: rgba(30, 6, 8, 0.85); box-shadow: inset 0 0 0 1.5px rgba(255, 70, 40, 0.55), inset 0 0 14px rgba(255, 40, 20, 0.35); }
 .m3-skull-cell [data-sym] { filter: grayscale(1) brightness(0.45); opacity: 0.55; }
-.m3-skull { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(18px, 7vw, 40px); line-height: 1; filter: drop-shadow(0 0 6px rgba(255, 50, 20, 0.8)); animation: m3-skull-pulse 1.6s ease-in-out infinite; pointer-events: none; }
+.m3-skull { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(18px, 7vw, 40px); line-height: 1; background: radial-gradient(circle, rgba(255, 50, 20, 0.6) 34%, rgba(255, 50, 20, 0) 62%); animation: m3-skull-pulse 1.6s ease-in-out infinite; pointer-events: none; }
 .m3-skull-n { position: absolute; right: 6%; bottom: 4%; min-width: 1.25em; padding: 0 0.25em; border-radius: 999px; background: #2a0606; color: #ffb199; font-size: clamp(10px, 3vw, 14px); font-weight: 900; line-height: 1.35; text-align: center; box-shadow: 0 0 0 1px rgba(255, 90, 60, 0.7); }
 .m3-skull-hot { background: #c0200c; color: #fff; animation: m3-skull-pulse 0.6s ease-in-out infinite; }
 @keyframes m3-skull-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }

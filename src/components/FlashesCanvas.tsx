@@ -22,7 +22,7 @@ export default function ВспышкиCanvas({ вспышки }: { вспышк�
     const ctx = canvas.getContext("2d")!;
     let raf = 0;
     const кадр = () => {
-      const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2); // мягкому свету больше не нужно
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -47,11 +47,12 @@ export default function ВспышкиCanvas({ вспышки }: { вспышк�
         ctx.arc(x, y, R, 0, Math.PI * 2);
         ctx.fill();
       }
-      raf = requestAnimationFrame(кадр);
+      // рисуем, только пока есть что гасить: пустой холст не должен будить телефон 60 раз в секунду
+      if (список.current.some((в) => сейчас - в.старт < ДЛИТЕЛЬНОСТЬ_МС)) raf = requestAnimationFrame(кадр);
     };
     raf = requestAnimationFrame(кадр);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [вспышки]);
 
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 z-10 h-full w-full" />;
 }

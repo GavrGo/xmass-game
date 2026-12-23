@@ -1,5 +1,5 @@
 import { ИконкаЧерепа } from "../components/Skull";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
 import Эм from "../components/Emoji";
@@ -16,6 +16,7 @@ import { ТРИ_В_РЯД as К } from "../config";
 import { getGlobalRecord, Рекорд } from "../api/users";
 import { глобальныйРекорд } from "../game/records";
 import ВспышкиCanvas, { Вспышка } from "../components/FlashesCanvas";
+import ОгоньCanvas, { type УправлениеОгнём } from "../components/BurnCanvas";
 import ПолосаОчков from "../components/MatchProgress";
 import GameMenu from "../components/GameMenu";
 import GameResult from "../components/GameResult";
@@ -24,7 +25,7 @@ import { навыкиИгры, открытыеНавыки } from "../game/skil
 import { createPortal } from "react-dom";
 import { ПЛЮС_НАВЫКИ } from "../config";
 import {
-  КОЛ, СТР, Поле, соседи, поменять, найтиСерии, разрушения, упасть, естьХод, начальноеПоле, перемешатьПоле,
+  КОЛ, СТР, Поле, Клетка, соседи, поменять, найтиСерии, разрушения, упасть, естьХод, начальноеПоле, перемешатьПоле,
   очкиЗаШаг, цельЭтапа, ходовЭтапа, наградаЭтапа, ТЕКСТ_ЭФФЕКТА, поставитьЧерепа, тикЧерепов, черепаРядом,
 } from "../game/match3";
 import { ПРОКЛЯТЫЕ } from "../config";
@@ -56,6 +57,40 @@ const idle = (id: number) => ({
 const пауза = (мс: number) => new Promise<void>((r) => setTimeout(r, мс));
 const кадр = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
+/** Одна фишка поля. memo — чтобы набегающие очки и таймер не перерисовывали всё поле. */
+const Фишка = memo(function Фишка({ к, i, новая, удал, выбрана, картинка }: { к: Клетка; i: number; новая: boolean; удал: boolean; выбрана: boolean; картинка: boolean }) {
+  const r = Math.floor(i / КОЛ), c = i % КОЛ;
+  const сим = К.символы[к.тип];
+  const покой = к.череп ? undefined : idle(к.id); // под черепом фишка не качается
+  return (
+    <div
+      data-cell={к.id}
+      className="pointer-events-none absolute left-0 top-0"
+      style={{
+        width: `${100 / КОЛ}%`, height: `${100 / СТР}%`,
+        transform: `translate(${c * 100}%, ${(новая ? r - СТР : r) * 100}%)`,
+        transition: "none",
+      }}
+    >
+      <div className={`h-full w-full p-[4%] transition-transform duration-200 ${удал ? (картинка ? "m3-burn m3-burn-canvas" : "m3-burn") : ""} ${выбрана ? "scale-110" : ""}`} style={удал ? ({ "--m3t": `${К.испепеление.мс}ms` } as React.CSSProperties) : undefined}>
+        <div className={`relative flex h-full w-full items-center justify-center rounded-lg ${выбрана ? "bg-white/30 ring-2 ring-brand-yellow" : к.череп ? "m3-skull-cell" : "bg-white/10"}`}>
+          {картинка ? (
+            <img src={К.папка + сим.файл} alt="" draggable={false} data-sym className="h-[84%] w-[84%] object-contain" style={покой} />
+          ) : (
+            <span data-sym className="inline-block" style={{ fontSize: "clamp(22px, 9vw, 52px)", lineHeight: 1, ...покой }}>{сим.эмодзи}</span>
+          )}
+          {к.череп ? (
+            <>
+              <span className="m3-skull"><ИконкаЧерепа размер="62%" кость="#f3e6e0" дыры="#2a0303" /></span>
+              <span className={`m3-skull-n ${к.череп <= 1 ? "m3-skull-hot" : ""}`}>{к.череп}</span>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+});
+
 export default function Match3() {
   const { user, change } = useUser();
   const { бонус, мастерство, начатьЗабег, шкала, начислить: начислитьМастерство, результат, потолок } = useMastery("match3");
@@ -85,7 +120,8 @@ export default function Match3() {
   const [попап, setПопап] = useState<{ id: number; текст: string } | null>(null);
   const [баннер, setБаннер] = useState<{ id: number; текст: string } | null>(null);
   const баннерСчёт = useRef(0);
-  const летRef = useRef<HTMLDivElement>(null);
+  const огоньRef = useRef<УправлениеОгнём>(null);
+  const картинкиRef = useRef<Record<string, HTMLImageElement>>({}); // загруженные фишки — для сгорания на canvas
   const полеWrapRef = useRef<HTMLDivElement>(null);
   const [полеВт, setПолеВт] = useState(0);
   useLayoutEffect(() => {
@@ -134,7 +170,7 @@ export default function Match3() {
         (с) =>
           new Promise<[string, boolean]>((ok) => {
             const img = new Image();
-            img.onload = () => ok([с.id, true]);
+            img.onload = () => { картинкиRef.current[с.id] = img; ok([с.id, true]); };
             img.onerror = () => ok([с.id, false]);
             img.src = К.папка + с.файл;
           })
@@ -205,61 +241,25 @@ export default function Match3() {
   };
 
   const улететь = (индексы: Set<number>, п: Поле, очкиБатча: number) => {
-    const доска = доскаRef.current, слой = летRef.current, цель = полосаRef.current;
+    const доска = доскаRef.current, огонь = огоньRef.current, цель = полосаRef.current;
     const части = [...индексы].filter((i) => п[i]);
     const токен = визТокен.current;
-    if (!доска || !слой || !цель || !части.length) {
+    if (!доска || !огонь || !цель || !части.length) {
       прибавитьВизуально(очкиБатча);
       return;
     }
     const р = доска.getBoundingClientRect(), ц = цель.getBoundingClientRect();
     const шагX = р.width / КОЛ, шагY = р.height / СТР;
     const заполнено = Math.min(1, визРef.current / цельRef.current);
-    const tx = ц.left + ц.width * заполнено, ty = ц.top + ц.height / 2;
     const доляОчков = очкиБатча / части.length;
-    части.forEach((i, n) => {
-      const размер = Math.min(шагX, шагY) * 0.7;
-      const x0 = р.left + (i % КОЛ) * шагX + (шагX - размер) / 2;
-      const y0 = р.top + Math.floor(i / КОЛ) * шагY + (шагY - размер) / 2;
-      // фишка сгорает на месте (класс m3-burn), к полосе прогресса летит её уголёк, вокруг — искры
-      const cx = x0 + размер / 2, cy = y0 + размер / 2;
-      for (let k = 0; k < К.испепеление.искр; k++) {
-        const ис = document.createElement("div");
-        const r = 2 + Math.random() * 3;
-        const пепел = k % 3 === 2;
-        ис.style.cssText = `position:absolute;left:${cx - r}px;top:${cy - r}px;width:${r * 2}px;height:${r * 2}px;border-radius:50%;pointer-events:none;will-change:transform,opacity;` +
-          (пепел ? "background:#3a2a26;" : `background:${Math.random() < 0.5 ? "#ffd27a" : "#ff7a1a"};box-shadow:0 0 6px 2px rgba(255,120,30,.8);`);
-        слой.appendChild(ис);
-        const ugol = Math.random() * Math.PI * 2, dist = размер * (0.25 + Math.random() * 0.45);
-        const sx = Math.cos(ugol) * dist, sy = Math.sin(ugol) * dist * 0.6 - размер * (0.35 + Math.random() * 0.6);
-        ис.animate(
-          [
-            { transform: "translate(0,0) scale(1)", opacity: 1 },
-            { transform: `translate(${sx}px,${sy}px) scale(${пепел ? 0.8 : 0.3})`, opacity: 0 },
-          ],
-          { duration: К.испепеление.мс * (1.2 + Math.random()), delay: n * 20 + Math.random() * 120, easing: "cubic-bezier(.2,.7,.4,1)", fill: "backwards" }
-        ).finished.then(() => ис.remove(), () => ис.remove());
-      }
-      const el = document.createElement("div");
-      const ру = размер * 0.22;
-      el.style.cssText = `position:absolute;left:${cx - ру}px;top:${cy - ру}px;width:${ру * 2}px;height:${ру * 2}px;border-radius:50%;pointer-events:none;will-change:transform,opacity;` +
-        "background:radial-gradient(circle,#fff6c8 0%,#ffb03a 40%,rgba(255,90,20,0) 72%);";
-      слой.appendChild(el);
-      const dx = tx - cx, dy = ty - cy;
-      const подъём = -(50 + Math.random() * 40);
-      const анимация = el.animate(
-        [
-          { transform: "translate(0px,0px) scale(0.4)", opacity: 0 },
-          { transform: `translate(${dx * 0.15}px,${подъём * 0.6}px) scale(1.3)`, opacity: 1, offset: 0.3 },
-          { transform: `translate(${dx * 0.4}px,${подъём}px) scale(1)`, opacity: 1, offset: 0.5 },
-          { transform: `translate(${dx}px,${dy}px) scale(0.5)`, opacity: 0.7 },
-        ],
-        { duration: К.испепеление.мс + 420, delay: n * 25, easing: "cubic-bezier(.5,0,.85,.5)", fill: "forwards" }
-      );
-      анимация.finished.then(
-        () => { el.remove(); if (токен === визТокен.current) прибавитьВизуально(доляОчков); },
-        () => el.remove()
-      );
+    // фишка сгорает на месте, вокруг искры, к полосе прогресса летит её уголёк — всё на одном canvas (BurnCanvas)
+    огонь.сжечь({
+      фишки: части.map((i) => ({
+        x: р.left + ((i % КОЛ) + 0.5) * шагX, y: р.top + (Math.floor(i / КОЛ) + 0.5) * шагY,
+        размер: Math.min(шагX, шагY) * 0.77, картинка: картинкиRef.current[К.символы[п[i]!.тип].id] ?? null,
+      })),
+      цель: { x: ц.left + ц.width * заполнено, y: ц.top + ц.height / 2 },
+      долетели: (n) => { if (токен === визТокен.current) прибавитьВизуально(доляОчков * n); },
     });
   };
 
@@ -570,47 +570,14 @@ export default function Match3() {
           onPointerDown={нажатьКлетку}
           className={`absolute inset-0 isolate overflow-hidden rounded-xl ${проклято ? "m3-cursed" : "bg-black/40 ring-2 ring-brand-yellow/60"}`}
         >
-          {поле.map((к, i) => {
-            if (!к) return null;
-            const r = Math.floor(i / КОЛ), c = i % КОЛ;
-            const новая = новые.has(к.id);
-            const удал = удаляются.has(к.id);
-            const выбрана = выбранная === i;
-            const сим = К.символы[к.тип];
-            return (
-              <div
-                key={к.id}
-                data-cell={к.id}
-                className="pointer-events-none absolute left-0 top-0"
-                style={{
-                  width: `${100 / КОЛ}%`, height: `${100 / СТР}%`,
-                  transform: `translate(${c * 100}%, ${(новая ? r - СТР : r) * 100}%)`,
-                  transition: "none",
-                }}
-              >
-                <div className={`h-full w-full p-[4%] transition-transform duration-200 ${удал ? "m3-burn" : ""} ${выбрана ? "scale-110" : ""}`} style={удал ? ({ "--m3t": `${К.испепеление.мс}ms` } as React.CSSProperties) : undefined}>
-                  <div className={`relative flex h-full w-full items-center justify-center rounded-lg ${выбрана ? "bg-white/30 ring-2 ring-brand-yellow" : к.череп ? "m3-skull-cell" : "bg-white/10"}`}>
-                    {фото[сим.id] ? (
-                      <img src={К.папка + сим.файл} alt="" draggable={false} data-sym className="h-[84%] w-[84%] object-contain" style={idle(к.id)} />
-                    ) : (
-                      <span data-sym className="inline-block" style={{ fontSize: "clamp(22px, 9vw, 52px)", lineHeight: 1, ...idle(к.id) }}>{сим.эмодзи}</span>
-                    )}
-                    {к.череп ? (
-                      <>
-                        <span className="m3-skull"><ИконкаЧерепа размер="62%" кость="#f3e6e0" дыры="#2a0303" /></span>
-                        <span className={`m3-skull-n ${к.череп <= 1 ? "m3-skull-hot" : ""}`}>{к.череп}</span>
-                      </>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+          {поле.map((к, i) => к && (
+            <Фишка key={к.id} к={к} i={i} новая={новые.has(к.id)} удал={удаляются.has(к.id)} выбрана={выбранная === i} картинка={!!фото[К.символы[к.тип].id]} />
+          ))}
         </div>
 
         <ВспышкиCanvas вспышки={вспышки} />
 
-        <div ref={летRef} className="pointer-events-none fixed inset-0 z-40" />
+        <ОгоньCanvas ref={огоньRef} />
 
         {попап && (
           <div key={попап.id} className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">

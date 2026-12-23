@@ -36,7 +36,7 @@ const ПолосаОчков = forwardRef<HTMLDivElement, { доля: number; и
           <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-[width] duration-500 ease-out" style={{ width: `${процент}%` }} />
         </div>
         {процент > 0 && (
-          <div className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/80 blur-[3px] mp-glow" style={{ left: `${процент}%` }} />
+          <div className="pointer-events-none absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full mp-glow" style={{ left: `${процент}%`, background: "radial-gradient(circle, rgba(252,211,77,.95) 25%, rgba(252,211,77,0) 72%)" }} />
         )}
         {искры.map((s) => (
           <span
