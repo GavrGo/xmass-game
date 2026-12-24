@@ -4,7 +4,7 @@
 
 export const maxDuration = 60;
 
-const ФИНАЛ_МС = Date.UTC(2026, 10, 29, 20, 20) - 3 * 3600_000; // 29.11.2026 20:20 МСК
+const ФИНАЛ_МС = Date.UTC(2026, 11, 30, 14, 30) - 3 * 3600_000; // 30.12.2026 14:30 МСК
 
 const токен = () => (process.env.BOT_TOKEN || process.env.VITE_BOT_TOKEN || "").trim().replace(/^["']|["']$/g, "");
 const адресБазы = () => process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
