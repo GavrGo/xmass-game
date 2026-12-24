@@ -5,7 +5,8 @@ import { Т } from "../texts";
 import { категорияИгры, множительФишек } from "../lib/curses";
 import { useUser } from "../store/UserContext";
 import { useИвенты } from "../lib/events";
-import { бонусБоя, временныйБонусБоя, бонусНавсегда, осталосьБонусаБоя } from "../lib/fight";
+import { бонусБоя, временныйБонусБоя, бонусНавсегда, осталосьБонусаБоя, множительПути, состояниеБоя } from "../lib/fight";
+import { ПРОКЛЯТЫЕ } from "../config";
 
 /** Плашка «⚔️ +N%» на карточке игры и в меню: бонус боя с торговцем — за каждую 5-ю стадию на время и навсегда за весь путь. */
 export function ПлашкаБоя({ className = "", style }: { className?: string; style?: CSSProperties }) {
@@ -28,11 +29,14 @@ export function СтрокаБоя({ className = "" }: { className?: string }) {
 
 /** Плашка в меню проклятой игры (проп `сверху` у GameMenu). */
 export function ПлашкаПроклятья({ игра }: { игра: string }) {
+  const { user } = useUser();
   const к = Т.проклятые.категории[категорияИгры(игра)];
+  const путь = множительПути(user); // очков больше за каждую пройденную стадию торговца
   return (
     <div className="cursed-menu-tag mt-3">
       <b><Эм>{Т.проклятые.вМеню}</Эм></b>
       <span><Эм размер={14}>{Т.проклятые.вМенюПодсказка(игра, к.значок, к.название)}</Эм></span>
+      <span className="cursed-menu-points">{путь > 1 ? Т.проклятые.очкиМножитель(путь, состояниеБоя(user).best) : Т.проклятые.очкиРастут(Math.round(ПРОКЛЯТЫЕ.ростОчковЗаСтадию * 100))}</span>
       <span className="cursed-menu-chips">{Т.проклятые.фишкиМножитель(множительФишек(игра, true))}</span>
       <span className="cursed-menu-noskills">{Т.проклятые.безНавыков}</span>
     </div>

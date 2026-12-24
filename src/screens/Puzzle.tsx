@@ -17,6 +17,7 @@ import { выбратьКартинку } from "../game/puzzleImages";
 import { getPuzzleLeader, ЛидерПазлов } from "../api/users";
 import { журнал } from "../lib/activity";
 import { бонусКостей } from "../lib/dice";
+import { множительПути } from "../lib/fight";
 import { проклятаяПартия, множительФишек, очкиЗаПартию, прибавкаОчков, колонкаРекорда, нетКолонки } from "../lib/curses";
 import { ПлашкаПроклятья, строкаПроклятья } from "../components/CursedTag";
 import { useУходы } from "../lib/useLeaves";
@@ -114,7 +115,7 @@ export default function Puzzle() {
     let предупреждение: string | undefined;
     let текстОшибки: string | undefined;
     if (победа) результат(1); // престиж: опыт — победы
-    const очкиП = проклято && победа ? очкиЗаПартию("puzzle", награда.база, бонусКостей(u)) : 0;
+    const очкиП = проклято && победа ? очкиЗаПартию("puzzle", награда.база, бонусКостей(u), множительПути(u)) : 0;
     const прибавка = прибавкаОчков("puzzle", очкиП);
     try {
       if (награда.итого > 0 || победа) {

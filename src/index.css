@@ -1278,6 +1278,7 @@ html, body { overflow-x: hidden; }
   background: linear-gradient(180deg, rgba(110,12,8,.92), rgba(40,4,4,.92)); border: 1px solid rgba(255,90,50,.45); box-shadow: 0 0 24px rgba(255,40,20,.4); color: #ffe0d4; }
 .cursed-menu-tag b { display: block; font-size: 14px; font-weight: 900; }
 .cursed-menu-tag span { display: block; margin-top: 2px; font-size: 11px; color: rgba(255,210,195,.75); }
+.cursed-menu-tag .cursed-menu-points { margin-top: 4px; font-weight: 800; color: #ffb3a0; }
 .cursed-menu-tag .cursed-menu-chips { margin-top: 4px; font-weight: 800; color: #ffd27a; }
 .cursed-menu-tag .cursed-menu-noskills { margin-top: 4px; font-weight: 800; color: #ff9c86; }
 .cursed-result { margin-top: 10px; padding: 8px 12px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px;
@@ -1292,6 +1293,7 @@ html, body { overflow-x: hidden; }
 .cursed-hero-icon { font-size: 36px; filter: drop-shadow(0 0 10px var(--curse)); animation: cursed-hero-pulse 1.6s ease-in-out infinite; }
 .cursed-hero-main b { font-size: 46px; font-weight: 900; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px var(--curse), 0 2px 0 rgba(0,0,0,.5); }
 .cursed-hero-name { font-size: 14px; font-weight: 900; color: var(--curse); text-transform: uppercase; letter-spacing: .06em; }
+.cursed-hero-path { margin-top: 2px; font-size: 11px; font-weight: 700; color: rgba(255,215,200,.75); }
 .cursed-hero-cats { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .cursed-hero-cats span { display: flex; flex-direction: column; align-items: center; padding: 5px 4px; border-radius: 10px; font-size: 13px; font-weight: 900; color: #fff;
   background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); opacity: .7; }

@@ -23,6 +23,7 @@ import {
 } from "../game/jira";
 import { журнал, партияИдёт, партияКончилась } from "../lib/activity";
 import { бонусКостей } from "../lib/dice";
+import { множительПути } from "../lib/fight";
 import { проклятаяПартия, множительФишек, очкиЗаПартию, прибавкаОчков, колонкаРекорда, нетКолонки } from "../lib/curses";
 import { ПлашкаПроклятья, строкаПроклятья } from "../components/CursedTag";
 import { useУходы } from "../lib/useLeaves";
@@ -155,7 +156,7 @@ export default function JiraFight() {
     const безПотолкаЗП = базовая / (1 + бонусЗарплатыПроц(свежее.current.user ?? { salary_level: 0 }) / 100);
     const безЗП = безПотолкаЗП * множ * пт.k;
     // проклятье: очки ⚔️ Атаки — от базовых фишек каждой доски и уровня
-    const очкиП = проклято ? очкиЗаПартию("jira", безПотолкаЗП, бонусКостей(свежее.current.user)) : 0;
+    const очкиП = проклято ? очкиЗаПартию("jira", безПотолкаЗП, бонусКостей(свежее.current.user), множительПути(свежее.current.user)) : 0;
     const прибавка = прибавкаОчков("jira", очкиП);
     const задача = очередь.current.then(async () => {
       const { change: изменить } = свежее.current;

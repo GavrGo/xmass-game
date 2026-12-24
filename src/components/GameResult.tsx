@@ -10,6 +10,7 @@ import Модалка from "./Modal";
 import { useКлассМастерства } from "./MerchantSeal";
 import { useUser } from "../store/UserContext";
 import { КАТЕГОРИИ, категорияИгры, очкиПроклятий } from "../lib/curses";
+import { множительПути, состояниеБоя } from "../lib/fight";
 import { useСчётчик } from "../lib/juice";
 import { событиеСБонусом } from "../lib/events";
 
@@ -19,6 +20,7 @@ function ОчкиПроклятий({ игра, очки }: { игра: string; 
   const кат = категорияИгры(игра);
   const к = Т.проклятые.категории[кат];
   const всего = очкиПроклятий(user);
+  const путь = множительПути(user);
   const видно = useСчётчик(очки, { мс: 900, задержка: 150 });
   return (
     <div className={`cursed-hero pill-curse-${кат}`}>
@@ -28,6 +30,7 @@ function ОчкиПроклятий({ игра, очки }: { игра: string; 
         <b>+{Math.round(видно).toLocaleString("ru-RU")}</b>
       </div>
       <div className="cursed-hero-name">{к.название}</div>
+      {очки > 0 && путь > 1 && <div className="cursed-hero-path">{Т.проклятые.очкиМножитель(путь, состояниеБоя(user).best)}</div>}
       <div className="cursed-hero-cats">
         {КАТЕГОРИИ.map((c) => {
           const кк = Т.проклятые.категории[c];

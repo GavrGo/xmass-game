@@ -17,7 +17,7 @@ import {
   состояниеБоя, колодаИгрока, купитьКарту, вернутьКарту, боемНачат, записатьПоражение, записатьПобеду, наградаСтадии, type СостояниеБоя,
   базовыеИгрока, максHP, текущееHP, энергияИгрока, входВБой, ЗЕЛЬЯ, ценаЗелья, хватаетНа, купитьЗелье, выпалоПредметов, изгнатьКарту,
   ценаОткупа, откупиться, type Зелье, критИгрока, начатьПутьЗаново, повторСтадии,
-  ценаПрокачки, прокачатьКарту, картыДляПрокачки, уровеньКартыИгрока, путьПройден,
+  ценаПрокачки, прокачатьКарту, картыДляПрокачки, уровеньКартыИгрока, путьПройден, множительЗаСтадии,
 } from "../lib/fight";
 import CardDust from "../components/CardDust";
 import { Иконка } from "../components/Icon";
@@ -878,6 +878,7 @@ export default function MerchantFight() {
             <div className="fend win">
               <h2 className="fend-title" data-t={ТБ.победаКрупно}><span>{ТБ.победаКрупно}</span></h2>
               <p className="fend-sub">{ТБ.стадияПройдена(итог.стадия)}</p>
+              {!н?.повтор && <p className="fend-note">{ТБ.доходОчков(множительЗаСтадии(итог.стадия))}</p>}
               <Трофеи список={список} />
               {жетонОшибка && <p className="mt-2 text-center text-[11px] text-orange-300">{ТБ.жетонНеВыдан(жетонОшибка)}</p>}
               <button className="fight-end fend-btn" onClick={() => { setБой(null); setИтог(null); }}>{ТБ.кЛавке}</button>
@@ -966,6 +967,7 @@ export default function MerchantFight() {
               {н.жетон && !путьПройден(с) && <span className="block text-red-200"><Эм размер={13}>{ТБ.жетон[н.жетон]}</Эм></span>}
             </div>
             <div className="mt-0.5 text-[11px] text-white/45">{ТБ.лучшая(с.best)}</div>
+            {с.best > 0 && <div className="text-[11px] font-bold text-orange-200">{ТБ.доходОчков(множительЗаСтадии(с.best))}</div>}
           </div>
         </button>
 
@@ -1098,6 +1100,7 @@ export default function MerchantFight() {
             <button className="fpopup-x" onClick={() => setОкно(null)} aria-label={Т.общее.закрыть}>✕</button>
             <div className="text-xl font-black">{Н2.заголовок}</div>
             <p className="mt-1 text-[12px] text-white/60">{Н2.текст}</p>
+            <p className="mt-1 text-[12px] font-bold text-orange-200">{Н2.доход(Math.round(ПРОКЛЯТЫЕ.ростОчковЗаСтадию * 100))}</p>
             {(с.s > 1 || с.k.length > 0) && (
               <button className="fpopup-reset fpopup-reset-top" onClick={() => setОкно("заново")}><ИконкаБоя вид="путь" размер={16} /> {Н2.заново}</button>
             )}
