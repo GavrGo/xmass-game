@@ -2,12 +2,12 @@
 import Эм from "./Emoji";
 import type { CSSProperties } from "react";
 import { Т } from "../texts";
-import { категорияИгры } from "../lib/curses";
+import { категорияИгры, множительФишек } from "../lib/curses";
 import { useUser } from "../store/UserContext";
 import { useИвенты } from "../lib/events";
-import { бонусБоя, осталосьБонусаБоя } from "../lib/fight";
+import { бонусБоя, временныйБонусБоя, бонусНавсегда, осталосьБонусаБоя } from "../lib/fight";
 
-/** Плашка «⚔️ +25%» на карточке игры и в меню: бонус за 5-ю стадию боя с торговцем, пока он действует. */
+/** Плашка «⚔️ +N%» на карточке игры и в меню: бонус боя с торговцем — за каждую 5-ю стадию на время и навсегда за весь путь. */
 export function ПлашкаБоя({ className = "", style }: { className?: string; style?: CSSProperties }) {
   const { user } = useUser();
   useИвенты(1000); // время бонуса кончается налету
@@ -15,13 +15,15 @@ export function ПлашкаБоя({ className = "", style }: { className?: stri
   if (п <= 0) return null;
   return <span className={`fight-plate ${className}`} style={style}><Эм размер={13}>{Т.бой.плашка(п)}</Эм></span>;
 }
-/** Строка в окне мастерства: «Победа над торговцем: +25% к фишкам, ещё 1 ч 20 мин». */
+/** Строки в окне мастерства: «Победа над торговцем: +30% к фишкам, ещё 1 ч 20 мин» и «Путь торговца пройден: +50% навсегда». */
 export function СтрокаБоя({ className = "" }: { className?: string }) {
   const { user } = useUser();
   useИвенты(1000);
-  const п = Math.round(бонусБоя(user) * 100);
-  if (п <= 0) return null;
-  return <p className={`fight-line ${className}`}><Эм размер={14}>{Т.бой.строкаМастерства(п, Math.ceil(осталосьБонусаБоя(user) / 60_000))}</Эм></p>;
+  const п = Math.round(временныйБонусБоя(user) * 100), н = Math.round(бонусНавсегда(user) * 100);
+  return <>
+    {п > 0 && <p className={`fight-line ${className}`}><Эм размер={14}>{Т.бой.строкаМастерства(п, Math.ceil(осталосьБонусаБоя(user) / 60_000))}</Эм></p>}
+    {н > 0 && <p className={`fight-line ${className}`}><Эм размер={14}>{Т.бой.строкаНавсегда(н)}</Эм></p>}
+  </>;
 }
 
 /** Плашка в меню проклятой игры (проп `сверху` у GameMenu). */
@@ -31,6 +33,7 @@ export function ПлашкаПроклятья({ игра }: { игра: string 
     <div className="cursed-menu-tag mt-3">
       <b><Эм>{Т.проклятые.вМеню}</Эм></b>
       <span><Эм размер={14}>{Т.проклятые.вМенюПодсказка(игра, к.значок, к.название)}</Эм></span>
+      <span className="cursed-menu-chips">{Т.проклятые.фишкиМножитель(множительФишек(игра, true))}</span>
       <span className="cursed-menu-noskills">{Т.проклятые.безНавыков}</span>
     </div>
   );

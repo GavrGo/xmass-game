@@ -1278,6 +1278,7 @@ html, body { overflow-x: hidden; }
   background: linear-gradient(180deg, rgba(110,12,8,.92), rgba(40,4,4,.92)); border: 1px solid rgba(255,90,50,.45); box-shadow: 0 0 24px rgba(255,40,20,.4); color: #ffe0d4; }
 .cursed-menu-tag b { display: block; font-size: 14px; font-weight: 900; }
 .cursed-menu-tag span { display: block; margin-top: 2px; font-size: 11px; color: rgba(255,210,195,.75); }
+.cursed-menu-tag .cursed-menu-chips { margin-top: 4px; font-weight: 800; color: #ffd27a; }
 .cursed-menu-tag .cursed-menu-noskills { margin-top: 4px; font-weight: 800; color: #ff9c86; }
 .cursed-result { margin-top: 10px; padding: 8px 12px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px;
   background: rgba(70,6,6,.6); border: 1px solid rgba(255,80,40,.35); color: #ffd7c8; }
@@ -1826,6 +1827,13 @@ html, body { overflow-x: hidden; }
 .ftrophy-ico { display: grid; place-items: center; width: 60%; height: 60%; color: var(--c); filter: drop-shadow(0 0 10px var(--c)); }
 .ftrophy-num { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; white-space: nowrap;
   font-size: 13px; font-weight: 900; color: #fff; background: rgba(0,0,0,.7); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 10px color-mix(in srgb, var(--c) 50%, transparent); }
+/* процент на золотой табличке бонуса (арт пустой, число растёт со стадией) — в том же ракурсе, что и табличка */
+.ftrophy-plate { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%) perspective(260px) rotateY(16deg) rotate(-5deg); font-size: 18px; font-weight: 900; line-height: 1; letter-spacing: -.02em; white-space: nowrap;
+  color: #ffdf7a; text-shadow: 0 1px 0 #d8951a, 1px 2px 0 #a8660a, 1px 3px 0 #7a4504, 0 4px 5px rgba(60,30,0,.6); }
+.ftrophy-plate.long { font-size: 15.5px; }
+.ftrophy-ico:has(.ftrophy-cats) { width: 92%; }
+.ftrophy-cats { display: flex; align-items: center; justify-content: center; gap: 3px; width: 100%; height: 100%; }
+.ftrophy-cats i { width: 34%; aspect-ratio: 1; color: var(--c); filter: drop-shadow(0 0 6px var(--c)); }
 .ftrophy-name { display: block; margin-top: 6px; font-size: 11.5px; font-weight: 900; line-height: 1.1; color: #fff; }
 .ftrophy-sub { display: block; margin-top: 2px; font-size: 9.5px; font-weight: 700; line-height: 1.15; color: rgba(255,255,255,.55); }
 .ftrophy-price { display: block; margin-top: 4px; font-size: 13px; font-weight: 900; color: var(--c); }

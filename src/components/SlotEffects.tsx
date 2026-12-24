@@ -3,6 +3,7 @@ import { Картинка } from "./Icon";
 import { путьКартинкиСимвола } from "../config";
 
 // Падающие эмодзи по всему экрану (конфетти): сердечки, монетки, билетики, подарки.
+// Слой 48 — выше всего автомата (шкала престижа, кнопка Spin), но под верхней панелью (TopBar, 49) и нижним меню (50).
 export function Конфетти({ эмодзи, id }: { эмодзи: string; id: string }) {
   const частицы = useMemo(
     () =>
@@ -16,7 +17,7 @@ export function Конфетти({ эмодзи, id }: { эмодзи: string; i
     []
   );
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+    <div className="pointer-events-none fixed inset-0 z-[48] overflow-hidden">
       {частицы.map((ч, i) => (
         <span
           key={i}
