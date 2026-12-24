@@ -550,7 +550,7 @@ html, body { overflow-x: hidden; }
 .event-bar { position: relative; z-index: 31; display: flex; align-items: center; gap: 8px; width: calc(100% - 32px); margin: 0 16px 8px; padding: 7px 12px; border-radius: 14px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); overflow: hidden; -webkit-tap-highlight-color: transparent; }
 .event-bar-icon { font-size: 16px; line-height: 1; }
 .event-bar-golden-slot { background: linear-gradient(90deg, rgba(120,80,0,.55), rgba(60,40,0,.5)); border-color: rgba(255,213,74,.55); color: #FFE9A8; box-shadow: 0 0 14px rgba(255,190,40,.25); }
-.event-bar-fair { background: linear-gradient(90deg, rgba(20,90,50,.55), rgba(110,20,20,.5)); border-color: rgba(124,255,178,.45); color: #D9FFE8; }
+.event-bar-fair { background: linear-gradient(90deg, #07392f, #0f5a48 55%, #07392f); border-color: rgba(255,206,110,.55); color: #EAFFF3; }
 .event-bar-angry-merchant, .event-bar-bounty { background: linear-gradient(90deg, rgba(110,10,10,.6), rgba(40,0,0,.55)); border-color: rgba(255,74,58,.55); color: #FFD0C8; }
 .event-bar-live::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.22) 50%, transparent 70%); transform: translateX(-100%); animation: event-bar-sweep 3.2s ease-in-out infinite; pointer-events: none; }
 @keyframes event-bar-sweep { 0%, 55% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
@@ -625,11 +625,11 @@ html, body { overflow-x: hidden; }
 @keyframes event-fade { from { opacity: 0; } }
 .event-modal { border-radius: 24px; background: #17120f; border: 1px solid rgba(255,213,74,.45); box-shadow: 0 0 40px rgba(255,190,40,.25), 0 20px 50px rgba(0,0,0,.6); animation: event-pop .5s cubic-bezier(.2,1.4,.4,1) both; }
 .event-modal-enemy { border-color: rgba(255,74,58,.55); box-shadow: 0 0 40px rgba(255,40,20,.3), 0 20px 50px rgba(0,0,0,.6); }
-.event-modal-fair { border-color: rgba(124,255,178,.45); box-shadow: 0 0 40px rgba(124,255,178,.2), 0 20px 50px rgba(0,0,0,.6); }
+.event-modal-fair { background: #0a1c17; border-color: rgba(124,255,178,.45); box-shadow: 0 0 40px rgba(124,255,178,.2), 0 20px 50px rgba(0,0,0,.6); }
 @keyframes event-pop { 0% { opacity: 0; transform: scale(.6) translateY(30px); } 100% { opacity: 1; transform: none; } }
 .event-banner { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: radial-gradient(circle at 50% 60%, #6b4a00 0%, #2a1a00 55%, #120c06 100%); }
 .event-banner-angry-merchant, .event-banner-bounty { background: radial-gradient(circle at 50% 60%, #6b0a00 0%, #2a0000 55%, #0c0404 100%); }
-.event-banner-fair { background: radial-gradient(circle at 50% 60%, #0f5a32 0%, #3a0a0a 60%, #0a0606 100%); }
+.event-banner-fair { background: linear-gradient(180deg, #04211f 0%, #07392f 55%, #0c5042 100%); }
 .event-banner-rays { position: absolute; left: 50%; top: 60%; width: 260%; aspect-ratio: 1; transform: translate(-50%, -50%); background: repeating-conic-gradient(from 0deg, rgba(255,220,120,.16) 0deg 8deg, transparent 8deg 22deg); animation: event-rays 18s linear infinite; }
 .event-banner-angry-merchant .event-banner-rays, .event-banner-bounty .event-banner-rays { background: repeating-conic-gradient(from 0deg, rgba(255,60,40,.16) 0deg 8deg, transparent 8deg 22deg); }
 @keyframes event-rays { to { transform: translate(-50%, -50%) rotate(360deg); } }
@@ -674,7 +674,7 @@ html, body { overflow-x: hidden; }
 .fair-lamp { width: 4px; height: 4px; border-radius: 50%; background: var(--l); box-shadow: 0 0 5px 1px var(--l); animation: fair-lamp 1.8s ease-in-out infinite; }
 .fair-lamp-0 { --l: #ff5a4a; } .fair-lamp-1 { --l: #ffd54a; animation-delay: -.45s; } .fair-lamp-2 { --l: #5affa0; animation-delay: -.9s; } .fair-lamp-3 { --l: #6ab8ff; animation-delay: -1.35s; }
 @keyframes fair-lamp { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .fair-lamp { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fair-lamp, .fair-halo, .fair-rays, .fair-bokeh { animation: none !important; } .fair-flake { display: none; } }
 @keyframes event-dust { 0% { opacity: 0; transform: translate(0, 0); } 10% { opacity: .9; } 90% { opacity: .7; } 100% { opacity: 0; transform: translate(var(--sway), 105vh); } }
 /* Злые ивенты: пылинки летят вверх, как угли */
 .event-atmo-angry-merchant .event-dust, .event-atmo-bounty .event-dust { top: auto; bottom: -10px; animation-name: event-ember; }
@@ -773,6 +773,19 @@ html, body { overflow-x: hidden; }
 /* Арт события с прозрачным фоном (art-<id>.webp) — поверх анимированного фона, встаёт снизу */
 .event-banner-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; animation: event-art-in .8s cubic-bezier(.2,1,.3,1) both, event-art-breathe 4s ease-in-out .8s infinite; }
 .event-banner-tax .event-banner-art { filter: drop-shadow(0 0 18px rgba(90,180,255,.45)); }
+/* Баннер Ярмарки: зимний вечер в одной гамме — хвойный фон, тёплый золотой свет за ёлкой, сугробы внизу переходят в цвет окна */
+.event-banner-fair .event-banner-art { top: 3%; height: 94%; }
+.event-banner-fair .event-banner-fade { display: none; }
+.fair-halo { position: absolute; inset: 0; mix-blend-mode: screen; background: radial-gradient(ellipse 50% 72% at 50% 50%, #ffc65c 0%, #c07a26 34%, #4a2a0c 70%, #000 100%); animation: fair-halo 4.5s ease-in-out infinite; }
+@keyframes fair-halo { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+.fair-rays { position: absolute; left: 50%; top: 52%; width: 150%; aspect-ratio: 1; transform: translate(-50%, -50%); mix-blend-mode: screen; background: repeating-conic-gradient(from 0deg, transparent 0deg, rgba(255,196,96,.34) 9deg, transparent 18deg, transparent 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 62%); mask-image: radial-gradient(circle, #000 12%, transparent 62%); animation: event-rays 60s linear infinite; }
+.fair-bokeh { position: absolute; border-radius: 50%; margin: -8px; mix-blend-mode: screen; background: radial-gradient(circle, rgba(255,184,84,.5) 0%, rgba(255,190,96,.42) 60%, rgba(255,190,96,0) 71%); animation: fair-bokeh 5s ease-in-out infinite; }
+@keyframes fair-bokeh { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+.fair-snowdrift { position: absolute; left: 0; bottom: -1px; width: 100%; height: 22%; }
+.fair-shadow { position: absolute; left: 23%; right: 23%; bottom: 3%; height: 11%; border-radius: 50%; background: radial-gradient(closest-side, rgba(3,34,28,.75), rgba(3,34,28,0)); }
+.fair-flake { position: absolute; top: -6px; border-radius: 50%; background: #fff; opacity: 0; animation: fair-flake linear infinite; }
+@keyframes fair-flake { 0% { opacity: 0; transform: translate(0, 0); } 8% { opacity: var(--o); } 82% { opacity: var(--o); } 100% { opacity: 0; transform: translate(var(--sway), 250px); } }
 .event-banner-angry-merchant .event-banner-art { filter: drop-shadow(0 0 22px rgba(255,50,30,.5)); }
 @keyframes event-art-in { from { opacity: 0; transform: translateY(10%) scale(.94); } }
 @keyframes event-art-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
@@ -1847,3 +1860,28 @@ button.ftrophy:disabled { filter: grayscale(.7) brightness(.7); }
 
 /* плашки бонусов в меню игры (GameMenu): нет бонусов — ряда нет, блок рекорда не съезжает */
 .bonus-plates:empty { display: none; }
+
+/* Ярмарка: красный свет кнопки Spin (SnowSlot.tsx) — лучи чуть дышат и покачиваются */
+.spin-light { transform-origin: 50% 85%; animation: spin-light 5.2s ease-in-out infinite alternate; }
+@keyframes spin-light { 0% { opacity: 0.74; transform: skewX(-1.6deg); } 45% { opacity: 1; } 70% { opacity: 0.86; } 100% { opacity: 1; transform: skewX(1.6deg); } }
+@media (prefers-reduced-motion: reduce) { .spin-light { animation: none; } }
+
+/* Последние сутки перед финалом: золотая плашка с отсчётом (FinalBar.tsx) */
+.final-bar { position: relative; z-index: 31; display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 0 16px 8px; padding: 7px 8px 7px 10px; border-radius: 16px; overflow: hidden; color: #3a2200; -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(180deg, #FFF3BF 0%, #FFD95E 38%, #F0A91C 72%, #FFCB45 100%); border: 1px solid #FFF1B8;
+  box-shadow: 0 0 22px rgba(255,190,50,.45), 0 3px 0 #9a6400, inset 0 1px 0 rgba(255,255,255,.8), inset 0 -8px 14px rgba(150,80,0,.25); }
+.final-bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 32%, rgba(255,255,255,.75) 50%, transparent 68%); transform: translateX(-100%); animation: event-bar-sweep 3.6s ease-in-out infinite; pointer-events: none; }
+.final-bar-cup { flex: none; line-height: 0; filter: drop-shadow(0 2px 3px rgba(110,60,0,.55)); }
+.final-bar-title { display: block; font-size: 16px; font-weight: 900; line-height: 1.15; white-space: nowrap; text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+.final-bar-sub { display: block; overflow: hidden; font-size: 11px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; color: #6b4300; }
+.final-bar-time { display: flex; flex: none; align-items: center; gap: 3px; }
+.final-bar-time > span > i { font-style: normal; font-weight: 900; color: #6b4300; }
+.final-bar-time b { min-width: 34px; padding: 5px 0; border-radius: 9px; overflow: hidden; text-align: center; font-size: 18px; font-weight: 900; line-height: 1.1; color: #FFDF7E; background: linear-gradient(180deg, #2a1703, #4a2b06 49%, #331c03 51%, #1f1002); box-shadow: inset 0 1px 3px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.55); }
+.final-bar-time b > span { display: block; animation: final-tick .28s ease-out; }
+@keyframes final-tick { from { transform: translateY(-45%); opacity: 0; } }
+.final-bar-spark { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px rgba(255,255,255,.85); pointer-events: none; animation: final-spark 3.4s ease-in-out infinite; }
+@keyframes final-spark { 0%, 70%, 100% { opacity: 0; transform: scale(.3); } 85% { opacity: 1; transform: scale(1); } }
+.final-bar-last { animation: final-last 1s ease-in-out infinite; }
+@keyframes final-last { 0%, 100% { transform: none; } 50% { transform: scale(1.012); filter: brightness(1.07); } }
+@media (max-width: 350px) { .final-bar-sub { display: none; } }
+@media (prefers-reduced-motion: reduce) { .final-bar, .final-bar::after, .final-bar-spark, .final-bar-time b > span { animation: none; } }

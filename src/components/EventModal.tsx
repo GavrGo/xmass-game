@@ -10,7 +10,7 @@ import { АССЕТЫ, ИВЕНТЫ } from "../config";
 import { отданоТорговцу, набегСнят, усилениеНабега, пощажён } from "../lib/merchant";
 import { поСиле } from "../lib/economy";
 import { useКазна, ставкаНалога } from "../lib/treasury";
-import { БонусыЯрмарки } from "./Fair";
+import { БонусыЯрмарки, СнегЯрмарки, ФонЯрмарки } from "./Fair";
 import { useNavigate } from "react-router-dom";
 import { Т } from "../texts";
 import { времяДо } from "./EventBar";
@@ -50,7 +50,7 @@ function Баннер({ ивент }: { ивент: Ивент }) {
         <img src={"/" + путь} alt="" className="h-full w-full object-cover" draggable={false} />
       ) : (
         <>
-          <div className="event-banner-rays" />
+          {ивент.id === "fair" ? <ФонЯрмарки /> : <div className="event-banner-rays" />}
           {естьАрт ? (
             <img src={"/" + арт} alt="" className="event-banner-art" draggable={false} />
           ) : ивент.id === "treasury" ? (
@@ -62,6 +62,7 @@ function Баннер({ ивент }: { ивент: Ивент }) {
           )}
         </>
       )}
+      {ивент.id === "fair" && !есть && <СнегЯрмарки />}
       {ивент.враг && <div className="event-banner-glitch" />}
       <div className="event-banner-fade" />
     </div>
@@ -205,14 +206,14 @@ export default function ОкноИвента({ ивент, итог, onЗакр�
 }
 
 /** Атмосфера идущего ивента поверх всех экранов: частицы в цвет ивента (не мешают нажатиям). */
-export function АтмосфераИвента({ id }: { id: IdИвента }) {
+export function АтмосфераИвента({ id, безЧастиц = false }: { id: IdИвента; безЧастиц?: boolean }) {
   const частицы = useMemo(() => Array.from({ length: 18 }, () => ({
     left: Math.random() * 100, size: 2 + Math.random() * 3, dur: 7 + Math.random() * 7, delay: -Math.random() * 14, sway: (Math.random() * 2 - 1) * 30,
   })), []);
   return (
     <div className={`event-atmo event-atmo-${id} pointer-events-none fixed inset-0 z-[30] overflow-hidden`}>
       <div className="event-atmo-glow" />
-      {частицы.map((ч, i) => (
+      {!безЧастиц && частицы.map((ч, i) => (
         <span key={i} className="event-dust" style={{ left: `${ч.left}%`, width: ч.size, height: ч.size, ["--dur" as any]: `${ч.dur}s`, ["--delay" as any]: `${ч.delay}s`, ["--sway" as any]: `${ч.sway}px` }} />
       ))}
     </div>

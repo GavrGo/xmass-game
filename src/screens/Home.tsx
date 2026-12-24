@@ -26,9 +26,10 @@ import { стат } from "../lib/stats";
 import { useIncomingDuels } from "../lib/useIncomingDuels";
 import { журнал } from "../lib/activity";
 import { ключБлока, ключФриспинов, ключОпытаСлота, ключБустов } from "../lib/slotStorage";
-import { useИвенты, множительСлота, добавитьВыгоду, престижОткрыт } from "../lib/events";
+import { useИвенты, множительСлота, добавитьВыгоду, престижОткрыт, зимнийСлот } from "../lib/events";
 import { послеДолга, добавитьПрогресс } from "../lib/merchant";
 import { ЗолотоеЧисло, ЗолотойВзрыв } from "../components/GoldenSlot";
+import СнежныйСлот, { слоиКнопки, Изморозь, type ХолстыКнопки } from "../components/SnowSlot";
 
 type Эффект = { вид: "конфетти"; эмодзи: string; id: string } | { вид: "взрыв" } | null;
 
@@ -160,6 +161,10 @@ export default function Home() {
   // Золотой слот (ивент): золотое оформление, +50% к выплатам, золотые взрывы на выигрыше
   const ивенты = useИвенты();
   const золотой = ивенты.текущий?.id === "golden-slot";
+  // Зимний слот: снег, изморозь на стекле и гирлянда — с начала Рождественской ярмарки и навсегда
+  const зима = зимнийСлот();
+  const снег = useRef<{ сдуть: () => void }>(null);
+  const холстыКнопки = useRef<ХолстыКнопки>({});
   // Золотые картинки грузим заранее (пока идёт таймер), чтобы при старте ивента ничего не мигало
   const скороЗолото = золотой || ивенты.следующий?.id === "golden-slot";
   useEffect(() => {
@@ -660,7 +665,8 @@ export default function Home() {
       )}
 
       {/* ================= АВТОМАТ ================= */}
-      <div ref={обёртка} className="relative mx-auto max-w-[520px] select-none overflow-hidden" style={{ marginTop: -S(30) }}>
+      <div className="relative mx-auto max-w-[520px]" style={{ marginTop: -S(30) }}>
+      <div ref={обёртка} className="relative select-none overflow-hidden">
         {/* Экран автомата (фон) */}
         <div style={{ position: "absolute", left: X(A.экран.x), top: Y(A.экран.y), width: S(A.экран.w), height: S(A.экран.h), zIndex: 5 }}>
           <Картинка путь={ПУТЬ + АССЕТЫ.ui.экранАвтомата} fallback={<div className="h-full w-full rounded-2xl bg-black" />} className="h-full w-full" />
@@ -700,6 +706,13 @@ export default function Home() {
         <div style={{ position: "absolute", left: X(A.экран.x), top: Y(A.экран.y), width: S(472), height: S(A.экран.h), zIndex: 30, pointerEvents: "none" }}>
           <Картинка путь={ПУТЬ + АССЕТЫ.ui.бликЭкрана} fallback={null} className="h-full w-full" />
         </div>
+
+        {/* Ярмарка: изморозь по краям стекла */}
+        {зима && (
+          <div className="pointer-events-none" style={{ position: "absolute", left: X(A.экран.x), top: Y(A.экран.y), width: S(A.экран.w), height: S(A.экран.h), zIndex: 31 }}>
+            <Изморозь e={e} />
+          </div>
+        )}
 
         {/* Тёмная нижняя часть: плавный градиент под экраном и сплошной фон ниже */}
         {градиентЕсть ? (
@@ -810,8 +823,8 @@ export default function Home() {
         </div>
 
         {/* Кнопка Spin */}
-        <div style={{ position: "absolute", left: X(A.кнопка.x), top: Y(A.кнопка.y), zIndex: 40 }}>
-          <КнопкаСпин e={e} золото={золотой} подпись={подписьКнопки} приглушена={!можноКрутить && !идёт} залипла={автоспин} onНажатие={нажатиеКнопки} />
+        <div style={{ position: "absolute", left: X(A.кнопка.x), top: Y(A.кнопка.y), zIndex: 40 }} onPointerDown={() => снег.current?.сдуть()}>
+          <КнопкаСпин e={e} золото={золотой} снег={зима ? слоиКнопки(e, холстыКнопки) : undefined} подпись={подписьКнопки} приглушена={!можноКрутить && !идёт} залипла={автоспин} onНажатие={нажатиеКнопки} />
         </div>
         <div style={{ position: "absolute", left: X(A.автоКнопка.x), top: Y(A.автоКнопка.y), zIndex: 40 }}>
           <КнопкаАвто e={e} золото={золотой} вкл={автоВкл} onНажатие={переключитьАвто} />
@@ -899,6 +912,9 @@ export default function Home() {
             </div>
           </details>
         </div>
+      </div>
+      {/* Зимний слот: летящий и лежащий снег, гирлянда (после кнопки: ему нужен её холст) */}
+      {зима && <СнежныйСлот ref={снег} e={e} ширина={ширина} крутится={идёт} авто={автоспин} пауза={колесоОткрыто || (!!бусты.выбор && выборВидим && !идёт)} холстыКнопки={холстыКнопки} />}
       </div>
     </div>
   );

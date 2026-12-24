@@ -13,7 +13,7 @@ import { Т } from "../texts";
 import DuelModal from "../components/DuelModal";
 import type { РежимДуэли } from "../components/DuelModal";
 import { моиДуэли, обработатьПросроченные } from "../api/duels";
-import { отсортироватьЛидерборд, местаЛидерборда } from "../lib/leaderboard";
+import { местаЛидерборда } from "../lib/leaderboard";
 import ЗначокУчастника from "../components/VerifiedBadge";
 import type { Дуэль } from "../api/duels";
 
@@ -72,8 +72,8 @@ export default function Leaderboard() {
 
   const загрузить = async () => {
     try {
-      // Порядок: сначала участники со значком, потом все остальные (см. src/lib/leaderboard.ts)
-      setСтроки(отсортироватьЛидерборд(await getLeaderboard(ЛИДЕРБОРД.сколькоПоказывать)));
+      // Порядок: 1–3 места — участники со значком, с 4-го — все вперемешку (см. src/lib/leaderboard.ts)
+      setСтроки(await getLeaderboard(ЛИДЕРБОРД.сколькоПоказывать));
       setОшибка("");
     } catch (e: any) {
       setОшибка(Т.лидерборд.ошибкаЗагрузки(e.message ?? ""));
@@ -105,6 +105,9 @@ export default function Leaderboard() {
   if (!user) return null;
 
   const места = местаЛидерборда(строки);
+  // Я в списке — место из него, чтобы карточка и строка не расходились; ниже списка — посчитанное базой
+  const мояСтрока = строки.findIndex((с) => с.telegram_id === telegramId);
+  const место = мояСтрока >= 0 ? места[мояСтрока] : моёМесто;
 
   return (
     <div className="px-4">
@@ -160,7 +163,7 @@ export default function Leaderboard() {
         </div>
         <div className="mt-1 flex items-center gap-3 text-sm text-muted">
           <span>{Т.лидерборд.вашеМесто}:</span>
-          <b className="text-brand-yellow">{моёМесто ? `#${моёМесто}` : "…"}</b>
+          <b className="text-brand-yellow">{место ? `#${место}` : "…"}</b>
           <span className="flex items-center gap-1 font-bold text-white"><Иконка имя="хэпэшки" размер={16} />{коротко(user.hearts)}</span>
         </div>
       </div>

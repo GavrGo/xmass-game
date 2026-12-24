@@ -3,6 +3,7 @@
 import { supabase } from "../lib/supabase";
 import { СТАРТ, ОБМЕН } from "../config";
 import type { User } from "../types";
+import { отсортироватьЛидерборд, местоПоСчёту } from "../lib/leaderboard";
 
 // ---------- Боты (миграция 029): не в рекордах, лидерборде и статистике ----------
 let колонкаБотов: Promise<boolean> | null = null;
@@ -116,59 +117,36 @@ export interface СтрокаЛидерборда {
   verified?: boolean; // участник со значком — только он может занимать 1–3 места
 }
 
-/** Топ игроков по хэпэшкам (при равенстве выше тот, кто зарегистрировался раньше). */
+/** Топ игроков по хэпэшкам, уже по правилам мест (src/lib/leaderboard.ts). При равенстве выше участник, потом — кто раньше зарегистрировался. */
 export async function getLeaderboard(limit: number): Promise<СтрокаЛидерборда[]> {
-  const колонки = "telegram_id, nickname, emoji, hearts, verified";
   const б = await ботыЕсть();
-  // Участники со значком берутся все — они и занимают призовые места 1–3
-  const участники = await (безБотов(supabase
-    .from("users")
-    .select(колонки), б))
-    .eq("verified", true)
-    .order("hearts", { ascending: false })
-    .order("created_at", { ascending: true });
-  if (участники.error) throw участники.error;
-  const есть = участники.data ?? [];
-  const остаток = Math.max(0, limit - есть.length);
-  if (остаток === 0) return есть as СтрокаЛидерборда[];
-  // Остальные — сколько осталось строк; выше 4-го места они не поднимутся
-  const остальные = await (безБотов(supabase
-    .from("users")
-    .select(колонки), б))
-    .eq("verified", false)
-    .order("hearts", { ascending: false })
-    .order("created_at", { ascending: true })
-    .limit(остаток);
-  if (остальные.error) throw остальные.error;
-  return [...есть, ...(остальные.data ?? [])] as СтрокаЛидерборда[];
+  const топ = async (участники: boolean) => {
+    const { data, error } = await (безБотов(supabase
+      .from("users")
+      .select("telegram_id, nickname, emoji, hearts, verified"), б))
+      .eq("verified", участники)
+      .order("hearts", { ascending: false })
+      .order("created_at", { ascending: true })
+      .limit(limit);
+    if (error) throw error;
+    return (data ?? []) as СтрокаЛидерборда[];
+  };
+  const [участники, остальные] = await Promise.all([топ(true), топ(false)]);
+  return отсортироватьЛидерборд([...участники, ...остальные]).slice(0, limit);
 }
 
-/** Место игрока: 1 + количество игроков, у которых хэпэшек строго больше. */
+/** Место игрока по правилам лидерборда — для тех, кого нет в показанном списке. */
 export async function getPlaceByHearts(hearts: number, verified?: boolean): Promise<number> {
   const б = await ботыЕсть();
-  const посчитать = async (фильтр: "verified" | "not_verified" | "any") => {
-    let q = безБотов(supabase.from("users").select("telegram_id", { count: "exact", head: true }), б);
-    if (фильтр === "verified") q = q.eq("verified", true);
-    if (фильтр === "not_verified") q = q.eq("verified", false);
-    const { count, error } = await q.gt("hearts", hearts);
+  const выше = async (участники: boolean) => {
+    const { count, error } = await (безБотов(supabase
+      .from("users").select("telegram_id", { count: "exact", head: true }), б))
+      .eq("verified", участники).gt("hearts", hearts);
     if (error) throw error;
     return count ?? 0;
   };
-
-  // Участник со значком: место среди участников
-  if (verified === true) return (await посчитать("verified")) + 1;
-
-  // Без значка: выше 4-го места не поднимается — перед ним все участники
-  if (verified === false) {
-    const { count, error } = await (безБотов(supabase
-      .from("users").select("telegram_id", { count: "exact", head: true }), б)).eq("verified", true);
-    if (error) throw error;
-    const старт = Math.max(4, (count ?? 0) + 1);
-    return старт + (await посчитать("not_verified"));
-  }
-
-  // Значок неизвестен — старый расчёт
-  return (await посчитать("any")) + 1;
+  const [участников, остальных] = await Promise.all([выше(true), выше(false)]);
+  return местоПоСчёту(verified === true, участников, остальных);
 }
 
 // ---------- Пятнашки ----------

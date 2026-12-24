@@ -70,7 +70,7 @@ export default function Layout() {
       <BottomNav />
       <ДуэльнаяПлашка />
       <RecordToast />
-      {текущий && <АтмосфераИвента key={текущий.id} id={текущий.id} />}
+      {текущий && <АтмосфераИвента key={текущий.id} id={текущий.id} безЧастиц={текущий.id === "fair" && pathname === "/"} />}
       {вспышкаНабега > 0 && <div key={вспышкаНабега} className="raid-flash pointer-events-none fixed inset-0 z-[94]" />}
       {окно && <ОкноИвента key={окно.ивент.id + String(окно.итог)} ивент={окно.ивент} итог={окно.итог} onЗакрыть={закрытьОкно} />}
     </div>

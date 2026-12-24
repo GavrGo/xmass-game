@@ -5,14 +5,17 @@ import { Картинка } from "./Icon";
 import { естьФайл, useАссеты, картинкаUI } from "../lib/assets";
 import { звук } from "../lib/sound";
 
+/** Слои Ярмарки (холсты из SnowSlot.tsx): снег на красной части, на ободке сзади и спереди, красный свет и лучи. */
+export type СнегКнопки = { кнопка: ReactNode; ободокСзади: ReactNode; ободок: ReactNode; свет: ReactNode };
+
 // Кнопка Spin из трёх частей (по макету):
 //   1) задняя металлическая рамка (стоит на месте),
 //   2) красная часть (двигается: резко вжимается вниз и плавно возвращается),
 //   3) передняя металлическая рамка (стоит на месте, поверх красной — красная «заезжает» под неё).
 // e — масштаб: сколько пикселей экрана в одной единице рисунка.
 export default function КнопкаСпин({
-  e, подпись, приглушена, залипла = false, золото = false, onНажатие, onДолгоеНажатие,
-}: { e: number; подпись: ReactNode; приглушена: boolean; залипла?: boolean; золото?: boolean; onНажатие: () => void; onДолгоеНажатие?: () => void }) {
+  e, подпись, приглушена, залипла = false, золото = false, снег, onНажатие, onДолгоеНажатие,
+}: { e: number; подпись: ReactNode; приглушена: boolean; залипла?: boolean; золото?: boolean; снег?: СнегКнопки; onНажатие: () => void; onДолгоеНажатие?: () => void }) {
   useАссеты();
   const К = АВТОМАТ.кнопка;
   const есть_выкл = естьФайл(АССЕТЫ.папки.ui + АССЕТЫ.ui.кнопкаКраснаяВыкл) === true;
@@ -51,6 +54,15 @@ export default function КнопкаСпин({
     position: "absolute" as const, left: р.x * e, top: р.y * e, width: р.w * e, height: р.h * e,
   });
 
+  // красная часть и её свет ездят вместе: вниз — резкий разгон (ease-in), вверх — быстрый старт и плавное замедление (ease-out)
+  const внизу = нажата || залипла;
+  const ход = {
+    transform: внизу ? `translateY(${СЛОТ.кнопка.глубинаНажатия * e}px)` : "translateY(0)",
+    transition: внизу
+      ? `transform ${СЛОТ.кнопка.нажатиеМс}ms cubic-bezier(0.5, 0, 1, 0.6)`
+      : `transform ${СЛОТ.кнопка.отпусканиеМс}ms cubic-bezier(0.1, 0.9, 0.2, 1)`,
+  };
+
   return (
     <button
       type="button"
@@ -67,17 +79,14 @@ export default function КнопкаСпин({
         <Картинка путь={основание.путь} fallback={<div className="h-full w-full rounded-3xl bg-slate-600" />} className={`h-full w-full ${тон(основание)}`} />
       </div>
 
+      {снег && <div className="pointer-events-none absolute left-0 top-0" style={{ zIndex: 1 }}>{снег.ободокСзади}</div>}
+
       {/* 2. Красная часть: двигается вниз под переднюю рамку */}
       <div
         style={{
           ...место(К.красная),
           zIndex: 2,
-          transform: (нажата || залипла) ? `translateY(${СЛОТ.кнопка.глубинаНажатия * e}px)` : "translateY(0)",
-          // вниз — резкий разгон (ease-in), вверх — быстрый старт и плавное замедление (ease-out)
-          transition: (нажата || залипла)
-            ? `transform ${СЛОТ.кнопка.нажатиеМс}ms cubic-bezier(0.5, 0, 1, 0.6)`
-            : `transform ${СЛОТ.кнопка.отпусканиеМс}ms cubic-bezier(0.1, 0.9, 0.2, 1)`,
-          transitionProperty: "transform, filter",
+          ...ход,
           filter: приглушена && !есть_выкл ? `saturate(${СЛОТ.кнопка.насыщенностьБезБилетов})` : undefined,
           willChange: "transform",
         }}
@@ -105,12 +114,21 @@ export default function КнопкаСпин({
         >
           {подпись}
         </div>
+        {/* Снег Ярмарки: лежит на красной части и вжимается вместе с ней */}
+        {снег?.кнопка}
       </div>
 
       {/* 3. Передняя рамка */}
       <div style={{ ...место(К.рамка), zIndex: 3, pointerEvents: "none" }}>
         <Картинка путь={рамка.путь} fallback={null} className={`h-full w-full ${тон(рамка)}`} />
       </div>
+      {/* Снег Ярмарки на передней части ободка и свет кнопки: гаснет вместе с ней */}
+      {снег && <div className="pointer-events-none absolute left-0 top-0" style={{ zIndex: 4 }}>{снег.ободок}</div>}
+      {снег && (
+        <div className="pointer-events-none absolute" style={{ left: К.красная.x * e, top: К.красная.y * e, zIndex: 5, ...ход }}>
+          <div style={{ opacity: приглушена ? 0 : 1, transition: `opacity ${СЛОТ.кнопка.затуханиеМс}ms ease` }}>{снег.свет}</div>
+        </div>
+      )}
     </button>
   );
 }
