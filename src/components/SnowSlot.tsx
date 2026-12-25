@@ -277,6 +277,7 @@ const Снег = forwardRef<{ сдуть: () => void }, { e: number; ширин�
     const живой = useRef<HTMLCanvasElement>(null);
     const корпус = useRef<HTMLCanvasElement>(null);
     const сдуть = useRef<() => void>(() => {});
+    const продолжить = useRef<() => void>(() => {});
     const режим = useRef({ крутится, авто, пауза });
     режим.current = { крутится, авто, пауза };
     useImperativeHandle(ref, () => ({ сдуть: () => сдуть.current() }), []);
@@ -383,12 +384,14 @@ const Снег = forwardRef<{ сдуть: () => void }, { e: number; ширин�
           const dx = (x - cx) / 150, dy = (y - cy) / 90;
           искры.push({ x, y, vx: dx * сл(240, 620) + сл(-90, 90), vy: -сл(170, 640) + dy * 90, р: сл(6, 19), ж: 0, срок: сл(0.55, 1.15) });
         }
+        продолжить.current();
       };
 
       let raf = 0, прошлый = 0, корпусВ = 0, медленных = 0, время = 0;
       const кадр = (т: number) => {
+        // пауза (открыт выбор карты или колесо): кадры не идут совсем, пока не продолжить()
+        if (режим.current.пауза && !искры.length) { raf = 0; return; }
         raf = requestAnimationFrame(кадр);
-        if (режим.current.пауза && !искры.length) { прошлый = т; return; }
         const шаг = т - прошлый;
         if (!искры.length && шаг < 1000 / СНЕГ_СЛОТА.кадров - 4) return; // снегу хватает 30 кадров; вихрь рисуем каждый кадр
         прошлый = т;
@@ -440,9 +443,11 @@ const Снег = forwardRef<{ сдуть: () => void }, { e: number; ширин�
         ж.setTransform(e * dprЖ, 0, 0, e * dprЖ, -x0 * e * dprЖ, -верх * e * dprЖ); ж.globalAlpha = 0.6;
         лампы.forEach((л) => ж.drawImage(ц.свет[л.ц], л.x - 25, л.y - 15, 50, 50));
       } else raf = requestAnimationFrame(кадр);
-      return () => { cancelAnimationFrame(raf); сдуть.current = () => {}; };
+      продолжить.current = () => { if (!raf && !тихо) { прошлый = performance.now(); raf = requestAnimationFrame(кадр); } };
+      return () => { cancelAnimationFrame(raf); сдуть.current = () => {}; продолжить.current = () => {}; };
     }, [e, ширина]);
 
+    useEffect(() => { if (!пауза) продолжить.current(); }, [пауза]);
     // Спин сдувает снег с кнопки. Автоспин — один раз, когда кнопка вжалась: дальше она стоит зажатой, и снег копится снова
     useEffect(() => { if (крутится && !режим.current.авто) сдуть.current(); }, [крутится]);
     useEffect(() => { if (авто) сдуть.current(); }, [авто]);

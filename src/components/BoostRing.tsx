@@ -33,8 +33,8 @@ export default function BoostRing({
   }, [p, полное, d]);
 
   const шаг = 1 / делений;
-  return (
-    <svg width={ширина} height={высота} className={`pointer-events-none absolute left-0 top-0 overflow-visible ${полное ? "ring-full" : ""}`}>
+  const кольцо = (класс: string, копия = false) => (
+    <svg width={ширина} height={высота} className={`pointer-events-none absolute left-0 top-0 overflow-visible ${класс}`}>
       <defs>
         <linearGradient id="boost-ring-grad" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#ffe066" />
@@ -50,7 +50,7 @@ export default function BoostRing({
       <path d={d} fill="none" stroke="rgba(255,255,255,0.13)" strokeWidth={толщина} pathLength={1}
         strokeDasharray={`${шаг * 0.78} ${шаг * 0.22}`} strokeLinecap="butt" />
       {/* Заполненная часть */}
-      <path ref={ref} d={d} fill="none" stroke="url(#boost-ring-grad)" strokeWidth={толщина} pathLength={1}
+      <path ref={копия ? undefined : ref} d={d} fill="none" stroke="url(#boost-ring-grad)" strokeWidth={толщина} pathLength={1}
         strokeDasharray="1 1" strokeDashoffset={1 - p} strokeLinecap="round" filter="url(#boost-ring-glow)" opacity={p > 0 ? 1 : 0}
         style={{ transition: "stroke-dashoffset .55s cubic-bezier(.2,.8,.2,1)" }} />
       {/* Разрезы между делениями поверх заливки — кольцо выглядит «кусочками» */}
@@ -62,4 +62,6 @@ export default function BoostRing({
       )}
     </svg>
   );
+  // Заполнено — пульсирует: поверх обычного кольца проявляется копия с ярким свечением (меняется только прозрачность — так дёшево для телефона)
+  return <>{кольцо(полное ? "ring-base" : "")}{полное && кольцо("ring-full", true)}</>;
 }

@@ -3,6 +3,7 @@
 import { ИконкаЧерепа } from "./Skull";
 import { ЧЕРЕП, ЧЕРЕП_ДЫРЫ } from "../lib/skull";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import Водоворот from "./Swirl";
 import { Т } from "../texts";
 import { МАТЕРИАЛЫ, ОСОБЫЕ, вероятности, поворотГрани, type Материал } from "../game/dice";
 import { хаптик } from "../lib/haptic";
@@ -177,7 +178,7 @@ export function ВыборМатериала({ заголовок, текущи�
   };
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center px-4" onClick={(e) => { if (e.target === e.currentTarget && onОтмена) onОтмена(); }}>
-      <div className="boost-backdrop boost-fade-in overflow-hidden pointer-events-none"><div className={`boost-swirl ${спокойно ? "dice-calm-swirl" : "cursed"}`} /></div>
+      <div className="boost-backdrop boost-fade-in overflow-hidden pointer-events-none"><Водоворот вид={спокойно ? "calm" : "cursed"} /></div>
       {onОтмена && !уход && <button onClick={onОтмена} aria-label="Закрыть" className="dpick-close" style={{ top: getSafeTop() + 12 }}>✕</button>}
       <div className={`relative text-center transition-opacity ${уход ? "opacity-0" : ""}`}>
         <div className="dice-title">{заголовок}</div>

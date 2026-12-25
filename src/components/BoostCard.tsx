@@ -31,6 +31,17 @@ export function путьАртаКарты(id: ИдБуста): string | null {
   return null;
 }
 
+/** Заранее загрузить и распаковать арт карт, чтобы раздача не дёргалась. */
+export function подготовитьАрт(ids: ИдБуста[]) {
+  for (const id of ids) {
+    const путь = путьАртаКарты(id);
+    if (!путь) continue;
+    const img = new Image();
+    img.src = "/" + путь;
+    img.decode?.().catch(() => {});
+  }
+}
+
 const ИСКРЫ = [
   { x: 14, y: 18, d: 0 }, { x: 80, y: 12, d: 0.6 }, { x: 86, y: 62, d: 1.1 },
   { x: 10, y: 70, d: 0.3 }, { x: 52, y: 6, d: 1.4 }, { x: 60, y: 88, d: 0.9 },
@@ -111,6 +122,7 @@ export default function BoostCard({
       onPointerUp={сброс}
       onClick={onClick}
     >
+      <div className="bcard-in">
       {/* 1) Арт */}
       {естьАрт ? (
         <img src={"/" + арт} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
@@ -157,6 +169,7 @@ export default function BoostCard({
           ))}
         </>
       )}
+      </div>
     </div>
   );
 }

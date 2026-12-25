@@ -6,6 +6,7 @@ import type { CSSProperties } from "react";
 import { БУСТЫ, ИдБуста } from "../config";
 import { СостояниеБустов, чтоБудет, редкость, спиновОсталось, описание, перкиБустов } from "../game/boosts";
 import BoostCard, { ВИД_РЕДКОСТИ } from "./BoostCard";
+import Водоворот from "./Swirl";
 import { Т } from "../texts";
 import { звук } from "../lib/sound";
 import { хаптик, хаптикВыбор } from "../lib/haptic";
@@ -97,7 +98,7 @@ export default function BoostDraft({
   return (
     <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center px-4" style={{ touchAction: "manipulation" }}>
       <div className="boost-backdrop boost-fade-in overflow-hidden" style={{ opacity: фонГаснет ? 0 : 1, transition: "opacity .35s" }}>
-        <div className={`boost-swirl ${тёмный ? "cursed" : ""}`} />
+        <Водоворот вид={тёмный ? "cursed" : "draft"} />
       </div>
 
       <div className="relative flex w-full max-w-[520px] flex-col items-center">
