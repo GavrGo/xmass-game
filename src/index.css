@@ -422,7 +422,9 @@ html, body { overflow-x: hidden; }
 @keyframes bcard-aura-breathe { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
 /* Содержимое карты: обрезано по скруглению; тени и свечение — на самой .bcard, снаружи */
-.bcard-in { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; isolation: isolate; }
+.bcard-in { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; isolation: isolate; clip-path: inset(-.5px round calc(var(--w) * 0.075)); }
+/* На айфоне слой со смешиванием цветов и движущейся частью внутри вылезает за скругление родителя — каждый режем по углам сам */
+:is(.bcard-holo, .bcard-holo2, .bcard-foil, .bcard-shine, .bcard-scan, .bcard-aura) { border-radius: calc(var(--w) * 0.075); overflow: hidden; clip-path: inset(0 round calc(var(--w) * 0.075)); }
 
 /* Рамка и узор внутри карты */
 .bcard-frame { position: absolute; inset: calc(var(--w) * .045); border-radius: calc(var(--w) * .05); border: 1px solid rgba(255,255,255,.16); pointer-events: none; }
@@ -433,10 +435,9 @@ html, body { overflow-x: hidden; }
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
 
 /* Редкая: голографический перелив */
-.bcard-holo { position: absolute; inset: -40%; pointer-events: none; mix-blend-mode: color-dodge; opacity: .55;
-  transform: translate(calc(var(--mx, 0) * 18%), calc(var(--my, 0) * 18%)); }
+.bcard-holo { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: .55; }
 /* полоса перелива едет целиком; нарисована вдвое мельче и растянута — градиент гладкий, а памяти вчетверо меньше */
-.bcard-holo::before { content: ""; position: absolute; left: 0; top: 0; width: 182%; height: 50%; transform-origin: 0 0;
+.bcard-holo::before { content: ""; position: absolute; left: calc(-40% + var(--mx, 0) * 32.4%); top: calc(-40% + var(--my, 0) * 32.4%); width: 327.6%; height: 90%; transform-origin: 0 0;
   background: linear-gradient(115deg, transparent 25%, rgba(255,60,200,.7) 38%, rgba(60,255,250,.7) 47%, rgba(255,250,90,.65) 55%, rgba(80,150,255,.7) 64%, transparent 76%) 0 50% / 60.44% 220%;
   animation: holo-shift 3.4s linear infinite; }
 .bcard-holo2 { position: absolute; inset: 0; pointer-events: none; opacity: .35; mix-blend-mode: overlay;
@@ -527,7 +528,7 @@ html, body { overflow-x: hidden; }
 @keyframes swirl-rot { from { transform: translate(-50%, -50%); } to { transform: translate(-50%, -50%) rotate(360deg); } }
 /* Пока открыт выбор карты, автомат под затемнением замирает: его кольцо, полка и свет почти не видны, а телефон грузят */
 .slot-frozen :is(.ring-full, .bcard, .bcard *, .spin-light, .dock-expire, .stake-hint, .golden-halo, .golden-shine),
-.slot-frozen :is(.bcard, .bcard *)::before { animation-play-state: paused !important; }
+.slot-frozen :is(.bcard, .bcard *)::before, .slot-frozen .stake-hint::after { animation-play-state: paused !important; }
 @keyframes boost-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .boost-fade-in { animation: boost-fade-in .25s ease-out both; }
 @keyframes boost-title { 0% { opacity: 0; transform: scale(.4) rotate(-6deg); } 60% { opacity: 1; transform: scale(1.12) rotate(2deg); } 100% { transform: none; } }
@@ -536,6 +537,7 @@ html, body { overflow-x: hidden; }
 .boost-panel { animation: boost-panel .2s ease-out both; }
 
 /* Кольцо вокруг экрана слота */
+.ring-head { border-radius: 9999px; background: #fff6c8; box-shadow: 0 0 8px #ffd34d, 0 0 20px #ff9f1c; }
 .ring-base { filter: drop-shadow(0 0 4px rgba(255,200,80,.8)); }
 .ring-full { filter: drop-shadow(0 0 14px rgba(255,240,180,1)) brightness(1.8); animation: ring-full .5s ease-in-out .3s infinite both; }
 @keyframes ring-full { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
@@ -553,8 +555,10 @@ html, body { overflow-x: hidden; }
 .shelf-fade-out { animation: shelf-fade-out .26s ease-in forwards; }
 @keyframes dock-expire { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .dock-expire { animation: dock-expire .8s ease-in-out infinite; }
-@keyframes stake-hint { 0%, 100% { box-shadow: 0 0 0 1px rgba(255,208,0,.5), 0 0 6px rgba(255,208,0,.3); } 50% { box-shadow: 0 0 0 2px rgba(255,208,0,.95), 0 0 14px rgba(255,208,0,.7); } }
-.stake-hint { animation: stake-hint 1.4s ease-in-out infinite; }
+.stake-hint { position: relative; box-shadow: 0 0 0 1px rgba(255,208,0,.5), 0 0 6px rgba(255,208,0,.3); }
+.stake-hint::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px rgba(255,208,0,.95), 0 0 14px rgba(255,208,0,.7); animation: stake-hint 1.4s ease-in-out infinite; }
+@keyframes stake-hint { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 
 /* ============ ИВЕНТЫ (src/lib/events.ts, EventBar, EventModal, GoldenSlot) ============ */
 /* Плашка под верхней панелью: таймер / идущий ивент / набег */

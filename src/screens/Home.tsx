@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useUser } from "../store/UserContext";
-import SlotReels from "../components/SlotReels";
+import SlotReels, { type Барабаны } from "../components/SlotReels";
 import КнопкаСпин from "../components/SpinButton";
 import КнопкаАвто from "../components/AutoSpinButton";
 import КолесоФортуны from "../components/FortuneWheel";
@@ -62,9 +62,7 @@ export default function Home() {
   const входящиеДуэли = useIncomingDuels();
   useАссеты();
 
-  const [барабаны, setБарабаны] = useState<string[]>(() => [случайныйId(), случайныйId(), случайныйId()]);
-  const [соседи, setСоседи] = useState<[string, string][]>(() => [0, 1, 2].map(() => [случайныйId(), случайныйId()] as [string, string]));
-  const [крутятся, setКрутятся] = useState<boolean[]>([false, false, false]);
+  const барабаны = useRef<Барабаны>(null); // символы на экране автомата живут внутри SlotReels
   const [идёт, setИдёт] = useState(false);
   // Фриспины и блокировка слота хранятся в базе (миграция 020) — одинаковы на всех устройствах.
   // Пока колонок нет, работает старый вариант: копия в памяти телефона.
@@ -282,16 +280,16 @@ export default function Home() {
         if (закрыто) return;
         закрыто = true;
         clearInterval(таймер);
-        setКрутятся([false, false, false]);
-        setБарабаны(() => итог);
+        барабаны.current?.крутятся([false, false, false]);
+        барабаны.current?.символы(() => итог);
         готово();
       };
-      setКрутятся(остановлен.map((x) => !x));
+      барабаны.current?.крутятся(остановлен.map((x) => !x));
       таймер = setInterval(() => {
         if (!жив()) { закончить(); return; }
         хаптикВыбор(); // тик на каждый кадр прокрутки
-        setБарабаны(() => итог.map((с, i) => (остановлен[i] ? с : случайныйId())));
-        setСоседи((п) => п.map((с, i) => (остановлен[i] ? с : ([случайныйId(), случайныйId()] as [string, string]))));
+        барабаны.current?.символы(() => итог.map((с, i) => (остановлен[i] ? с : случайныйId())));
+        барабаны.current?.соседи((п) => п.map((с, i) => (остановлен[i] ? с : ([случайныйId(), случайныйId()] as [string, string]))));
       }, темп(СЛОТ.анимация.сменаКадраМс));
       итог.forEach((_, i) => {
         if (только !== undefined && i !== только) return;
@@ -300,8 +298,8 @@ export default function Home() {
           if (!жив()) { закончить(); return; }
           остановлен[i] = true;
           хаптик("medium"); // удар при остановке барабана
-          setКрутятся((п) => п.map((x, j) => (j === i ? false : x)));
-          setБарабаны((п) => п.map((с, j) => (j === i ? итог[i] : с)));
+          барабаны.current?.крутятся((п) => п.map((x, j) => (j === i ? false : x)));
+          барабаны.current?.символы((п) => п.map((с, j) => (j === i ? итог[i] : с)));
           if (остановлен.every(Boolean)) закончить();
         }, темп(СЛОТ.анимация.остановкаПервогоМс + (только !== undefined ? 0 : i * СЛОТ.анимация.паузаМеждуБарабанамиМс)));
       });
@@ -498,7 +496,7 @@ export default function Home() {
       if (бесплатная && !фриВБазе) setФриЛокально((n) => n + мн); // возвращаем столько же фриспинов (в базе — откатится само)
       if (!бустыВБазе) setБустыЛокально(бустыДо);
       setСообщение(Т.слот.ошибкаСохранения(er.message));
-      setКрутятся([false, false, false]);
+      барабаны.current?.крутятся([false, false, false]);
       звук.sfx("ошибка");
     } finally {
       отпустить();
@@ -680,7 +678,7 @@ export default function Home() {
 
         {/* Барабаны */}
         <div style={{ position: "absolute", left: X(A.экран.x), top: Y(A.экран.y), width: S(A.экран.w), height: S(A.экран.h), zIndex: 10, overflow: "hidden" }}>
-          <SlotReels символы={барабаны} соседи={соседи} крутятся={крутятся} e={e} />
+          <SlotReels ref={барабаны} e={e} случайный={случайныйId} />
         </div>
 
         {/* Золотой слот: тёплый ореол за автоматом */}

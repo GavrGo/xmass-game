@@ -1,12 +1,23 @@
+import { forwardRef, memo, useImperativeHandle, useState, type Dispatch, type SetStateAction } from "react";
 import { АВТОМАТ, ВСЕ_СИМВОЛЫ_СЛОТА, путьКартинкиСимвола } from "../config";
 import { Картинка } from "./Icon";
 
 // Три барабана внутри экрана автомата. Каждый барабан показывает 3 символа: сверху и снизу — тусклые «соседи».
 // Картинки символов: public/assets/icons/slot-<id>.png (heart, chip, ticket, bomb, gift). Нет файла — эмодзи.
 // e — масштаб: сколько пикселей экрана в одной единице рисунка.
-export default function SlotReels({
-  символы, соседи, крутятся, e,
-}: { символы: string[]; соседи: [string, string][]; крутятся: boolean[]; e: number }) {
+// Символы хранятся здесь, а не на главном экране: при вращении они меняются 12 раз в секунду, и вместе с ними
+// пересобирался бы весь экран — телефон дёргался. Главный экран управляет барабанами через ref.
+export interface Барабаны {
+  символы: Dispatch<SetStateAction<string[]>>;
+  соседи: Dispatch<SetStateAction<[string, string][]>>;
+  крутятся: Dispatch<SetStateAction<boolean[]>>;
+}
+
+const SlotReels = forwardRef<Барабаны, { e: number; случайный: () => string }>(function SlotReels({ e, случайный }, ref) {
+  const [символы, setСимволы] = useState<string[]>(() => [случайный(), случайный(), случайный()]);
+  const [соседи, setСоседи] = useState<[string, string][]>(() => [0, 1, 2].map(() => [случайный(), случайный()] as [string, string]));
+  const [крутятся, setКрутятся] = useState<boolean[]>([false, false, false]);
+  useImperativeHandle(ref, () => ({ символы: setСимволы, соседи: setСоседи, крутятся: setКрутятся }), []);
   const { экран, символ, шагСимволов, яркостьСоседей } = АВТОМАТ;
   const колонка = экран.w / 3;
 
@@ -41,4 +52,6 @@ export default function SlotReels({
       ))}
     </div>
   );
-}
+});
+
+export default memo(SlotReels);
