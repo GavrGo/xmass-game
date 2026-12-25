@@ -1,23 +1,22 @@
-import { useMemo } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Картинка } from "./Icon";
 import { путьКартинкиСимвола } from "../config";
 
-// Падающие эмодзи по всему экрану (конфетти): сердечки, монетки, билетики, подарки.
-// Слой 48 — выше всего автомата (шкала престижа, кнопка Spin), но под верхней панелью (TopBar, 49) и нижним меню (50).
-export function Конфетти({ эмодзи, id }: { эмодзи: string; id: string }) {
-  const частицы = useMemo(
-    () =>
-      Array.from({ length: 36 }, () => ({
-        left: Math.random() * 100,
-        delay: Math.random() * 0.8,
-        dur: 1.8 + Math.random() * 1.4,
-        size: 22 + Math.random() * 22,
-        rot: Math.round(Math.random() * 720 - 360),
-      })),
-    []
-  );
+const КАПЕЛЬ = 36, ГРУПП = 8, РАЗБРОС = 800; // капли стартуют в течение РАЗБРОС мс
+
+const Капли = memo(function Капли({ эмодзи, id, номер }: { эмодзи: string; id: string; номер: number }) {
+  const частицы = useMemo(() => {
+    const с = Math.round((номер * КАПЕЛЬ) / ГРУПП), до = Math.round(((номер + 1) * КАПЕЛЬ) / ГРУПП);
+    return Array.from({ length: до - с }, () => ({
+      left: Math.random() * 100,
+      delay: Math.random() * (РАЗБРОС / ГРУПП),
+      dur: 1.8 + Math.random() * 1.4,
+      size: 22 + Math.random() * 22,
+      rot: Math.round(Math.random() * 720 - 360),
+    }));
+  }, []);
   return (
-    <div className="pointer-events-none fixed inset-0 z-[48] overflow-hidden">
+    <>
       {частицы.map((ч, i) => (
         <span
           key={i}
@@ -27,7 +26,7 @@ export function Конфетти({ эмодзи, id }: { эмодзи: string; i
             fontSize: ч.size,
             width: ч.size,
             height: ч.size,
-            animationDelay: `${ч.delay}s`,
+            animationDelay: `${ч.delay}ms`,
             animationDuration: `${ч.dur}s`,
             ["--rot" as any]: `${ч.rot}deg`,
           }}
@@ -35,6 +34,23 @@ export function Конфетти({ эмодзи, id }: { эмодзи: string; i
           <Картинка путь={путьКартинкиСимвола(id)} fallback={<span>{эмодзи}</span>} className="h-full w-full object-contain" />
         </span>
       ))}
+    </>
+  );
+});
+
+// Падающие эмодзи по всему экрану (конфетти): сердечки, монетки, билетики, подарки.
+// Капли создаются группами, по мере старта: все 36 сразу рождались в одном кадре с цифрами и вспышкой карт — телефон дёргался.
+// Слой 48 — выше всего автомата (шкала престижа, кнопка Spin), но под верхней панелью (TopBar, 49) и нижним меню (50).
+export function Конфетти({ эмодзи, id }: { эмодзи: string; id: string }) {
+  const [групп, setГрупп] = useState(0);
+  useEffect(() => {
+    if (групп >= ГРУПП) return;
+    const т = setTimeout(() => setГрупп((n) => n + 1), РАЗБРОС / ГРУПП);
+    return () => clearTimeout(т);
+  }, [групп]);
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[48] overflow-hidden">
+      {Array.from({ length: групп }, (_, i) => <Капли key={i} номер={i} эмодзи={эмодзи} id={id} />)}
     </div>
   );
 }

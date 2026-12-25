@@ -32,7 +32,7 @@ import { послеДолга, добавитьПрогресс } from "../lib/m
 import { ЗолотоеЧисло, ЗолотойВзрыв } from "../components/GoldenSlot";
 import СнежныйСлот, { слоиКнопки, Изморозь, type ХолстыКнопки } from "../components/SnowSlot";
 
-type Эффект = { вид: "конфетти"; эмодзи: string; id: string } | { вид: "взрыв" } | null;
+type Эффект = { вид: "конфетти"; эмодзи: string; id: string } | { вид: "взрыв" };
 
 const минСек = (с: number) => `${Math.floor(с / 60)}:${String(с % 60).padStart(2, "0")}`;
 let уровеньМусора = 0;
@@ -135,7 +135,7 @@ export default function Home() {
   const полка = useRef<ПолкаБустов>(null);
   const [сообщение, setСообщение] = useState("");
   const [заморозка, setЗаморозка] = useState<{ chips: number; tickets: number; hearts: number } | null>(null);
-  const [эффект, setЭффект] = useState<Эффект>(null);
+  const [эффекты, setЭффекты] = useState<(Эффект & { номер: number })[]>([]);
   const [колесоОткрыто, setКолесоОткрыто] = useState(false);
   const [заблокированоДо, setЗаблокированоДо] = useState<number>(() => {
     if (user && "slot_lock_until" in user) return user.slot_lock_until ? Date.parse(user.slot_lock_until) || 0 : 0;
@@ -175,6 +175,7 @@ export default function Home() {
   }, [скороЗолото]);
   const [золотойВзрыв, setЗолотойВзрыв] = useState<{ ключ: number; сила: number } | null>(null);
   const счётПлавающих = useRef(0);
+  const счётЭффектов = useRef(0);
 
   // Ширина экрана → масштаб автомата (e = сколько пикселей в одной «единице рисунка»)
   const обёртка = useRef<HTMLDivElement>(null);
@@ -263,8 +264,10 @@ export default function Home() {
   };
 
   const показатьЭффект = (э: Эффект, секунд: number) => {
-    setЭффект(э);
-    setTimeout(() => setЭффект(null), секунд * 1000);
+    // У каждого свой номер: два джекпота подряд — каждый дождь долетает сам, конец первого не обрывает второй
+    const номер = ++счётЭффектов.current;
+    setЭффекты((все) => [...все, { ...э, номер }]);
+    setTimeout(() => setЭффекты((все) => все.filter((x) => x.номер !== номер)), секунд * 1000);
   };
 
   /** Анимация: барабаны мелькают и по очереди останавливаются на итоговых символах.
@@ -648,8 +651,7 @@ export default function Home() {
 
   return (
     <div>
-      {эффект?.вид === "конфетти" && <Конфетти эмодзи={эффект.эмодзи} id={эффект.id} />}
-      {эффект?.вид === "взрыв" && <Взрыв />}
+      {эффекты.map((э) => (э.вид === "конфетти" ? <Конфетти key={э.номер} эмодзи={э.эмодзи} id={э.id} /> : <Взрыв key={э.номер} />))}
       {колесоОткрыто && <КолесоФортуны onЗакрыть={() => setКолесоОткрыто(false)} />}
       {бусты.выбор && выборОткрыт && (
         <BoostDraft

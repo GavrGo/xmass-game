@@ -61,6 +61,8 @@ function ПолётНаграды({ от, имя, n, onDone }: { от: DOMRect; 
   );
 }
 
+const ПАУЗА_ВСПЫШКИ = 120; // мс после выигрыша
+
 // Небольшой разнобой наклона, чтобы стопка выглядела живой
 const НАКЛОН = [-3, 2, -1.5];
 
@@ -106,13 +108,14 @@ const BoostShelf = forwardRef<ПолкаБустов, {
         const i = список.findIndex((б) => б.id === id);
         const эл = места.current[i];
         if (i < 0 || !эл) return;
-        // Вспышка и прыжок вправо (карта лежит за левым краем — выглядывает сильнее)
+        // Вспышка и прыжок вправо (карта лежит за левым краем — выглядывает сильнее). Чуть позже цифр выигрыша:
+        // всё сразу в одном кадре — и телефон дёргался на джекпоте
         setTimeout(() => эл.animate([
           { transform: "none", filter: "none" },
           { transform: "translateX(22px) rotate(-4deg) scale(1.08)", filter: "brightness(1.9) drop-shadow(0 0 10px rgba(255,230,150,.95))", offset: 0.3 },
           { transform: "translateX(8px) rotate(2deg)", filter: "brightness(1.3) drop-shadow(0 0 6px rgba(255,230,150,.6))", offset: 0.6 },
           { transform: "none", filter: "none" },
-        ], { duration: 650, easing: "cubic-bezier(.2,.9,.3,1.2)" }), k * 90);
+        ], { duration: 650, easing: "cubic-bezier(.2,.9,.3,1.2)" }), ПАУЗА_ВСПЫШКИ + k * 90);
         for (const в of вылеты.filter((x) => x.id === id && x.n > 0)) {
           const r = эл.getBoundingClientRect();
           if (r.width) setTimeout(() => setПолёты((п) => [...п, { ключ: ++счётПыли.current, от: r, имя: в.имя, n: в.n }]), k * 90 + 120);
